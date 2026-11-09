@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZK MetaAds Engine | WhatsApp Marketing Automation SaaS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .bg-wa-dark { background-color: #0b141a; }
+    .bg-wa-panel { background-color: #111b21; }
+    .bg-wa-card { background-color: #202c33; }
+    .border-wa { border-color: #2a3942; }
+    .text-wa-green { color: #25d366; }
+    .bg-wa-green { background-color: #00a884; }
+    .bg-wa-green:hover { background-color: #008069; }
+    .bg-wa-emerald { background-color: #005c4b; }
+    .glow-green { box-shadow: 0 0 30px -5px rgba(37, 211, 102, 0.25); }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #2a3942; border-radius: 4px; }
+  </style>
+</head>
+<body class="bg-wa-dark text-slate-100 min-h-screen antialiased selection:bg-[#00a884] selection:text-white">
+
+  <!-- Top Announcement Bar -->
+  <div class="bg-gradient-to-r from-[#005c4b] via-[#008069] to-[#0b141a] border-b border-[#2a3942] px-4 py-2 text-center text-xs font-medium text-emerald-200">
+    <span>🚀 <b>v0.5.0 Multi-Tenant Release:</b> Meta Ads + AiSensy Automation Engine is LIVE. </span>
+    <a href="/login" class="underline font-bold text-white hover:text-emerald-300 ml-1">Launch Instant Demo &rarr;</a>
+  </div>
+
+  <!-- Header Navigation -->
+  <header class="border-b border-wa bg-[#0b141a]/90 backdrop-blur sticky top-0 z-50 px-4 sm:px-8 py-3.5">
+    <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#00a884] to-[#25d366] flex items-center justify-center text-white shadow-lg">
+          <i class="fa-brands fa-whatsapp text-2xl"></i>
+        </div>
+        <div>
+          <div class="font-extrabold text-white text-base tracking-tight flex items-center gap-1.5">
+            ZK MetaAds <span class="text-xs bg-[#005c4b] text-emerald-300 px-2 py-0.5 rounded-full font-mono border border-emerald-500/30">SaaS Engine</span>
+          </div>
+          <div class="text-[11px] text-slate-400">WhatsApp Marketing &amp; Webinar Automation</div>
+        </div>
+      </div>
+
+      <nav class="hidden md:flex items-center gap-6 text-sm text-slate-300 font-medium">
+        <a href="#workflow" class="hover:text-emerald-400 transition">10-Stage Workflow</a>
+        <a href="#features" class="hover:text-emerald-400 transition">Features</a>
+        <a href="#multitenant" class="hover:text-emerald-400 transition">Multi-Tenant</a>
+        <a href="#pricing" class="hover:text-emerald-400 transition">Pricing</a>
+      </nav>
+
+      <div class="flex items-center gap-2.5">
+        <a href="/login" class="text-xs text-slate-300 hover:text-white px-3 py-2 rounded-lg border border-wa hover:bg-wa-card transition flex items-center gap-1.5">
+          <i class="fa-solid fa-key text-[11px] text-emerald-400"></i> Demo Login
+        </a>
+        <a href="/client/admin" class="text-xs font-semibold bg-wa-green hover:bg-[#008069] text-white px-3.5 py-2 rounded-lg transition shadow flex items-center gap-1.5">
+          <i class="fa-solid fa-gauge text-xs"></i> Client Admin
+        </a>
+        <a href="/superadmin" class="hidden sm:flex text-xs font-semibold bg-wa-card hover:bg-[#2a3942] text-slate-200 border border-wa px-3.5 py-2 rounded-lg transition items-center gap-1.5">
+          <i class="fa-solid fa-crown text-amber-400 text-xs"></i> Super Admin
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="relative overflow-hidden pt-16 pb-20 px-4 sm:px-6">
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_top,_var(--tw-gradient-stops))] from-[#005c4b]/30 via-transparent to-transparent pointer-events-none"></div>
+
+    <div class="max-w-5xl mx-auto text-center relative z-10 space-y-6">
+      <div class="inline-flex items-center gap-2 bg-[#111b21] border border-emerald-500/30 px-3.5 py-1.5 rounded-full text-xs font-semibold text-emerald-400 shadow-sm">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        Zero Meta Ad Spend Wasted · Pre-Flight Demo Testing Enabled
+      </div>
+
+      <h1 class="text-4xl sm:text-6xl font-extrabold text-white tracking-tight leading-[1.15]">
+        Turn Meta Ads into <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-sky-400">Enrolled Students</span> on WhatsApp.
+      </h1>
+
+      <p class="text-slate-400 text-base sm:text-lg max-w-3xl mx-auto leading-relaxed">
+        The complete SaaS engine connecting <b>Meta / Instagram Click-to-WhatsApp (CTWA) Ads</b> directly to <b>AiSensy automation workflows</b>. Automate lead qualification across 3 candidate streams, trigger 5-stage webinar reminders, and convert participants into paying course enrollments.
+      </p>
+
+      <!-- Instant Access CTAs -->
+      <div class="flex flex-wrap items-center justify-center gap-3 pt-3">
+        <a href="/client/admin" class="bg-gradient-to-r from-[#00a884] to-[#25d366] hover:from-[#008069] hover:to-[#00a884] text-white font-bold text-sm px-6 py-3.5 rounded-xl shadow-lg glow-green transition flex items-center gap-2">
+          <i class="fa-solid fa-rocket"></i> Launch RTA Client Admin
+        </a>
+        <a href="/superadmin" class="bg-wa-card hover:bg-[#2a3942] text-slate-200 border border-wa font-semibold text-sm px-6 py-3.5 rounded-xl transition flex items-center gap-2">
+          <i class="fa-solid fa-crown text-amber-400"></i> SaaS Super Admin Portal
+        </a>
+        <a href="/client/home" class="bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-700 font-medium text-sm px-5 py-3.5 rounded-xl transition flex items-center gap-2">
+          <i class="fa-solid fa-graduation-cap text-sky-400"></i> Student Webinar Portal
+        </a>
+      </div>
+
+      <!-- Trust Badges -->
+      <div class="pt-8 grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-4xl mx-auto text-left">
+        <div class="bg-wa-panel border border-wa p-3.5 rounded-xl">
+          <div class="text-emerald-400 font-extrabold text-xl">21 Workflows</div>
+          <div class="text-xs text-slate-400 mt-0.5">End-to-end execution order</div>
+        </div>
+        <div class="bg-wa-panel border border-wa p-3.5 rounded-xl">
+          <div class="text-teal-400 font-extrabold text-xl">3 Workstreams</div>
+          <div class="text-xs text-slate-400 mt-0.5">Fresher, Experienced, Senior</div>
+        </div>
+        <div class="bg-wa-panel border border-wa p-3.5 rounded-xl">
+          <div class="text-sky-400 font-extrabold text-xl">5 Reminders</div>
+          <div class="text-xs text-slate-400 mt-0.5">Timed T-24h to Live T-0</div>
+        </div>
+        <div class="bg-wa-panel border border-wa p-3.5 rounded-xl">
+          <div class="text-amber-400 font-extrabold text-xl">100% Protected</div>
+          <div class="text-xs text-slate-400 mt-0.5">Physical Demo Test Runner</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10-Stage Workflow Section -->
+  <section id="workflow" class="py-16 px-4 sm:px-6 border-t border-wa bg-wa-panel/40">
+    <div class="max-w-6xl mx-auto space-y-10">
+      <div class="text-center space-y-3">
+        <div class="text-xs font-mono uppercase tracking-wider text-emerald-400">Architecture Diagram Blueprint</div>
+        <h2 class="text-3xl font-extrabold text-white">The Complete 10-Stage Marketing Automation Journey</h2>
+        <p class="text-slate-400 text-sm max-w-2xl mx-auto">
+          Every ad click flows through a deterministic, high-conversion lifecycle — from initial Instagram/Meta poster to WhatsApp chat, live webinar, and paid course onboarding.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3.5">
+        <!-- Stage 1 -->
+        <div class="bg-wa-card border border-wa p-4 rounded-xl space-y-2 relative">
+          <div class="w-7 h-7 rounded-lg bg-blue-500/20 text-blue-400 font-bold flex items-center justify-center text-xs">1</div>
+          <div class="font-bold text-white text-sm">Meta Ads (CTWA)</div>
+          <p class="text-xs text-slate-400 leading-relaxed">3 Target ad sets for Freshers, Experienced TA &amp; Seniors with "Chat on WhatsApp".</p>
+        </div>
+        <!-- Stage 2 -->
+        <div class="bg-wa-card border border-wa p-4 rounded-xl space-y-2 relative">
+          <div class="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 font-bold flex items-center justify-center text-xs">2</div>
+          <div class="font-bold text-white text-sm">Click to WhatsApp</div>
+          <p class="text-xs text-slate-400 leading-relaxed">Lead sends pre-filled message (e.g. <code>HR_FRESHER</code>) directly in WhatsApp.</p>
+        </div>
+        <!-- Stage 3 & 4 -->
+        <div class="bg-wa-card border border-wa p-4 rounded-xl space-y-2 relative">
+          <div class="w-7 h-7 rounded-lg bg-teal-500/20 text-teal-400 font-bold flex items-center justify-center text-xs">3-4</div>
+          <div class="font-bold text-white text-sm">Stream Qualification</div>
+          <p class="text-xs text-slate-400 leading-relaxed">Sub-persona routing for Students, Recent Freshers, First Job Seekers, and 0-1 Yr Exp.</p>
+        </div>
+        <!-- Stage 5 -->
+        <div class="bg-wa-card border border-wa p-4 rounded-xl space-y-2 relative">
+          <div class="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-400 font-bold flex items-center justify-center text-xs">5</div>
+          <div class="font-bold text-white text-sm">Webinar Invite</div>
+          <p class="text-xs text-slate-400 leading-relaxed">Approved Masterclass invite with interactive <code>[Confirm My Seat]</code> button.</p>
+        </div>
+        <!-- Stage 6-7 -->
+        <div class="bg-wa-card border border-wa p-4 rounded-xl space-y-2 relative">
+          <div class="w-7 h-7 rounded-lg bg-purple-500/20 text-purple-400 font-bold flex items-center justify-center text-xs">6-7</div>
+          <div class="font-bold text-white text-sm">Community Group</div>
+          <p class="text-xs text-slate-400 leading-relaxed">Instant seat confirmation + dedicated WhatsApp Community Group invite link.</p>
+        </div>
+        <!-- Stage 8 -->
+        <div class="bg-wa-card border border-wa p-4 rounded-xl space-y-2 relative">
+          <div class="w-7 h-7 rounded-lg bg-rose-500/20 text-rose-400 font-bold flex items-center justify-center text-xs">8</div>
+          <div class="font-bold text-white text-sm">5-Stage Reminders</div>
+          <p class="text-xs text-slate-400 leading-relaxed">Automated timed messages at T-24h, T-2h, T-1h, T-15m, and T-0 Live direct join link.</p>
+        </div>
+        <!-- Stage 9 Attended -->
+        <div class="bg-wa-card border border-wa p-4 rounded-xl space-y-2 relative">
+          <div class="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold flex items-center justify-center text-xs">9A</div>
+          <div class="font-bold text-white text-sm">Attended Nurture</div>
+          <p class="text-xs text-slate-400 leading-relaxed">Replay recording, discount enrollment offer, and 1-on-1 counsellor booking.</p>
+        </div>
+        <!-- Stage 9 No Show -->
+        <div class="bg-wa-card border border-wa p-4 rounded-xl space-y-2 relative">
+          <div class="w-7 h-7 rounded-lg bg-slate-500/20 text-slate-300 font-bold flex items-center justify-center text-xs">9B</div>
+          <div class="font-bold text-white text-sm">No-Show Re-Invite</div>
+          <p class="text-xs text-slate-400 leading-relaxed">Gentle re-engagement inviting them to the next scheduled live webinar batch.</p>
+        </div>
+        <!-- Stage 10 Enrollment -->
+        <div class="bg-wa-card border border-wa p-4 rounded-xl space-y-2 relative">
+          <div class="w-7 h-7 rounded-lg bg-sky-500/20 text-sky-400 font-bold flex items-center justify-center text-xs">10A</div>
+          <div class="font-bold text-white text-sm">Student Onboarding</div>
+          <p class="text-xs text-slate-400 leading-relaxed">LMS/Payment webhook verifies payment &rarr; triggers Welcome &amp; portal access.</p>
+        </div>
+        <!-- Stage 10 Learning -->
+        <div class="bg-wa-card border border-wa p-4 rounded-xl space-y-2 relative">
+          <div class="w-7 h-7 rounded-lg bg-teal-500/20 text-teal-300 font-bold flex items-center justify-center text-xs">10B</div>
+          <div class="font-bold text-white text-sm">Learning Journey</div>
+          <p class="text-xs text-slate-400 leading-relaxed">Module 1 check-in, weekly live class reminders, and 7-day inactivity support.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Multi-Tenant SaaS Owner Section -->
+  <section id="multitenant" class="py-16 px-4 sm:px-6 border-t border-wa">
+    <div class="max-w-6xl mx-auto grid md:grid-cols-2 gap-10 items-center">
+      <div class="space-y-5">
+        <div class="text-xs font-mono uppercase tracking-wider text-emerald-400">SaaS Product Owner Architecture</div>
+        <h2 class="text-3xl font-extrabold text-white leading-tight">Run Hundreds of Client Academies on One Central Engine.</h2>
+        <p class="text-slate-300 text-sm leading-relaxed">
+          As a SaaS platform owner or marketing agency, you can onboard new education brands, training academies, and corporate recruiters in minutes. Each client gets their own isolated workspace, WhatsApp number, and AiSensy integration.
+        </p>
+        <ul class="space-y-3 text-xs text-slate-300">
+          <li class="flex items-center gap-2.5">
+            <i class="fa-solid fa-circle-check text-emerald-400"></i>
+            <span><b>Multi-Client Workspaces:</b> Isolated leads, templates, schedules, and analytics for each tenant.</span>
+          </li>
+          <li class="flex items-center gap-2.5">
+            <i class="fa-solid fa-circle-check text-emerald-400"></i>
+            <span><b>SaaS Super Admin:</b> Centralized billing, subscription orders, tenant provisioning, and global health.</span>
+          </li>
+          <li class="flex items-center gap-2.5">
+            <i class="fa-solid fa-circle-check text-emerald-400"></i>
+            <span><b>Zero Budget Waste:</b> In-browser Phone Simulator + Physical Demo Test Runner before activating Meta spend.</span>
+          </li>
+        </ul>
+        <div class="pt-2">
+          <a href="/superadmin" class="inline-flex items-center gap-2 bg-wa-card hover:bg-[#2a3942] border border-wa text-white font-semibold text-xs px-4 py-2.5 rounded-lg transition">
+            <i class="fa-solid fa-crown text-amber-400"></i> Open SaaS Super Admin Dashboard &rarr;
+          </a>
+        </div>
+      </div>
+
+      <!-- Tenant Card Preview -->
+      <div class="bg-wa-panel border border-wa rounded-2xl p-5 shadow-2xl space-y-4">
+        <div class="flex items-center justify-between border-b border-wa pb-3">
+          <div class="text-xs font-semibold text-slate-300 flex items-center gap-2">
+            <i class="fa-solid fa-building text-emerald-400"></i> Tenant Management
+          </div>
+          <span class="text-[11px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded border border-emerald-800">2 Active Tenants</span>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="bg-wa-card border border-wa p-3.5 rounded-xl flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <img src="/img/rta-logo.png" class="w-8 h-8 rounded-lg bg-slate-900 object-cover" alt="" />
+              <div>
+                <div class="font-bold text-white text-xs">Recruitment Training Academy</div>
+                <div class="text-[10px] text-slate-400">Flagship Tenant · 1,248 Leads · Enterprise Plan</div>
+              </div>
+            </div>
+            <a href="/client/admin" class="text-[11px] bg-wa-green hover:bg-[#008069] text-white px-2.5 py-1 rounded transition">Open Admin</a>
+          </div>
+
+          <div class="bg-wa-card border border-wa p-3.5 rounded-xl flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-8 h-8 rounded-lg bg-purple-900/50 text-purple-300 flex items-center justify-center font-bold text-xs">TH</div>
+              <div>
+                <div class="font-bold text-white text-xs">TalentHire Global Solutions</div>
+                <div class="text-[10px] text-slate-400">Recruitment Agency · 312 Leads · Growth Pro</div>
+              </div>
+            </div>
+            <a href="/client/admin?tenant=talenthire" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1 rounded transition">Open Admin</a>
+          </div>
+        </div>
+
+        <div class="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3 flex items-center justify-between text-xs">
+          <span class="text-slate-400">Need to onboard another brand?</span>
+          <a href="/superadmin" class="text-emerald-400 hover:underline font-semibold">+ Add New Client</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pricing Plans Section -->
+  <section id="pricing" class="py-16 px-4 sm:px-6 border-t border-wa bg-wa-panel/30">
+    <div class="max-w-6xl mx-auto space-y-10">
+      <div class="text-center space-y-3">
+        <div class="text-xs font-mono uppercase tracking-wider text-emerald-400">Transparent Subscriptions</div>
+        <h2 class="text-3xl font-extrabold text-white">Choose the Right Engine Plan for Your Growth</h2>
+        <p class="text-slate-400 text-sm max-w-xl mx-auto">
+          Scale effortlessly from a single client academy to a high-volume recruitment training enterprise.
+        </p>
+      </div>
+
+      <div class="grid md:grid-cols-3 gap-6">
+        <!-- Starter Plan -->
+        <div class="bg-wa-card border border-wa rounded-2xl p-6 space-y-5 flex flex-col justify-between">
+          <div class="space-y-3">
+            <div class="font-bold text-white text-lg">Starter Pilot</div>
+            <p class="text-xs text-slate-400">Best for independent trainers and single webinar setups.</p>
+            <div class="text-3xl font-black text-white">₹4,999<span class="text-xs text-slate-400 font-normal"> / month</span></div>
+            <ul class="space-y-2.5 text-xs text-slate-300 pt-3 border-t border-wa">
+              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> 1 Client Workspace</li>
+              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> 1 Program Workstream</li>
+              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> 10,000 WhatsApp Messages / mo</li>
+              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> 5 Timed Pre-Webinar Reminders</li>
+              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> Phone Simulator Preview</li>
+            </ul>
+          </div>
+          <a href="/login" class="w-full text-center bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs py-3 rounded-xl transition">
+            Start Starter Trial
+          </a>
+        </div>
+
+        <!-- Growth Pro Plan (Featured) -->
+        <div class="bg-gradient-to-b from-wa-card to-[#111b21] border-2 border-emerald-500 rounded-2xl p-6 space-y-5 flex flex-col justify-between relative shadow-2xl glow-green">
+          <div class="absolute -top-3 left-1/2 -translate-x-1/2 bg-gradient-to-r from-[#00a884] to-[#25d366] text-white text-[11px] font-extrabold uppercase px-3 py-0.5 rounded-full shadow">
+            Most Popular
+          </div>
+          <div class="space-y-3">
+            <div class="font-bold text-white text-lg flex items-center justify-between">
+              Growth Pro
+              <span class="text-xs bg-emerald-950 text-emerald-400 px-2 py-0.5 rounded border border-emerald-800">Agency Choice</span>
+            </div>
+            <p class="text-xs text-slate-300">Perfect for scaling academies running multiple audience cohorts.</p>
+            <div class="text-3xl font-black text-white">₹12,999<span class="text-xs text-slate-400 font-normal"> / month</span></div>
+            <ul class="space-y-2.5 text-xs text-slate-200 pt-3 border-t border-wa">
+              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> Up to 3 Client Workspaces</li>
+              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> All 3 Streams (Fresher, Experienced, Senior)</li>
+              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> 50,000 WhatsApp Messages / mo</li>
+              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> Full 21 End-to-End Workflows</li>
+              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> Custom &amp; Lookalike Audiences Sync</li>
+              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> Physical WhatsApp Demo Test Runner</li>
+            </ul>
+          </div>
+          <a href="/login" class="w-full text-center bg-wa-green hover:bg-[#008069] text-white font-bold text-xs py-3 rounded-xl transition shadow">
+            Get Growth Pro
+          </a>
+        </div>
+
+        <!-- Enterprise Agency Plan -->
+        <div class="bg-wa-card border border-wa rounded-2xl p-6 space-y-5 flex flex-col justify-between">
+          <div class="space-y-3">
+            <div class="font-bold text-white text-lg">Enterprise Scale</div>
+            <p class="text-xs text-slate-400">For multi-brand education networks &amp; marketing agencies.</p>
+            <div class="text-3xl font-black text-white">₹29,999<span class="text-xs text-slate-400 font-normal"> / month</span></div>
+            <ul class="space-y-2.5 text-xs text-slate-300 pt-3 border-t border-wa">
+              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> Unlimited Client Tenants</li>
+              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> Dedicated SaaS Super Admin Dashboard</li>
+              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> Unlimited Messages (AiSensy Direct Billed)</li>
+              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> Custom Webhook Integrations (Razorpay/LMS)</li>
+              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-emerald-400"></i> 99.9% Uptime SLA &amp; Priority TA Support</li>
+            </ul>
+          </div>
+          <a href="/login" class="w-full text-center bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs py-3 rounded-xl transition">
+            Contact Enterprise Sales
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive 1-Click Demo Accounts -->
+  <section class="py-16 px-4 sm:px-6 border-t border-wa bg-[#0b141a]">
+    <div class="max-w-4xl mx-auto space-y-8 text-center">
+      <div class="space-y-2">
+        <h2 class="text-2xl font-bold text-white">Instant One-Click Demo Access</h2>
+        <p class="text-slate-400 text-xs sm:text-sm">Pre-configured testing accounts with live data. No registration or credit card required.</p>
+      </div>
+
+      <div class="grid sm:grid-cols-3 gap-4 text-left">
+        <!-- Demo Card 1 -->
+        <a href="/login?account=client" class="bg-wa-panel border border-wa hover:border-emerald-500/60 p-4 rounded-xl transition group block">
+          <div class="flex items-center justify-between mb-2">
+            <span class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-sm"><i class="fa-solid fa-user-tie"></i></span>
+            <span class="text-[10px] text-emerald-400 group-hover:underline">Launch &rarr;</span>
+          </div>
+          <div class="font-bold text-white text-xs">RTA Client Admin</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Campaigns wizard, phone preview, and leads pipeline.</div>
+        </a>
+
+        <!-- Demo Card 2 -->
+        <a href="/login?account=superadmin" class="bg-wa-panel border border-wa hover:border-amber-500/60 p-4 rounded-xl transition group block">
+          <div class="flex items-center justify-between mb-2">
+            <span class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-sm"><i class="fa-solid fa-crown"></i></span>
+            <span class="text-[10px] text-amber-400 group-hover:underline">Launch &rarr;</span>
+          </div>
+          <div class="font-bold text-white text-xs">SaaS Super Admin</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Multi-client tenant registry, subscriptions, orders &amp; health.</div>
+        </a>
+
+        <!-- Demo Card 3 -->
+        <a href="/client/home" class="bg-wa-panel border border-wa hover:border-sky-500/60 p-4 rounded-xl transition group block">
+          <div class="flex items-center justify-between mb-2">
+            <span class="w-8 h-8 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center text-sm"><i class="fa-solid fa-graduation-cap"></i></span>
+            <span class="text-[10px] text-sky-400 group-hover:underline">Launch &rarr;</span>
+          </div>
+          <div class="font-bold text-white text-xs">RTA Student Portal</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">Live webinar registration and program catalog.</div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="border-t border-wa bg-wa-panel px-4 sm:px-8 py-8 text-xs text-slate-500">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <div class="font-bold text-slate-300">ZK MetaAds SaaS Engine &middot; v0.5.0</div>
+        <div>Built for Meta Ads, AiSensy WhatsApp Automation &amp; EdTech Funnels</div>
+      </div>
+      <div class="flex items-center gap-4 text-slate-400">
+        <a href="/client/admin" class="hover:text-emerald-400">Client Admin</a>
+        <a href="/superadmin" class="hover:text-emerald-400">Super Admin</a>
+        <a href="/client/home" class="hover:text-emerald-400">Student Portal</a>
+        <a href="/login" class="hover:text-emerald-400">Login</a>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>

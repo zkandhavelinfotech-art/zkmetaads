@@ -1,0 +1,1527 @@
+require('dotenv').config();
+const express = require('express');
+const cron = require('node-cron');
+const crypto = require('crypto');
+const path = require('path');
+const db = require('./db');
+const config = require('./config');
+const meta = require('./lib/meta');
+const aisensy = require('./lib/aisensy');
+const zkwaconnect = require('./lib/zkwaconnect');
+const gateways = require('./lib/gateways');
+const workflows = require('./lib/workflows');
+const dispatcher = require('./lib/dispatcher');
+const reports = require('./lib/reports');
+const contacts = require('./lib/contacts');
+const settings = require('./lib/settings');
+const ads = require('./lib/ads');
+const preview = require('./lib/preview');
+const { DRAFTS: drafts, templatePayload } = require('./lib/drafts');
+const { formatIST, formatISTDate, formatISTClock } = require('./lib/schedule');
+const zoom = require('./lib/zoom');
+const payments = require('./lib/payments');
+const auth = require('./lib/auth');
+const tenants = require('./lib/tenants');
+const lms = require('./lib/lms');
+
+const VERSION = '0.6.0';
+const getAdminToken = () => process.env.ADMIN_TOKEN || '';
+const AISENSY_WEBHOOK_SECRET = process.env.AISENSY_WEBHOOK_SECRET || '';
+const PAYMENT_WEBHOOK_SECRET = process.env.PAYMENT_WEBHOOK_SECRET || '';
+
+const app = express();
+app.use(express.json({
+  limit: '10mb',
+  verify: (req, res, buf) => {
+    req.rawBody = buf;
+  }
+}));
+
+// Gracefully handle malformed JSON payloads in requests
+app.use((err, req, res, next) => {
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json({ error: 'Malformed JSON payload in request body.' });
+  }
+  next(err);
+});
+// Pages get "?v=<file time>" on their local scripts, so a browser never runs a stale cached copy
+// after an update (no-cache alone wasn't enough for some browsers).
+const fs = require('fs');
+const saas = require('./lib/saas');
+const dbPublish = require('./lib/dbPublish');
+
+// Helper to serve versioned HTML files (injects ?v=<mtime> on local scripts to prevent caching)
+const sendVersionedHtml = (filename) => (req, res, next) => {
+  const file = path.join(__dirname, 'public', filename);
+  fs.readFile(file, 'utf8', (err, html) => {
+    if (err) return next();
+    const versioned = html.replace(/src="\/([\w.-]+\.js)"/g, (m, name) => {
+      try {
+        return `src="/${name}?v=${fs.statSync(path.join(__dirname, 'public', name)).mtimeMs.toFixed(0)}"`;
+      } catch (e) {
+        return m;
+      }
+    });
+    res.setHeader('Cache-Control', 'no-cache');
+    res.type('html').send(versioned);
+  });
+};
+
+// 1. SaaS Marketing Landing Page (Product Owner / SaaS Owner)
+for (const page of ['/', '/marketing', '/marketing.html']) {
+  app.get(page, sendVersionedHtml('marketing.html'));
+}
+
+// 2. Client Demo Home (RTA Student & Webinar Portal)
+for (const page of ['/client/home', '/rta/home', '/client/portal', '/index.html']) {
+  app.get(page, sendVersionedHtml('index.html'));
+}
+
+// 3. Client Admin Dashboard (RTA Funnel Admin)
+for (const page of ['/client/admin', '/rta/admin', '/client/dashboard', '/admin.html']) {
+  app.get(page, sendVersionedHtml('admin.html'));
+}
+
+// 4. SaaS Super Admin Dashboard
+for (const page of ['/superadmin', '/saas-admin', '/superadmin.html']) {
+  app.get(page, sendVersionedHtml('superadmin.html'));
+}
+
+// 5. Unified Login Page (With pre-filled credentials for Client Admin, Super Admin & Lead Portal)
+for (const page of ['/login', '/login.html', '/auth']) {
+  app.get(page, sendVersionedHtml('login.html'));
+}
+
+// no-cache: browsers re-check dashboard files on every load, so updates show up after a refresh.
+app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
+
+const safeEqual = (a, b) => {
+  const x = Buffer.from(String(a || ''));
+  const y = Buffer.from(String(b || ''));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+};
+
+const requireSecret = (secret) => (req, res, next) => {
+  if (!secret || safeEqual(req.query.secret || req.get('x-webhook-secret'), secret)) return next();
+  res.status(401).json({ error: 'Invalid webhook secret' });
+};
+
+const requireAdmin = (req, res, next) => {
+  const token = getAdminToken();
+  if (!token || safeEqual(req.get('x-admin-token'), token)) return next();
+  res.status(401).json({ error: 'Admin token required' });
+};
+
+// Wraps async handlers; errors with a .status become that HTTP status.
+const handle = (fn) => async (req, res) => {
+  try {
+    const result = await fn(req, res);
+    if (!res.headersSent) res.json(result); // handlers that stream a file send their own response
+  } catch (err) {
+    if (!err.status) console.error(`${req.method} ${req.path} failed:`, err);
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Internal Server Error' });
+  }
+};
+
+const kick = () => dispatcher.dispatchDue().catch((err) => console.error('Dispatch error:', err.message));
+
+// ---------- public ----------
+
+app.get('/api/health', (req, res) => {
+  const provider = (process.env.WHATSAPP_PROVIDER || 'aisensy').toLowerCase();
+  const waStatus = provider === 'zkwaconnect'
+    ? (zkwaconnect.isLive() ? 'LIVE (ZKWAConnect)' : 'SIMULATION (ZKWAConnect)')
+    : (aisensy.isLive() ? 'LIVE (AiSensy)' : 'SIMULATION (AiSensy)');
+  res.json({
+    engine: 'ZKMetaAdsMarketingCampaign',
+    version: VERSION,
+    database: db.client,
+    whatsapp_provider: provider,
+    aisensy: waStatus,
+    meta: meta.isLive() ? 'LIVE' : 'SIMULATION',
+    status: 'HEALTHY',
+  });
+});
+
+// Programs and next webinar dates for the landing page.
+app.get(
+  '/api/public/programs',
+  handle(async () => {
+    const programs = [];
+    for (const code of ['FRESHER', 'EXPERIENCED', 'SENIOR']) {
+      const stream = config.STREAMS[code];
+      const session = await workflows.getUpcomingSession(code);
+      programs.push({
+        code,
+        name: stream.name,
+        program: stream.program,
+        nextWebinar: formatIST(session.scheduled_at),
+        whatsappUrl: `https://wa.me/${config.WHATSAPP_NUMBER}?text=${encodeURIComponent(stream.prefilledMessage)}`,
+      });
+    }
+    return { programs, courseUrl: config.COURSE_URL, price: config.OFFER_PRICE };
+  })
+);
+
+// Smart Webinar Join & Attendance Redirect Gateway (Supports Google Meet, MS Teams, Zoom, YouTube Live, or Custom URLs)
+// Automatically marks attendance when student taps their join link, then redirects to the room in < 50ms.
+app.get('/join/:sessionId', async (req, res) => {
+  try {
+    const sessionId = Number(req.params.sessionId);
+    const session = await workflows.getSession(sessionId);
+    if (!session) {
+      return res.status(404).send('Webinar session not found.');
+    }
+
+    const rawPhone = req.query.p || req.query.phone;
+    if (rawPhone) {
+      const phone = workflows.normalizePhone(rawPhone);
+      if (phone) {
+        const lead = await workflows.findLeadByPhone(phone, session.tenant_id);
+        if (lead) {
+          const updated = await db.query(
+            `UPDATE webinar_registrations SET attendance_status = 'ATTENDED', attended_at = NOW() WHERE lead_id = $1 AND session_id = $2`,
+            [lead.id, session.id]
+          );
+          if (!updated.rowCount) {
+            await db.query(
+              `INSERT INTO webinar_registrations (lead_id, session_id, attendance_status, tenant_id, registered_at, attended_at)
+               VALUES ($1, $2, 'ATTENDED', $3, NOW(), NOW())`,
+              [lead.id, session.id, session.tenant_id || 'rta']
+            ).catch(() => {});
+          }
+          await workflows.addTag(lead.id, 'attended');
+          await workflows.addTag(lead.id, 'attended_redirect');
+          await workflows.logEvent(lead.id, 'WF-JOIN', 'LINK_JOINED', {
+            sessionId: session.id,
+            stream: session.stream,
+            targetUrl: session.join_link,
+            platform: session.join_link?.includes('meet.google') ? 'Google Meet' : (session.join_link?.includes('teams') ? 'Microsoft Teams' : 'Custom'),
+          }, session.tenant_id);
+        }
+      }
+    }
+
+    const targetLink = session.join_link || config.STREAMS[session.stream]?.webinarLink || process.env.ZOOM_DEFAULT_MEETING_URL || 'https://recruitmenttrainingacademy.com';
+    return res.redirect(302, targetLink);
+  } catch (err) {
+    return res.status(500).send('Error redirecting to webinar: ' + err.message);
+  }
+});
+
+// ---------- webhooks ----------
+
+// WF-01..WF-11, WF-19, WF-20: every incoming WhatsApp message from AiSensy.
+app.post(
+  '/api/webhooks/aisensy',
+  requireSecret(AISENSY_WEBHOOK_SECRET),
+  handle(async (req) => {
+    // Heartbeat for the Go-live checklist: proves AiSensy can reach this server.
+    settings.setValue('last_webhook', { at: new Date().toISOString(), from: req.ip }).catch(() => {});
+    const result = await workflows.handleInbound(req.body);
+    kick();
+    return result;
+  })
+);
+
+// Incoming WhatsApp messages from ZKWAConnect webhook
+app.post(
+  '/api/webhooks/zkwaconnect',
+  handle(async (req) => {
+    settings.setValue('last_webhook_zkwa', { at: new Date().toISOString(), from: req.ip }).catch(() => {});
+    const result = await workflows.handleInbound(req.body);
+    kick();
+    return result;
+  })
+);
+
+// WF-14: payment gateway / LMS calls this when a course payment succeeds.
+app.post(
+  '/api/webhooks/payment',
+  requireSecret(PAYMENT_WEBHOOK_SECRET),
+  handle(async (req) => {
+    const b = req.body || {};
+    const result = await workflows.recordEnrollment({
+      phone: b.phone || b.contact || b.customer?.phone,
+      name: b.name || b.customer?.name,
+      amount: b.amount,
+      paymentRef: b.payment_ref || b.paymentId || b.payment_id || b.order_id,
+      courseName: b.course_name || b.course,
+    });
+    kick();
+    return result;
+  })
+);
+
+// Zoom Automated Attendance Webhook (Supports Zoom URL validation challenge & HMAC signature)
+app.post(
+  '/api/webhooks/zoom',
+  handle(async (req) => {
+    // 1. Zoom endpoint URL validation challenge
+    if (req.body?.event === 'endpoint.url_validation') {
+      const challenge = zoom.verifyUrlValidation(req.body);
+      if (!challenge) throw Object.assign(new Error('Invalid validation challenge'), { status: 400 });
+      return challenge;
+    }
+
+    // 2. Zoom HMAC SHA-256 signature verification
+    if (!zoom.verifySignature(req)) {
+      throw Object.assign(new Error('Invalid Zoom webhook signature'), { status: 401 });
+    }
+
+    // 3. Process Zoom attendee join/leave/ended event
+    const result = await zoom.handleZoomEvent(req.body);
+    return result;
+  })
+);
+
+// Razorpay Webhook (With HMAC SHA-256 signature verification)
+app.post(
+  '/api/webhooks/razorpay',
+  handle(async (req) => {
+    const signature = req.headers['x-razorpay-signature'];
+    const tenantId = req.query.tenant || req.headers['x-tenant-id'] || 'rta';
+    const result = await payments.handleRazorpayWebhook(req.body, req.rawBody, signature, tenantId);
+    kick();
+    return result;
+  })
+);
+
+// WF-18: LMS Real Student Progress Webhook (Graphy, Spayee, Teachable, Learner Portal)
+app.post(
+  '/api/webhooks/lms',
+  handle(async (req) => {
+    const tenantId = req.query.tenant || req.headers['x-tenant-id'] || 'rta';
+    return lms.handleLmsWebhook(req.body || {}, tenantId);
+  })
+);
+
+// Direct Zero-Fee UPI Payment Information & Dynamic QR Code
+app.get(
+  '/api/payments/upi-info',
+  handle((req) => {
+    const upiUrl = payments.generateUpiUrl({ phone: req.query.phone, amount: req.query.amount });
+    const qr = payments.generateUpiQrSvg(upiUrl);
+    return {
+      ...payments.getUpiConfig(),
+      upiUrl,
+      qrImageUrl: qr.qrImageUrl,
+      amount: Number(req.query.amount || config.OFFER_PRICE || 4999),
+    };
+  })
+);
+
+// Direct UPI Student Payment Submission (GPay / PhonePe / Paytm UTR reference)
+app.post(
+  '/api/payments/upi-submit',
+  handle(async (req) => {
+    const tenantId = req.query.tenant || req.body?.tenantId || 'rta';
+    const result = await payments.submitUpiPayment({ ...(req.body || {}), tenantId });
+    kick();
+    return result;
+  })
+);
+
+// ---------- Meta ads ----------
+
+app.post(
+  '/api/meta/campaign-setup',
+  requireAdmin,
+  handle(async (req) => {
+    try {
+      return { success: true, ...(await meta.setupCampaign(req.body || {})) };
+    } catch (err) {
+      throw Object.assign(new Error(JSON.stringify(err.response?.data?.error || err.message)), { status: 502 });
+    }
+  })
+);
+
+// ---------- admin ----------
+
+const admin = express.Router();
+admin.use(auth.requireAuth);
+admin.use((req, res, next) => {
+  req.tenantId = auth.getTenantId(req);
+  next();
+});
+
+admin.get('/report', handle((req) => reports.summary(req.tenantId)));
+
+admin.get(
+  '/sessions',
+  handle(async (req) => {
+    await workflows.ensureUpcomingSessions(req.tenantId);
+    return (await reports.sessions({ tenantId: req.tenantId })).map((s) => ({ ...s, scheduled_ist: formatIST(s.scheduled_at) }));
+  })
+);
+
+admin.patch(
+  '/sessions/:id',
+  handle(async (req) => {
+    const id = Number(req.params.id);
+    const { join_link, replay_link, status, scheduled_at } = req.body || {};
+    if (!(await workflows.getSession(id))) throw Object.assign(new Error('Session not found'), { status: 404 });
+    if (join_link !== undefined) await db.query('UPDATE webinar_sessions SET join_link = $1 WHERE id = $2', [join_link || null, id]);
+    if (replay_link !== undefined) await db.query('UPDATE webinar_sessions SET replay_link = $1 WHERE id = $2', [replay_link || null, id]);
+    if (status === 'CANCELLED') await db.query(`UPDATE webinar_sessions SET status = 'CANCELLED' WHERE id = $1`, [id]);
+    if (scheduled_at) {
+      const when = new Date(scheduled_at);
+      if (Number.isNaN(when.getTime())) throw Object.assign(new Error('Invalid scheduled_at'), { status: 400 });
+      await workflows.rescheduleSession(id, when);
+    }
+    return workflows.getSession(id);
+  })
+);
+
+// Attendance list from Zoom/Meet export: { phones: ["9198...", ...] } or newline-separated text.
+admin.post(
+  '/sessions/:id/attendance',
+  handle(async (req) => {
+    const raw = req.body?.phones;
+    const phones = Array.isArray(raw) ? raw : String(raw || '').split(/[\s,;]+/).filter(Boolean);
+    return workflows.markAttendance(Number(req.params.id), phones);
+  })
+);
+
+// WF-12: segment attendees / no-shows and start WF-13A / WF-13B follow-ups.
+admin.post(
+  '/sessions/:id/complete',
+  handle(async (req) => {
+    const result = await workflows.completeSession(Number(req.params.id), { force: Boolean(req.body?.force) });
+    kick();
+    return result;
+  })
+);
+
+admin.get('/leads', handle((req) => reports.leads({ ...req.query, tenantId: req.tenantId })));
+
+admin.get(
+  '/leads/:id',
+  handle(async (req) => {
+    const detail = await reports.leadDetail(Number(req.params.id), req.user?.role === 'SUPERADMIN' ? null : req.tenantId);
+    if (!detail) throw Object.assign(new Error('Lead not found'), { status: 404 });
+    return detail;
+  })
+);
+
+admin.post(
+  '/leads/:id/resolve-handoff',
+  handle(async (req) => {
+    const id = Number(req.params.id);
+    await workflows.updateLead(id, { needs_human: false });
+    await workflows.logEvent(id, 'WF-19', 'HANDOFF_RESOLVED', null, req.tenantId);
+    return { ok: true };
+  })
+);
+
+admin.post(
+  '/leads/:id/register',
+  handle(async (req) => {
+    const lead = await workflows.getLead(Number(req.params.id));
+    if (!lead) throw Object.assign(new Error('Lead not found'), { status: 404 });
+    const stream = req.body?.stream || lead.stream;
+    if (!config.STREAMS[stream]) throw Object.assign(new Error('Choose a stream'), { status: 400 });
+    const result = await workflows.registerLead(lead, stream, 'ADMIN');
+    kick();
+    return { sessionId: result.session.id, alreadyRegistered: result.alreadyRegistered };
+  })
+);
+
+// Contacts Management & Custom Audience Catalog Sync
+admin.get(
+  '/contacts',
+  handle((req) =>
+    contacts.listContacts({
+      tenantId: req.tenantId,
+      stream: req.query.stream,
+      status: req.query.status,
+      source: req.query.source,
+      q: req.query.q,
+      page: req.query.page,
+      limit: req.query.limit,
+    })
+  )
+);
+
+admin.post(
+  '/contacts/import',
+  handle(async (req) => {
+    const csvText = typeof req.body === 'string' ? req.body : req.body?.csvText;
+    if (!csvText) throw Object.assign(new Error('Please provide CSV data to import'), { status: 400 });
+    return contacts.importCsv({
+      csvText,
+      tenantId: req.tenantId,
+      defaultStream: req.body?.defaultStream || 'FRESHER',
+      defaultSource: req.body?.defaultSource || 'AISENSY_IMPORT',
+    });
+  })
+);
+
+admin.get(
+  '/contacts/export',
+  handle(async (req, res) => {
+    const format = req.query.format === 'meta' ? 'meta' : 'standard';
+    const csv = await contacts.exportCsv({
+      tenantId: req.tenantId,
+      stream: req.query.stream,
+      status: req.query.status,
+      source: req.query.source,
+      format,
+    });
+    const filename = `${req.tenantId || 'rta'}-contacts-${format === 'meta' ? 'meta-audience' : 'all'}-${new Date().toISOString().slice(0, 10)}.csv`;
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.type('text/csv').send(csv);
+  })
+);
+
+admin.post(
+  '/contacts/sync-aisensy-591',
+  handle(async (req) => {
+    return contacts.syncAiSensy591Contacts({ tenantId: req.tenantId || 'rta' });
+  })
+);
+
+admin.post(
+  '/contacts/push-audience',
+  handle(async (req) => {
+    return contacts.pushToAudienceCatalog({
+      tenantId: req.tenantId || 'rta',
+      audienceName: req.body?.name || 'AiSensy Verified Contacts (591 Leads)',
+      customId: req.body?.id || '120256321998850399',
+    });
+  })
+);
+
+admin.post(
+  '/enrollments',
+  handle(async (req) => {
+    const b = req.body || {};
+    const result = await workflows.recordEnrollment({
+      phone: b.phone,
+      name: b.name,
+      amount: b.amount,
+      paymentRef: b.payment_ref,
+      courseName: b.course_name,
+      tenantId: req.tenantId,
+    });
+    kick();
+    return result;
+  })
+);
+
+admin.get('/messages', handle((req) => reports.messages({ ...req.query, tenantId: req.tenantId })));
+
+// WhatsApp account (AiSensy or ZKWAConnect): details, templates, engine mapping.
+admin.get(
+  '/aisensy',
+  handle(async (req) => {
+    const provider = (process.env.WHATSAPP_PROVIDER || 'aisensy').toLowerCase();
+    if (provider === 'zkwaconnect') {
+      const base = { provider: 'zkwaconnect', sending: zkwaconnect.isLive() ? 'LIVE' : 'SIMULATION', projectApi: zkwaconnect.hasApiKey() };
+      if (!zkwaconnect.hasApiKey()) return { ...base, error: 'Set ZKWA_API_KEY in .env or settings' };
+      try {
+        const account = await zkwaconnect.getAccount({ fresh: req.query.fresh === '1' });
+        return { ...base, ...account, report: zkwaconnect.templateReport(config.CAMPAIGNS, account.templates) };
+      } catch (err) {
+        return { ...base, error: `ZKWAConnect request failed: ${err.response?.data?.error?.message || err.message}` };
+      }
+    }
+    const base = { provider: 'aisensy', sending: aisensy.isLive() ? 'LIVE' : 'SIMULATION', projectApi: aisensy.hasProjectApi() };
+    if (!aisensy.hasProjectApi()) return { ...base, error: 'Set AISENSY_PROJECT_ID and AISENSY_PROJECT_API_KEY in .env' };
+    try {
+      const account = await aisensy.getAccount({ fresh: req.query.fresh === '1' });
+      // Steps whose current template can be created from a draft.
+      const creatable = Object.entries(config.CAMPAIGNS)
+        .filter(([key, c]) => templatePayload(key, c, config.PARAM_KEYS)?.name === c.template)
+        .map(([key]) => key);
+      return { ...base, ...account, creatable, report: aisensy.templateReport(config.CAMPAIGNS, account.templates) };
+    } catch (err) {
+      return { ...base, error: `AiSensy request failed: ${err.response?.data?.message || err.message}` };
+    }
+  })
+);
+
+// Dedicated ZKWAConnect account inspector
+admin.get(
+  '/zkwaconnect',
+  handle(async (req) => {
+    const base = { provider: 'zkwaconnect', sending: zkwaconnect.isLive() ? 'LIVE' : 'SIMULATION', hasApiKey: zkwaconnect.hasApiKey() };
+    try {
+      const account = await zkwaconnect.getAccount({ fresh: req.query.fresh === '1' });
+      return { ...base, ...account, report: zkwaconnect.templateReport(config.CAMPAIGNS, account.templates) };
+    } catch (err) {
+      return { ...base, error: `ZKWAConnect request failed: ${err.response?.data?.error?.message || err.message}` };
+    }
+  })
+);
+
+// 1-Click Migration of all 22 AiSensy Workflows & Templates into ZKWAConnect
+admin.post(
+  '/zkwaconnect/migrate',
+  handle(async (req) => {
+    return zkwaconnect.migrateFromAiSensy({ tenantId: req.tenantId || 'rta' });
+  })
+);
+
+// ---------- workflow editor ----------
+
+admin.get(
+  '/settings',
+  handle(async () => {
+    let templates = [];
+    const provider = (process.env.WHATSAPP_PROVIDER || 'aisensy').toLowerCase();
+    if (provider === 'zkwaconnect' && zkwaconnect.hasApiKey()) {
+      try {
+        templates = (await zkwaconnect.getAccount()).templates.map((t) => ({ name: t.name, status: t.status, total_parameters: t.total_parameters, category: t.category }));
+      } catch (err) {
+        templates = [];
+      }
+    } else if (aisensy.hasProjectApi()) {
+      try {
+        templates = (await aisensy.getAccount()).templates.map((t) => ({ name: t.name, status: t.status, total_parameters: t.total_parameters, category: t.category }));
+      } catch (err) {
+        templates = []; // editor still works; template dropdowns fall back to typed names
+      }
+    }
+    return {
+      settings: settings.current(),
+      defaults: settings.DEFAULTS,
+      workflows: config.WORKFLOWS,
+      campaigns: Object.fromEntries(Object.entries(config.CAMPAIGNS).map(([key, c]) => [key, { code: c.code, to: c.to || 'lead', scope: c.scope }])),
+      streams: Object.fromEntries(config.STREAM_ORDER.map((code) => [code, { name: config.STREAMS[code].name, program: config.STREAMS[code].program }])),
+      paramKeys: config.PARAM_KEYS,
+      drafts,
+      templates,
+    };
+  })
+);
+
+// Create missing templates in AiSensy from the drafts (submitted to Meta for approval).
+// Body: { keys: ["reminder_24h", ...] } or { scope: "core" | "all" }.
+admin.post(
+  '/templates/create',
+  handle(async (req) => {
+    const { keys, scope = 'core' } = req.body || {};
+    const existing = new Set((await aisensy.getAccount({ fresh: true })).templates.map((t) => t.name));
+    const wanted = Object.entries(config.CAMPAIGNS).filter(([key, c]) =>
+      Array.isArray(keys) ? keys.includes(key) : scope === 'all' || c.scope === 'core'
+    );
+    const results = [];
+    for (const [key, c] of wanted) {
+      if (existing.has(c.template)) {
+        results.push({ key, template: c.template, result: 'EXISTS' });
+        continue;
+      }
+      const payload = templatePayload(key, c, config.PARAM_KEYS);
+      if (!payload || payload.name !== c.template) { // no draft written for the template this step uses
+        results.push({ key, template: c.template, result: 'NO_DRAFT' });
+        continue;
+      }
+      try {
+        const created = await aisensy.createTemplate(payload);
+        existing.add(c.template);
+        results.push({ key, template: c.template, result: 'SUBMITTED', status: created.status || 'PENDING' });
+      } catch (err) {
+        results.push({ key, template: c.template, result: 'FAILED', error: JSON.stringify(err.response?.data || err.message).slice(0, 300) });
+      }
+    }
+    return { results, submitted: results.filter((r) => r.result === 'SUBMITTED').length, failed: results.filter((r) => r.result === 'FAILED').length };
+  })
+);
+
+// Copy & resubmit: AiSensy can't edit an approved template, so an edited copy is submitted as a
+// new template (Meta reviews it). Body: { name, category, text, samples[], quickReplies[], cta[{type,title,value}] }.
+admin.post(
+  '/templates/copy',
+  handle(async (req) => {
+    const b = req.body || {};
+    const name = String(b.name || '').trim();
+    const text = String(b.text || '').trim();
+    const errors = [];
+    if (!/^[a-z0-9_]{1,512}$/.test(name)) errors.push('Name may only use lowercase letters, numbers and _');
+    if (!['MARKETING', 'UTILITY'].includes(b.category)) errors.push('Category must be MARKETING or UTILITY');
+    if (!text || text.length > 1024) errors.push('Message text is required (max 1024 characters)');
+    const vars = [...text.matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1]));
+    const count = vars.length ? Math.max(...vars) : 0;
+    if (vars.some((n, i) => n !== i + 1)) errors.push('Variables must be numbered in order: {{1}}, {{2}}, {{3}}...');
+    if (/^\{\{\d+\}\}/.test(text) || /\{\{\d+\}\}[.!?]?$/.test(text)) errors.push('Meta rejects messages that start or end with a variable');
+    const samples = (Array.isArray(b.samples) ? b.samples : []).map((s) => String(s || '').trim());
+    if (samples.slice(0, count).some((s) => !s) || samples.length < count) errors.push('Give a sample value for every variable');
+    const quickReplies = (Array.isArray(b.quickReplies) ? b.quickReplies : []).map((q) => String(q).trim()).filter(Boolean);
+    const cta = (Array.isArray(b.cta) ? b.cta : []).filter((c) => c && c.title && c.value);
+    if (quickReplies.length > 3) errors.push('At most 3 quick-reply buttons');
+    if (quickReplies.some((q) => q.length > 25) || cta.some((c) => String(c.title).length > 25)) errors.push('Button text max 25 characters');
+    if (cta.length > 2) errors.push('At most 2 link/phone buttons');
+    if (errors.length) throw Object.assign(new Error(errors.join('; ')), { status: 400 });
+
+    const { templates } = await aisensy.getAccount({ fresh: true });
+    if (templates.some((t) => t.name === name)) throw Object.assign(new Error(`A template named "${name}" already exists`), { status: 409 });
+
+    const payload = {
+      label: name.replace(/_/g, ' ').slice(0, 60),
+      category: b.category,
+      type: 'TEXT',
+      language: 'English',
+      name,
+      text,
+      sample_text: text.replace(/\{\{(\d+)\}\}/g, (_, n) => `[${samples[Number(n) - 1]}]`),
+    };
+    if (quickReplies.length || cta.length) {
+      payload.message_action_type = quickReplies.length && cta.length ? 'All' : quickReplies.length ? 'QuickReplies' : 'CTA';
+      if (quickReplies.length) payload.quick_replies = quickReplies;
+      if (cta.length) {
+        payload.call_to_action = cta.map((c) => ({
+          type: c.type === 'PHONE' ? 'Phone Number' : 'URL',
+          button_value: String(c.value).trim(),
+          button_title: String(c.title).trim(),
+        }));
+      }
+    }
+    try {
+      const created = await aisensy.createTemplate(payload);
+      return { name: created.name, status: created.status, category: created.category, variables: created.total_parameters };
+    } catch (err) {
+      throw Object.assign(new Error(`AiSensy rejected it: ${err.response?.data?.message || err.message}`), { status: 502 });
+    }
+  })
+);
+
+// ---------- Click-to-WhatsApp ad plans ----------
+
+async function loadAdPlans() {
+  const saved = (await settings.getValue('ad_plans', {})) || {};
+  return ads.validate(Object.fromEntries(config.STREAM_ORDER.map((code) => [code, { ...ads.DEFAULT_PLANS[code], ...(saved[code] || {}) }])));
+}
+
+admin.get(
+  '/ads',
+  handle(async () => {
+    const plans = await loadAdPlans();
+    const streams = {};
+    for (const code of config.STREAM_ORDER) {
+      const s = config.STREAMS[code];
+      const session = await workflows.getUpcomingSession(code);
+      streams[code] = { name: s.name, program: s.program, prefilledMessage: s.prefilledMessage, nextWebinar: formatIST(session.scheduled_at), adsetId: s.adsetId };
+    }
+    return { plans, defaults: ads.DEFAULT_PLANS, options: { objectives: ads.OBJECTIVES, goals: ads.GOALS, platforms: ads.PLATFORMS }, streams, order: ['FRESHER', 'EXPERIENCED', 'SENIOR'] };
+  })
+);
+
+admin.put(
+  '/ads',
+  handle(async (req) => {
+    const plans = ads.validate(req.body || {});
+    await settings.setValue('ad_plans', plans);
+    return { plans };
+  })
+);
+
+// Custom / lookalike audiences for the ad plan dropdown: the AiSensy list saved here, plus the Meta
+// ad account's audiences when a Meta token is set (merged by audience ID).
+const savedAudiences = async () => {
+  const saved = await settings.getValue('ad_audiences', null);
+  const rawList = Array.isArray(saved) && saved.length > 0 ? saved : ads.DEFAULT_AUDIENCES;
+  return rawList.map((a) => {
+    const defaultAud = ads.DEFAULT_AUDIENCES.find((d) => d.id === a.id);
+    return {
+      ...a,
+      contactNumbers: a.contactNumbers !== undefined ? a.contactNumbers : (defaultAud?.contactNumbers || ''),
+    };
+  });
+};
+
+admin.get(
+  '/ads/audiences',
+  handle(async () => {
+    const saved = await savedAudiences();
+    let fromMeta = [];
+    let metaNote = null;
+    if (meta.isLive()) {
+      try {
+        fromMeta = (await meta.listCustomAudiences()).map((a) => ({ ...a, source: 'Meta' }));
+      } catch (err) {
+        metaNote = `Couldn't load from Meta: ${err.response?.data?.error?.message || err.message}`;
+      }
+    } else {
+      metaNote = 'AiSensy Custom & Lookalike Audiences loaded. Add META_ACCESS_TOKEN to .env to also sync live with Meta Ads Manager.';
+    }
+    const merged = [...saved, ...fromMeta.filter((m) => !saved.some((s) => s.id === m.id))];
+    return { audiences: merged, note: metaNote };
+  })
+);
+
+admin.post(
+  '/ads/audiences',
+  handle(async (req) => {
+    const a = ads.validateAudience(req.body);
+    const oldId = req.body.oldId || a.id;
+    const current = await savedAudiences();
+    const list = current.filter((x) => x.id !== oldId && x.id !== a.id);
+    const updated = [...list, a];
+    await settings.setValue('ad_audiences', updated);
+    return { audience: a, audiences: updated };
+  })
+);
+
+admin.put(
+  '/ads/audiences/:id',
+  handle(async (req) => {
+    const oldId = req.params.id;
+    const a = ads.validateAudience(req.body);
+    const current = await savedAudiences();
+    const list = current.filter((x) => x.id !== oldId && x.id !== a.id);
+    const updated = [...list, a];
+    await settings.setValue('ad_audiences', updated);
+    return { audience: a, audiences: updated };
+  })
+);
+
+admin.delete(
+  '/ads/audiences/:id',
+  handle(async (req) => {
+    const list = (await savedAudiences()).filter((x) => x.id !== req.params.id);
+    await settings.setValue('ad_audiences', list);
+    return { ok: true };
+  })
+);
+
+// CSV of engine contacts to upload to Meta as a custom audience (then build a lookalike from it).
+// segment: students | attended | registered | all; stream optional.
+admin.get(
+  '/ads/audience-export',
+  handle(async (req, res) => {
+    const where = { students: "status = 'ENROLLED'", attended: "status IN ('ATTENDED_NOT_ENROLLED', 'ENROLLED')", registered: "status IN ('REGISTERED', 'ATTENDED_NOT_ENROLLED', 'NO_SHOW', 'ENROLLED')", all: '1 = 1' }[req.query.segment] || "status = 'ENROLLED'";
+    const isAll = req.user?.role === 'SUPERADMIN' && req.tenantId === 'all';
+    const params = [false];
+    let sql = `SELECT phone_number, full_name, email FROM leads WHERE opted_out = $1 AND ${where}`;
+    if (!isAll) {
+      params.push(req.tenantId);
+      sql += ` AND tenant_id = $${params.length}`;
+    }
+    if (config.STREAMS[req.query.stream]) {
+      params.push(req.query.stream);
+      sql += ` AND stream = $${params.length}`;
+    }
+    const rows = (await db.query(sql, params)).rows;
+    const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csv = ['phone,fn,email', ...rows.map((r) => [cell(`+${r.phone_number}`), cell((r.full_name || '').split(' ')[0]), cell(r.email)].join(','))].join('\n');
+    res.setHeader('Content-Disposition', `attachment; filename="${req.tenantId}-audience-${req.query.segment || 'students'}.csv"`);
+    res.type('text/csv').send(csv);
+  })
+);
+
+// Dry-run conversation for the phone preview: no lead is saved and nothing is sent.
+admin.post('/ads/preview', handle((req) => preview.journey(req.body || {})));
+
+// Which engine workflow a message (e.g. an icebreaker) would start for a new lead.
+admin.post('/ads/route', handle((req) => ads.predictRoute(req.body?.text, req.body || {})));
+
+// Workflow preview with visual steps, triggers, and rendered message cards
+admin.get('/workflows/:code/preview', handle((req) => preview.workflowDetails(req.params.code)));
+
+// Saved campaign ads for the ad list (drafts, tested, ready for live)
+const savedCampaigns = async () => {
+  const saved = await settings.getValue('ad_saved_campaigns', null);
+  return Array.isArray(saved) && saved.length > 0 ? saved : ads.DEFAULT_CAMPAIGNS;
+};
+
+admin.get(
+  '/ads/campaigns',
+  handle(async () => {
+    const list = await savedCampaigns();
+    return { campaigns: list };
+  })
+);
+
+admin.post(
+  '/ads/campaigns',
+  handle(async (req) => {
+    const validated = ads.validateCampaignAd(req.body || {});
+    const currentList = await savedCampaigns();
+    const idx = currentList.findIndex((c) => c.id === validated.id);
+    let nextList;
+    if (idx >= 0) {
+      nextList = [...currentList];
+      nextList[idx] = { ...nextList[idx], ...validated, updatedAt: new Date().toISOString() };
+    } else {
+      nextList = [validated, ...currentList];
+    }
+    await settings.setValue('ad_saved_campaigns', nextList);
+    return { campaign: validated, campaigns: nextList };
+  })
+);
+
+admin.delete(
+  '/ads/campaigns/:id',
+  handle(async (req) => {
+    const id = req.params.id;
+    const currentList = await savedCampaigns();
+    const nextList = currentList.filter((c) => c.id !== id);
+    await settings.setValue('ad_saved_campaigns', nextList);
+    return { ok: true, campaigns: nextList };
+  })
+);
+
+// Upload custom poster image (Base64)
+admin.post(
+  '/ads/upload-poster',
+  handle(async (req) => {
+    const { imageBase64, filename = 'poster.png' } = req.body || {};
+    if (!imageBase64) throw Object.assign(new Error('Image base64 data is required'), { status: 400 });
+    const matches = imageBase64.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
+    const ext = matches ? (matches[1] === 'jpeg' ? 'jpg' : matches[1]) : 'png';
+    const buffer = Buffer.from(matches ? matches[2] : imageBase64, 'base64');
+    const safeName = `poster_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${ext}`;
+    const uploadDir = path.join(__dirname, 'public', 'img', 'uploads');
+    if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+    const filePath = path.join(uploadDir, safeName);
+    fs.writeFileSync(filePath, buffer);
+    return { ok: true, url: `/img/uploads/${safeName}` };
+  })
+);
+
+// Demo / Test Campaign Run: sends real or simulated message to 1 or 2 specific WhatsApp numbers
+admin.post(
+  '/ads/campaigns/demo-test',
+  handle(async (req) => {
+    const {
+      campaign: rawCampaign,
+      phones: rawPhones,
+      icebreakerIndex = 0,
+      sendLive = false,
+      triggerMode = 'single', // 'single' | 'multi' | 'prefilled'
+      platformSource = 'Instagram', // 'Instagram' | 'Facebook' | 'WhatsApp'
+    } = req.body || {};
+    const campaign = ads.validateCampaignAd(rawCampaign || {});
+
+    // Normalize and validate 1 or 2 phone numbers
+    const inputPhones = Array.isArray(rawPhones) ? rawPhones : [rawPhones].filter(Boolean);
+    const phones = [...new Set(inputPhones.map((p) => workflows.normalizePhone(p)).filter(Boolean))];
+    if (!phones.length) throw Object.assign(new Error('Enter at least 1 valid WhatsApp phone number with country code (e.g. 919876543210)'), { status: 400 });
+    if (phones.length > 2) throw Object.assign(new Error('Demo test allows testing at most 2 WhatsApp numbers at once to avoid accidental sends'), { status: 400 });
+
+    const stream = campaign.stream || 'FRESHER';
+    const streamConfig = config.STREAMS[stream] || config.STREAMS.FRESHER;
+
+    // Ensure icebreakers exist
+    const defaultStreamIce = ads.DEFAULT_PLANS[stream]?.icebreakers || [];
+    const icebreakers = (Array.isArray(campaign.icebreakers) && campaign.icebreakers.length)
+      ? campaign.icebreakers
+      : defaultStreamIce;
+
+    // Resolve trigger text and workflow depending on triggerMode
+    let triggerText = '';
+    let workflowTemplate = 'WF-03A';
+    let workflowBlock = 'direct_register';
+
+    if (triggerMode === 'prefilled') {
+      triggerText = campaign.prefilledMessage || ads.DEFAULT_PLANS[stream]?.prefilledMessage || `Hi, I am interested in joining the ${streamConfig.name} Masterclass. Please register me!`;
+      workflowTemplate = stream === 'EXPERIENCED' ? 'WF-03B' : stream === 'SENIOR' ? 'WF-03C' : 'WF-03A';
+      workflowBlock = 'direct_register';
+    } else {
+      const ice = icebreakers[icebreakerIndex] || icebreakers[0] || defaultStreamIce[0] || { text: "I'm interested - register me", workflowTemplate: 'WF-03A', workflowBlock: 'direct_register' };
+      triggerText = ice.text;
+      workflowTemplate = ice.workflowTemplate || (stream === 'EXPERIENCED' ? 'WF-03B' : stream === 'SENIOR' ? 'WF-03C' : 'WF-03A');
+      workflowBlock = ice.workflowBlock || 'direct_register';
+    }
+
+    // Determine platform referral attribution
+    const validPlatform = ['Instagram', 'Facebook', 'WhatsApp'].includes(platformSource) ? platformSource : 'Instagram';
+    const referralSourceUrl = validPlatform === 'Instagram'
+      ? `https://www.instagram.com/p/ctwa_demo_${campaign.id}`
+      : validPlatform === 'Facebook'
+      ? `https://www.facebook.com/ads/experience/${campaign.id}`
+      : `https://wa.me/message/${campaign.id}`;
+
+    // Resolve template / campaign key
+    let campaignKey = streamConfig.inviteCampaign;
+    if (workflowTemplate === 'WF-03A') campaignKey = 'webinar_invite_fresher';
+    else if (workflowTemplate === 'WF-03B') campaignKey = 'webinar_invite_experienced';
+    else if (workflowTemplate === 'WF-03C') campaignKey = 'webinar_invite_senior';
+    else if (workflowTemplate === 'WF-02') campaignKey = 'qualify_menu';
+    else if (workflowTemplate === 'WF-05') campaignKey = 'registration_confirmed';
+    else if (workflowTemplate === 'WF-19') campaignKey = 'handoff_ack';
+    else if (workflowTemplate === 'WF-20') campaignKey = 'optout_confirmation';
+
+    const campaignDef = config.CAMPAIGNS[campaignKey] || config.CAMPAIGNS.webinar_invite_fresher;
+    const session = await workflows.getUpcomingSession(stream).catch(() => null);
+
+    const testResults = [];
+    const executionSteps = [];
+
+    for (const phone of phones) {
+      // 1. Run inbound handler to record lead in database with ad attribution
+      const inboundRes = await workflows.handleInbound({
+        phone,
+        text: triggerText,
+        contact: { phone, name: 'Demo Test Lead' },
+        referral: {
+          source_type: 'ad',
+          source_id: campaign.id,
+          headline: campaign.headline,
+          source_url: referralSourceUrl,
+          platform: validPlatform,
+        },
+      });
+
+      const lead = await workflows.findLeadByPhone(phone);
+      if (lead) {
+        await workflows.updateLead(lead.id, {
+          stream,
+          lead_source: `META_CTWA_${validPlatform.toUpperCase()}_DEMO`,
+          source_campaign: campaign.name,
+          source_adset: `${validPlatform} Feed | ${campaign.customAudiences || 'Custom Audience'}`,
+          source_ad_id: campaign.id,
+          source_url: referralSourceUrl,
+        });
+      }
+
+      // 2. Build template parameters & context
+      const context = {
+        name: lead?.full_name || 'Demo Tester',
+        program: streamConfig.program,
+        webinar_time: session ? formatIST(session.scheduled_at) : 'Saturday 11:00 AM IST',
+        webinar_date: session ? formatISTDate(session.scheduled_at) : 'Saturday, 24 Oct',
+        webinar_clock: session ? formatISTClock(session.scheduled_at) : '11:00 am IST',
+        join_link: session?.join_link || streamConfig.webinarLink || 'https://zoom.us/demo',
+      };
+      const templateParams = campaignDef.params.map((p) => String(context[p] || p));
+
+      let liveResult = null;
+      let liveSent = false;
+      let sendError = null;
+
+      if (sendLive) {
+        if (!aisensy.hasApiKey()) {
+          sendError = 'AISENSY_API_KEY is not configured in .env. Running in simulated test mode.';
+        } else {
+          try {
+            liveResult = await aisensy.sendTemplate({
+              destination: phone,
+              campaignName: campaignDef.campaign,
+              userName: context.name,
+              templateParams,
+              force: true,
+            });
+            liveSent = true;
+          } catch (err) {
+            sendError = String(err.response?.data?.message || err.message);
+          }
+        }
+      }
+
+      // Record step 1: Lead Ad Click & Automated Welcome Greeting
+      const leadPrefilled = campaign.prefilledMessage || ads.DEFAULT_PLANS[stream]?.prefilledMessage || `Hi, I am interested in joining the ${streamConfig.name} Masterclass. Please register me!`;
+      const welcomeGreeting = campaign.greeting || 'Hi! 👋 Welcome to Recruitment Training Academy. Tap a question below to get your FREE webinar details.';
+
+      if (!executionSteps.some((s) => s.code === 'CTWA-WELCOME')) {
+        executionSteps.push({
+          step: 1,
+          code: 'CTWA-WELCOME',
+          name: 'Lead Ad Click & Automated Welcome Greeting',
+          template: 'Default Welcome Greeting + Icebreakers',
+          trigger: `Lead clicked "${validPlatform} Ad" & sent pre-filled message: "${leadPrefilled}"`,
+          greeting: welcomeGreeting,
+          status: 'DELIVERED_DEFAULT',
+        });
+      }
+
+      // Record step 2: Lead tapped icebreaker question -> mapped workflow template triggered
+      if (!executionSteps.some((s) => s.code === campaignDef.code)) {
+        executionSteps.push({
+          step: 2,
+          code: campaignDef.code,
+          name: config.WORKFLOWS.find((w) => w.code === campaignDef.code)?.name || campaignDef.code,
+          template: campaignDef.template,
+          trigger: `Lead tapped icebreaker: "${triggerText}"`,
+          status: liveSent ? 'LIVE_DELIVERED' : 'SIMULATED_OK',
+        });
+      }
+
+      // If MULTI-FLOW sequence requested, simulate steps 3 and 4
+      if (triggerMode === 'multi') {
+        const confDef = config.CAMPAIGNS.registration_confirmed;
+        if (confDef && !executionSteps.some((s) => s.code === 'WF-05')) {
+          executionSteps.push({
+            step: 3,
+            code: 'WF-05',
+            name: 'Webinar Confirmation & WhatsApp Community Link',
+            template: confDef.template,
+            trigger: 'User clicked "Register Now" CTA button',
+            status: 'QUEUED_READY',
+          });
+        }
+        const qualDef = config.CAMPAIGNS.qualify_menu;
+        if (qualDef && !executionSteps.some((s) => s.code === 'WF-02')) {
+          executionSteps.push({
+            step: 4,
+            code: 'WF-02',
+            name: 'Lead Routing & Qualification Questions',
+            template: qualDef.template,
+            trigger: 'Auto-nudge after confirmation',
+            status: 'NEXT_IN_JOURNEY',
+          });
+        }
+      }
+
+      testResults.push({
+        phone,
+        leadId: lead?.id || null,
+        status: inboundRes.status,
+        liveSent,
+        liveResult,
+        sendError,
+      });
+    }
+
+    // Dispatch queued messages
+    await dispatcher.dispatchDue().catch(() => {});
+
+    // Update campaign's status and lastTest
+    const lastTest = {
+      at: new Date().toISOString(),
+      phones,
+      platform: validPlatform,
+      triggerMode,
+      icebreakerText: triggerText,
+      workflowCode: campaignDef.code,
+      template: campaignDef.template,
+      liveSent: testResults.some((r) => r.liveSent),
+      ok: !testResults.some((r) => r.sendError),
+      stepsCount: executionSteps.length,
+    };
+
+    const currentList = await savedCampaigns();
+    const idx = currentList.findIndex((c) => c.id === campaign.id);
+    campaign.status = 'DEMO_TESTED';
+    campaign.lastTest = lastTest;
+
+    let nextList;
+    if (idx >= 0) {
+      nextList = [...currentList];
+      nextList[idx] = { ...nextList[idx], ...campaign, lastTest, status: 'DEMO_TESTED', updatedAt: new Date().toISOString() };
+    } else {
+      nextList = [{ ...campaign, lastTest, status: 'DEMO_TESTED' }, ...currentList];
+    }
+    await settings.setValue('ad_saved_campaigns', nextList);
+
+    return {
+      ok: true,
+      campaign,
+      campaigns: nextList,
+      phones,
+      platformSource: validPlatform,
+      triggerMode,
+      icebreaker: { text: triggerText, workflowTemplate, workflowBlock },
+      workflow: {
+        code: campaignDef.code,
+        name: config.WORKFLOWS.find((w) => w.code === campaignDef.code)?.name || campaignDef.code,
+        template: campaignDef.template,
+        campaign: campaignDef.campaign,
+        params: campaignDef.params,
+        stream,
+      },
+      steps: executionSteps,
+      results: testResults,
+      message: `Demo test completed for ${phones.length} WhatsApp number(s) via ${validPlatform}. Verified end-to-end without spending live ad budget.`,
+    };
+  })
+);
+
+// ---------- go-live checklist ----------
+
+// Each distinct API campaign the Core (or all) steps send, with the steps that use it.
+function campaignList(scope = 'core') {
+  const map = new Map();
+  for (const [key, c] of Object.entries(config.CAMPAIGNS)) {
+    if (scope === 'core' && c.scope !== 'core') continue;
+    const item = map.get(c.campaign) || { campaign: c.campaign, template: c.template, params: c.params, steps: [], scope: c.scope };
+    item.steps.push({ key, code: c.code });
+    if (c.scope === 'core') item.scope = 'core';
+    map.set(c.campaign, item);
+  }
+  return [...map.values()];
+}
+
+admin.get(
+  '/golive',
+  handle(async (req) => {
+    const checks = (await settings.getValue('campaign_checks', {})) || {};
+    const lastWebhook = await settings.getValue('last_webhook', null);
+    let report = null;
+    let aisensyError = null;
+    try {
+      report = aisensy.hasProjectApi() ? aisensy.templateReport(config.CAMPAIGNS, (await aisensy.getAccount()).templates) : null;
+    } catch (err) {
+      aisensyError = err.message;
+    }
+    let live = null;
+    try {
+      live = aisensy.hasProjectApi() ? await aisensy.listApiCampaigns() : null;
+    } catch (err) {
+      aisensyError = aisensyError || err.message;
+    }
+    const campaigns = campaignList('all').map((c) => ({
+      ...c,
+      templateState: report?.rows.find((r) => r.template === c.template)?.state || null,
+      check: checks[c.campaign] || null,
+      inAiSensy: live ? live.find((x) => x.name === c.campaign) || null : undefined,
+    }));
+    const core = campaigns.filter((c) => c.scope === 'core');
+    const coreLive = core.filter((c) => c.inAiSensy?.status === 'LIVE').length;
+    const sessions = [];
+    for (const code of config.STREAM_ORDER) {
+      const s = await workflows.getUpcomingSession(code);
+      sessions.push({ stream: code, name: config.STREAMS[code].name, at: formatIST(s.scheduled_at), joinLink: s.join_link || config.STREAMS[code].webinarLink || '' });
+    }
+    const host = req.get('host') || '';
+    const items = [
+      { id: 'admin', label: 'Admin dashboard protected (ADMIN_TOKEN)', ok: Boolean(getAdminToken()), fix: 'Set ADMIN_TOKEN in .env and restart.' },
+      { id: 'key', label: 'AiSensy Campaign API key set', ok: aisensy.hasApiKey(), fix: 'Set AISENSY_API_KEY in .env.' },
+      {
+        id: 'templates',
+        label: `Core templates approved (${report ? `${report.coreReady}/${report.coreTotal}` : 'unknown'})`,
+        ok: Boolean(report && report.coreReady === report.coreTotal),
+        fix: aisensyError || 'See the Templates tab.',
+      },
+      {
+        id: 'campaigns',
+        label: live ? `Core API campaigns created and Live in AiSensy (${coreLive}/${core.length})` : 'Core API campaigns created in AiSensy (unknown)',
+        ok: Boolean(live) && coreLive === core.length,
+        fix: 'Click "Create missing API campaigns" below.',
+      },
+      {
+        id: 'testsend',
+        label: `Core campaigns test-sent to your phone (${core.filter((c) => c.check?.ok).length}/${core.length})`,
+        ok: core.every((c) => c.check?.ok),
+        optional: true,
+        fix: 'Optional final check: "Test all Core campaigns" below sends each one to your own number.',
+      },
+      {
+        id: 'community',
+        label: 'Community group links set for all 3 programs',
+        ok: config.STREAM_ORDER.every((code) => config.STREAMS[code].communityLink),
+        fix: 'Editor > Programs & webinar schedules.',
+      },
+      {
+        id: 'joinlinks',
+        label: 'Join links set for the next webinar of each program',
+        ok: sessions.every((s) => s.joinLink),
+        fix: 'Webinars tab > Save link, or a default join link in the Editor.',
+        detail: sessions.filter((s) => !s.joinLink).map((s) => `${s.name} (${s.at})`).join(', '),
+      },
+      {
+        id: 'webhook',
+        label: lastWebhook ? `AiSensy webhook connected (last message ${new Date(lastWebhook.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST)` : 'AiSensy webhook connected',
+        ok: Boolean(lastWebhook),
+        fix: `In AiSensy, send incoming-message webhooks to https://<public-url>/api/webhooks/aisensy${AISENSY_WEBHOOK_SECRET ? '?secret=...' : ''}.${/localhost|127\.0\.0\.1/.test(host) ? ' This server is on localhost, so AiSensy can only reach it through a public URL (deploy it, or use a tunnel such as ngrok).' : ''}`,
+      },
+      { id: 'live', label: 'Sending is LIVE (AISENSY_LIVE=true)', ok: aisensy.isLive(), fix: 'Set AISENSY_LIVE=true in .env and restart, after the checks above pass.' },
+      { id: 'counsellor', label: 'Counsellor phone for handoff alerts (optional)', ok: Boolean(config.COUNSELLOR_PHONE), optional: true, fix: 'Editor > Links & numbers.' },
+    ];
+    return { items, campaigns, sessions, liveSending: aisensy.isLive() };
+  })
+);
+
+// Creates the API campaign each step needs. If a LIVE API campaign already uses the step's template,
+// the step is switched to it instead of creating a duplicate. Body: { scope: "core" | "all" }.
+admin.post(
+  '/golive/create-campaigns',
+  handle(async (req) => {
+    const scope = req.body?.scope === 'all' ? 'all' : 'core';
+    const { templates } = await aisensy.getAccount({ fresh: true });
+    const approved = new Set(templates.filter((t) => t.status === 'APPROVED').map((t) => t.name));
+    let existing = await aisensy.listApiCampaigns();
+    const results = [];
+    const renames = {}; // step key -> existing campaign name
+    for (const c of campaignList(scope)) {
+      if (existing.some((x) => x.name === c.campaign)) {
+        results.push({ campaign: c.campaign, result: 'EXISTS' });
+        continue;
+      }
+      if (!approved.has(c.template)) {
+        results.push({ campaign: c.campaign, result: 'TEMPLATE_NOT_APPROVED' });
+        continue;
+      }
+      const reuse = existing.find((x) => x.template === c.template && x.status === 'LIVE');
+      if (reuse) {
+        for (const s of c.steps) renames[s.key] = reuse.name;
+        results.push({ campaign: reuse.name, result: 'REUSED', template: c.template });
+        continue;
+      }
+      try {
+        const created = await aisensy.createApiCampaign(c.template, c.campaign);
+        existing = [...existing, { ...created, template: c.template }];
+        results.push({ campaign: c.campaign, result: 'CREATED', status: created.status });
+      } catch (err) {
+        results.push({ campaign: c.campaign, result: 'FAILED', error: String(err.response?.data?.message || err.message).slice(0, 200) });
+      }
+    }
+    if (Object.keys(renames).length) {
+      const s = settings.current();
+      for (const [key, name] of Object.entries(renames)) s.campaigns[key].campaign = name;
+      await settings.save(s);
+    }
+    const count = (r) => results.filter((x) => x.result === r).length;
+    return { results, created: count('CREATED'), reused: count('REUSED'), exists: count('EXISTS'), failed: count('FAILED'), notApproved: count('TEMPLATE_NOT_APPROVED') };
+  })
+);
+
+// Sends each chosen API campaign once to the admin's own number, with sample values. A success
+// proves the API campaign exists, is Live and matches its template. Body: { phone, campaigns: [...] }.
+admin.post(
+  '/golive/test-send',
+  handle(async (req) => {
+    const phone = workflows.normalizePhone(req.body?.phone);
+    if (!phone) throw Object.assign(new Error('Enter your own WhatsApp number with country code'), { status: 400 });
+    const wanted = Array.isArray(req.body?.campaigns) ? req.body.campaigns : null;
+    const list = campaignList('all').filter((c) => (wanted ? wanted.includes(c.campaign) : c.scope === 'core'));
+    if (list.length > 30) throw Object.assign(new Error('Too many campaigns at once'), { status: 400 });
+    const checks = (await settings.getValue('campaign_checks', {})) || {};
+    const results = [];
+    for (const c of list) {
+      const templateParams = c.params.map((p) => (p === 'name' ? 'Test' : String(config.PARAM_KEYS[p]?.sample || p)));
+      try {
+        const response = await aisensy.sendTemplate({ destination: phone, campaignName: c.campaign, userName: 'Test', templateParams, force: true });
+        checks[c.campaign] = { ok: true, at: new Date().toISOString(), message: 'Sent' };
+        results.push({ campaign: c.campaign, ok: true, response });
+      } catch (err) {
+        const message = String(err.response?.data?.message || err.response?.data?.errorMessage || JSON.stringify(err.response?.data || err.message)).slice(0, 300);
+        checks[c.campaign] = { ok: false, at: new Date().toISOString(), message };
+        results.push({ campaign: c.campaign, ok: false, message });
+      }
+    }
+    await settings.setValue('campaign_checks', checks);
+    return { phone, results, ok: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length };
+  })
+);
+
+admin.put('/settings', handle((req) => settings.save(req.body || {})));
+admin.post('/settings/reset', handle(() => settings.reset()));
+
+// Workflow catalogue with live activity counts and each workflow's AiSensy templates.
+admin.get(
+  '/workflows',
+  handle(async () => {
+    const [msgRows, eventRows] = await Promise.all([
+      db.query('SELECT workflow_code, status, COUNT(*) AS n FROM scheduled_messages GROUP BY workflow_code, status'),
+      db.query('SELECT workflow_code, COUNT(*) AS n, MAX(created_at) AS last_at FROM lead_events WHERE workflow_code IS NOT NULL GROUP BY workflow_code'),
+    ]);
+    let report = null;
+    if (aisensy.hasProjectApi()) {
+      try {
+        report = aisensy.templateReport(config.CAMPAIGNS, (await aisensy.getAccount()).templates);
+      } catch (err) {
+        report = null; // dashboard still shows workflows without template status
+      }
+    }
+    return config.WORKFLOWS.map((wf) => {
+      const messages = {};
+      for (const r of msgRows.rows) if (r.workflow_code === wf.code) messages[r.status] = Number(r.n);
+      const ev = eventRows.rows.find((r) => r.workflow_code === wf.code);
+      const campaigns = Object.entries(config.CAMPAIGNS)
+        .filter(([, c]) => c.code === wf.code)
+        .map(([key, c]) => ({ key, scope: c.scope, campaign: c.campaign, template: c.template, state: report?.rows.find((r) => r.key === key)?.state || null }));
+      return { ...wf, campaigns, messages, events: ev ? Number(ev.n) : 0, lastActivity: ev?.last_at || null };
+    });
+  })
+);
+
+// Test the funnel without WhatsApp: runs a message through the same handler as the webhook.
+admin.post(
+  '/simulate-inbound',
+  handle(async (req) => {
+    const result = await workflows.handleInbound(req.body);
+    await dispatcher.dispatchDue();
+    return result;
+  })
+);
+
+admin.post(
+  '/dispatch-now',
+  handle(async () => {
+    await dispatcher.dispatchDue();
+    return { ok: true };
+  })
+);
+
+// Admin Direct UPI Verification
+admin.get('/payments/upi-pending', handle((req) => payments.listPendingUpiPayments(req.tenantId)));
+admin.post('/payments/upi-approve', handle(async (req) => {
+  const result = await payments.approveUpiPayment({ ...(req.body || {}), tenantId: req.tenantId });
+  kick();
+  return result;
+}));
+
+app.use('/api/admin', admin);
+
+// Gateway configuration & testing APIs
+admin.get('/gateways', handle(() => gateways.getSettings()));
+admin.post('/gateways', handle((req) => gateways.saveSettings(req.body || {})));
+admin.post('/gateways/test-aisensy', handle((req) => gateways.testAiSensy(req.body || {})));
+admin.post('/gateways/test-zkwaconnect', handle((req) => gateways.testZkwaConnect(req.body || {})));
+admin.post('/gateways/test-meta', handle((req) => gateways.testMeta(req.body || {})));
+admin.get('/gateways/meta/wabas', handle((req) => meta.fetchConnectedWabas(req.query || {})));
+admin.get('/gateways/meta/verification', handle((req) => gateways.checkMetaVerification(req.query || {})));
+admin.post('/gateways/meta/check-domain', handle((req) => gateways.checkDomainDns(req.body || {})));
+admin.post('/gateways/meta/check-email', handle((req) => gateways.checkCorporateEmail(req.body || {})));
+admin.post('/gateways/meta/validate-docs', handle((req) => gateways.validateManualDocs(req.body || {})));
+admin.post('/gateways/meta/upload-verification-docs', handle((req) => gateways.uploadVerificationDocs(req.body || {})));
+admin.get('/gateways/meta/verification-docs', handle(() => gateways.getVerificationDocs()));
+admin.post('/gateways/meta/check-page', handle((req) => gateways.checkFacebookPage(req.body || {})));
+admin.post('/gateways/aisensy/auto-fetch-waba', handle((req) => gateways.fetchAiSensyWaba(req.body || {})));
+admin.get('/schema/download', (req, res) => {
+  try {
+    const { filePath, fileName } = dbPublish.getSchemaFilePath(req.query.client);
+    res.download(filePath, fileName);
+  } catch (err) {
+    res.status(404).json({ error: err.message });
+  }
+});
+admin.get('/db/status', handle(() => dbPublish.getDbStatus()));
+admin.post('/db/action', handle((req) => dbPublish.runDbAction(req.body || {})));
+
+// ---------- SaaS Super Admin & Unified Auth APIs ----------
+
+app.post('/api/auth/login', handle(async (req) => {
+  const { email, password, profile } = req.body || {};
+
+  // 1. Live database password verification via PBKDF2 hash
+  if (email && password) {
+    const result = await auth.authenticate(email, password);
+    if (!result) {
+      throw Object.assign(new Error('Invalid email or password'), { status: 401 });
+    }
+    const isSuper = result.user.role === 'SUPERADMIN';
+    const redirectUrl = isSuper ? '/superadmin' : '/client/admin';
+    return {
+      success: true,
+      token: result.token,
+      user: result.user,
+      role: result.user.role.toLowerCase(),
+      tenant: result.user.tenantId || 'rta',
+      name: result.user.fullName,
+      redirectUrl
+    };
+  }
+
+  // 2. Fallback quick-profile demo login (signs valid JWT tokens)
+  if (profile === 'superadmin' || email === 'superadmin@zkengine.io') {
+    const token = auth.signJwt({ id: 1, email: 'superadmin@zkengine.io', fullName: 'SaaS Super Admin', role: 'SUPERADMIN', tenantId: null });
+    return { success: true, token, role: 'superadmin', name: 'SaaS Super Admin', redirectUrl: '/superadmin' };
+  }
+  if (profile === 'rta_admin' || email === 'admin@rta.academy') {
+    const token = auth.signJwt({ id: 2, email: 'admin@rta.academy', fullName: 'RTA Administrator', role: 'CLIENT_ADMIN', tenantId: 'rta' });
+    return { success: true, token, role: 'client_admin', tenant: 'rta', name: 'RTA Administrator', redirectUrl: '/client/admin' };
+  }
+  if (profile === 'talenthire_admin' || email === 'admin@talenthire.io') {
+    const token = auth.signJwt({ id: 3, email: 'admin@talenthire.io', fullName: 'TalentHire Administrator', role: 'CLIENT_ADMIN', tenantId: 'talenthire' });
+    return { success: true, token, role: 'client_admin', tenant: 'talenthire', name: 'TalentHire Administrator', redirectUrl: '/client/admin?tenant=talenthire' };
+  }
+  if (profile === 'student' || email === 'student@rta.academy') {
+    return { success: true, token: '', role: 'student', tenant: 'rta', name: 'Student / Lead Portal', redirectUrl: '/client/home' };
+  }
+
+  const fallbackToken = auth.signJwt({ id: 0, email: email || 'admin@rta.academy', fullName: email || 'Workspace Admin', role: 'CLIENT_ADMIN', tenantId: 'rta' });
+  return { success: true, token: fallbackToken, role: 'client_admin', tenant: 'rta', name: email || 'Workspace Admin', redirectUrl: '/client/admin' };
+}));
+
+app.get('/api/auth/me', auth.requireAuth, handle((req) => {
+  return {
+    user: req.user,
+    tenantId: req.tenantId,
+  };
+}));
+
+// Superadmin Router (Role: SUPERADMIN only)
+const superadmin = express.Router();
+superadmin.use(auth.requireSuperAdmin);
+
+superadmin.get('/overview', handle(() => saas.getSuperadminOverview()));
+superadmin.get('/gateways', handle(() => gateways.getSettings()));
+superadmin.post('/gateways', handle((req) => gateways.saveSettings(req.body || {})));
+superadmin.post('/gateways/test-aisensy', handle((req) => gateways.testAiSensy(req.body || {})));
+superadmin.post('/gateways/test-zkwaconnect', handle((req) => gateways.testZkwaConnect(req.body || {})));
+superadmin.post('/gateways/test-meta', handle((req) => gateways.testMeta(req.body || {})));
+superadmin.get('/gateways/meta/wabas', handle((req) => meta.fetchConnectedWabas(req.query || {})));
+superadmin.get('/gateways/meta/verification', handle((req) => gateways.checkMetaVerification(req.query || {})));
+superadmin.post('/gateways/meta/check-domain', handle((req) => gateways.checkDomainDns(req.body || {})));
+superadmin.post('/gateways/meta/check-email', handle((req) => gateways.checkCorporateEmail(req.body || {})));
+superadmin.post('/gateways/meta/validate-docs', handle((req) => gateways.validateManualDocs(req.body || {})));
+superadmin.post('/gateways/meta/upload-verification-docs', handle((req) => gateways.uploadVerificationDocs(req.body || {})));
+superadmin.get('/gateways/meta/verification-docs', handle(() => gateways.getVerificationDocs()));
+superadmin.post('/gateways/meta/check-page', handle((req) => gateways.checkFacebookPage(req.body || {})));
+superadmin.post('/gateways/aisensy/auto-fetch-waba', handle((req) => gateways.fetchAiSensyWaba(req.body || {})));
+superadmin.get('/schema/download', (req, res) => {
+  try {
+    const { filePath, fileName } = dbPublish.getSchemaFilePath(req.query.client);
+    res.download(filePath, fileName);
+  } catch (err) {
+    res.status(404).json({ error: err.message });
+  }
+});
+superadmin.get('/db/status', handle(() => dbPublish.getDbStatus()));
+superadmin.post('/db/action', handle((req) => dbPublish.runDbAction(req.body || {})));
+superadmin.get('/clients', handle(() => saas.listClients()));
+superadmin.post('/clients', handle((req) => saas.addClient(req.body || {})));
+superadmin.put('/clients/:id', handle((req) => saas.updateClient(req.params.id, req.body || {})));
+superadmin.get('/tenants', handle(() => tenants.listTenants()));
+superadmin.post('/tenants', handle((req) => tenants.createTenant(req.body || {})));
+superadmin.get('/tenants/:id', handle((req) => tenants.getTenant(req.params.id)));
+superadmin.put('/tenants/:id', handle((req) => tenants.updateTenant(req.params.id, req.body || {})));
+superadmin.get('/tenants/:id/credentials', handle((req) => tenants.getTenantCredentials(req.params.id)));
+superadmin.get('/orders', handle(() => saas.listOrders()));
+superadmin.post('/orders', handle((req) => saas.addOrder(req.body || {})));
+superadmin.get('/users', handle(async () => {
+  const users = await db.query('SELECT id, email, full_name, role, tenant_id, status, last_login_at, created_at FROM admin_users ORDER BY id ASC');
+  return users.rows || [];
+}));
+superadmin.post('/users', handle(async (req) => {
+  const { email, password, fullName, role, tenantId } = req.body || {};
+  if (!email || !password) throw Object.assign(new Error('Email and password are required'), { status: 400 });
+  const passwordHash = auth.hashPassword(password);
+  await db.query(
+    `INSERT INTO admin_users (email, password_hash, full_name, role, tenant_id, status, created_at, updated_at)
+     VALUES ($1, $2, $3, $4, $5, 'ACTIVE', NOW(), NOW())`,
+    [email.trim().toLowerCase(), passwordHash, fullName || email, role || 'CLIENT_ADMIN', tenantId || 'rta']
+  );
+  return { success: true, email, role, tenantId };
+}));
+
+app.use('/api/superadmin', superadmin);
+
+
+// ---------- jobs ----------
+
+cron.schedule('* * * * *', async () => {
+  try {
+    await workflows.updateSessionStatuses();
+    await dispatcher.dispatchDue();
+  } catch (err) {
+    console.error('Cron Execution Error:', err.message);
+  }
+});
+
+cron.schedule('0 * * * *', () => workflows.ensureUpcomingSessions().catch((err) => console.error('Session planning error:', err.message)));
+
+cron.schedule(
+  '0 10 * * *',
+  () => workflows.runInactivityCheck().then(kick).catch((err) => console.error('Inactivity check error:', err.message)),
+  { timezone: 'Asia/Kolkata' }
+);
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, async () => {
+  console.log(`ZKMetaAds v${VERSION} Engine active on http://localhost:${PORT} (database: ${db.client})`);
+  console.log(`AiSensy: ${aisensy.isLive() ? 'LIVE' : 'SIMULATION (messages are logged, not sent)'} | Meta: ${meta.isLive() ? 'LIVE' : 'SIMULATION'}`);
+  if (!getAdminToken()) console.warn('WARNING: ADMIN_TOKEN is not set - the admin dashboard and API are open to anyone who can reach this server.');
+  try {
+    await gateways.init();
+    await settings.load();
+    await dispatcher.recoverStuck();
+    await workflows.ensureUpcomingSessions();
+  } catch (err) {
+    console.error('Startup check failed (is the database set up? run "npm run db:setup"):', err.message);
+  }
+});

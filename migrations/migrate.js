@@ -1,0 +1,421 @@
+// Universal Database Migration & Patch Engine (v0.6.0)
+// Works seamlessly for both MySQL / MariaDB and PostgreSQL
+// Safe, non-destructive, and 100% idempotent.
+// Usage: node migrations/migrate.js [--client=mysql|postgres]
+require('dotenv').config();
+
+const clientArg = process.argv.find((a) => a.startsWith('--client='));
+let targetClient = clientArg
+  ? clientArg.split('=')[1].toLowerCase()
+  : process.argv.includes('--mysql')
+  ? 'mysql'
+  : process.argv.includes('--postgres') || process.argv.includes('--pg')
+  ? 'postgres'
+  : (process.env.DB_CLIENT || 'postgres').toLowerCase();
+
+if (targetClient === 'pg') targetClient = 'postgres';
+process.env.DB_CLIENT = targetClient;
+
+const db = require('../db');
+
+// Helper to check if a table exists
+async function tableExists(tableName) {
+  if (db.client === 'mysql') {
+    const res = await db.query(
+      `SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = $1`,
+      [tableName]
+    );
+    return res.rows && res.rows.length > 0;
+  } else {
+    const res = await db.query(
+      `SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = $1`,
+      [tableName]
+    );
+    return res.rows && res.rows.length > 0;
+  }
+}
+
+// Helper to check if a column exists
+async function columnExists(tableName, columnName) {
+  if (db.client === 'mysql') {
+    const res = await db.query(
+      `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = $1 AND COLUMN_NAME = $2`,
+      [tableName, columnName]
+    );
+    return res.rows && res.rows.length > 0;
+  } else {
+    const res = await db.query(
+      `SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1 AND column_name = $2`,
+      [tableName, columnName]
+    );
+    return res.rows && res.rows.length > 0;
+  }
+}
+
+// Helper to check if an index exists
+async function indexExists(tableName, indexName) {
+  if (db.client === 'mysql') {
+    const res = await db.query(
+      `SELECT INDEX_NAME FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = $1 AND INDEX_NAME = $2`,
+      [tableName, indexName]
+    );
+    return res.rows && res.rows.length > 0;
+  } else {
+    const res = await db.query(
+      `SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND tablename = $1 AND indexname = $2`,
+      [tableName, indexName]
+    );
+    return res.rows && res.rows.length > 0;
+  }
+}
+
+// Safe column addition
+async function ensureColumn(tableName, columnName, definition) {
+  const exists = await columnExists(tableName, columnName);
+  if (!exists) {
+    console.log(`  [PATCH] Adding column ${tableName}.${columnName}...`);
+    await db.query(`ALTER TABLE ${db.client === 'mysql' ? '`' + tableName + '`' : '"' + tableName + '"'} ADD COLUMN ${columnName} ${definition}`);
+    return true;
+  }
+  return false;
+}
+
+// Safe index creation
+async function ensureIndex(tableName, indexName, columnsSql) {
+  const exists = await indexExists(tableName, indexName);
+  if (!exists) {
+    console.log(`  [PATCH] Creating index ${indexName} on ${tableName}...`);
+    await db.query(`CREATE INDEX ${indexName} ON ${db.client === 'mysql' ? '`' + tableName + '`' : '"' + tableName + '"'} (${columnsSql})`);
+    return true;
+  }
+  return false;
+}
+
+async function runMigration() {
+  console.log(`=======================================================`);
+  console.log(`ZK MetaAds Engine - Database Migration / Patch Engine`);
+  console.log(`Target Database: ${db.client.toUpperCase()}`);
+  console.log(`=======================================================`);
+
+  const isMySql = db.client === 'mysql';
+
+  // 1. Ensure tenants table exists
+  console.log(`Checking table: tenants...`);
+  if (!(await tableExists('tenants'))) {
+    console.log(`  [CREATE] Creating tenants table...`);
+    if (isMySql) {
+      await db.query(`
+        CREATE TABLE tenants (
+          id VARCHAR(50) PRIMARY KEY,
+          name VARCHAR(150) NOT NULL,
+          code VARCHAR(50) UNIQUE NOT NULL,
+          contact_person VARCHAR(100),
+          email VARCHAR(150),
+          phone VARCHAR(20),
+          plan VARCHAR(50) DEFAULT 'Growth Pro',
+          status VARCHAR(30) DEFAULT 'ACTIVE',
+          monthly_budget DECIMAL(12, 2) DEFAULT 15000.00,
+          whatsapp_provider VARCHAR(30) DEFAULT 'aisensy',
+          aisensy_status VARCHAR(50) DEFAULT 'CONNECTED_LIVE',
+          aisensy_api_key TEXT,
+          aisensy_project_id VARCHAR(100),
+          aisensy_project_api_key VARCHAR(100),
+          zkwa_status VARCHAR(50) DEFAULT 'READY_TO_CONNECT',
+          zkwa_api_url VARCHAR(255) DEFAULT 'http://localhost:3002',
+          zkwa_api_key TEXT,
+          zkwa_waba_id VARCHAR(100),
+          zkwa_phone_number_id VARCHAR(100),
+          meta_status VARCHAR(50) DEFAULT 'READY_TO_CONNECT',
+          meta_access_token TEXT,
+          meta_ad_account_id VARCHAR(100),
+          meta_page_id VARCHAR(100),
+          whatsapp_number VARCHAR(20),
+          zoom_secret_token VARCHAR(255),
+          zoom_meeting_url VARCHAR(500),
+          upi_id VARCHAR(100),
+          upi_payee_name VARCHAR(150),
+          razorpay_secret VARCHAR(255),
+          auto_segment_webinar BOOLEAN DEFAULT TRUE,
+          created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+          updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+      `);
+    } else {
+      await db.query(`
+        CREATE TABLE tenants (
+          id VARCHAR(50) PRIMARY KEY,
+          name VARCHAR(150) NOT NULL,
+          code VARCHAR(50) UNIQUE NOT NULL,
+          contact_person VARCHAR(100),
+          email VARCHAR(150),
+          phone VARCHAR(20),
+          plan VARCHAR(50) DEFAULT 'Growth Pro',
+          status VARCHAR(30) DEFAULT 'ACTIVE',
+          monthly_budget NUMERIC(12, 2) DEFAULT 15000.00,
+          whatsapp_provider VARCHAR(30) DEFAULT 'aisensy',
+          aisensy_status VARCHAR(50) DEFAULT 'CONNECTED_LIVE',
+          aisensy_api_key TEXT,
+          aisensy_project_id VARCHAR(100),
+          aisensy_project_api_key VARCHAR(100),
+          zkwa_status VARCHAR(50) DEFAULT 'READY_TO_CONNECT',
+          zkwa_api_url VARCHAR(255) DEFAULT 'http://localhost:3002',
+          zkwa_api_key TEXT,
+          zkwa_waba_id VARCHAR(100),
+          zkwa_phone_number_id VARCHAR(100),
+          meta_status VARCHAR(50) DEFAULT 'READY_TO_CONNECT',
+          meta_access_token TEXT,
+          meta_ad_account_id VARCHAR(100),
+          meta_page_id VARCHAR(100),
+          whatsapp_number VARCHAR(20),
+          zoom_secret_token VARCHAR(255),
+          zoom_meeting_url VARCHAR(500),
+          upi_id VARCHAR(100),
+          upi_payee_name VARCHAR(150),
+          razorpay_secret VARCHAR(255),
+          auto_segment_webinar BOOLEAN DEFAULT TRUE,
+          created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        );
+      `);
+    }
+  } else {
+    // Check and add any missing columns in tenants
+    await ensureColumn('tenants', 'whatsapp_provider', `VARCHAR(30) DEFAULT 'aisensy'`);
+    await ensureColumn('tenants', 'zkwa_status', `VARCHAR(50) DEFAULT 'READY_TO_CONNECT'`);
+    await ensureColumn('tenants', 'zkwa_api_url', `VARCHAR(255) DEFAULT 'http://localhost:3000'`);
+    await ensureColumn('tenants', 'zkwa_api_key', `TEXT`);
+    await ensureColumn('tenants', 'zkwa_waba_id', `VARCHAR(100)`);
+    await ensureColumn('tenants', 'zkwa_phone_number_id', `VARCHAR(100)`);
+    await ensureColumn('tenants', 'aisensy_status', `VARCHAR(50) DEFAULT 'CONNECTED_LIVE'`);
+    await ensureColumn('tenants', 'aisensy_api_key', `TEXT`);
+    await ensureColumn('tenants', 'aisensy_project_id', `VARCHAR(100)`);
+    await ensureColumn('tenants', 'aisensy_project_api_key', `VARCHAR(100)`);
+    await ensureColumn('tenants', 'aisensy_waba_id', `VARCHAR(100)`);
+    await ensureColumn('tenants', 'aisensy_phone_number_id', `VARCHAR(100)`);
+    await ensureColumn('tenants', 'monthly_budget', isMySql ? `DECIMAL(12, 2) DEFAULT 15000.00` : `NUMERIC(12, 2) DEFAULT 15000.00`);
+    await ensureColumn('tenants', 'auto_segment_webinar', `BOOLEAN DEFAULT TRUE`);
+  }
+
+  // 2. Ensure admin_users table exists
+  console.log(`Checking table: admin_users...`);
+  if (!(await tableExists('admin_users'))) {
+    console.log(`  [CREATE] Creating admin_users table...`);
+    if (isMySql) {
+      await db.query(`
+        CREATE TABLE admin_users (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          tenant_id VARCHAR(50) NULL,
+          email VARCHAR(150) UNIQUE NOT NULL,
+          password_hash VARCHAR(255) NOT NULL,
+          full_name VARCHAR(100) NOT NULL,
+          role VARCHAR(30) NOT NULL DEFAULT 'CLIENT_ADMIN',
+          status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+          last_login_at DATETIME(3) NULL,
+          created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+          updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+          FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+      `);
+    } else {
+      await db.query(`
+        CREATE TABLE admin_users (
+          id SERIAL PRIMARY KEY,
+          tenant_id VARCHAR(50) NULL REFERENCES tenants(id) ON DELETE CASCADE,
+          email VARCHAR(150) UNIQUE NOT NULL,
+          password_hash VARCHAR(255) NOT NULL,
+          full_name VARCHAR(100) NOT NULL,
+          role VARCHAR(30) NOT NULL DEFAULT 'CLIENT_ADMIN',
+          status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+          last_login_at TIMESTAMPTZ NULL,
+          created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        );
+      `);
+    }
+  } else {
+    await ensureColumn('admin_users', 'tenant_id', `VARCHAR(50) NULL`);
+    await ensureColumn('admin_users', 'role', `VARCHAR(30) NOT NULL DEFAULT 'CLIENT_ADMIN'`);
+    await ensureColumn('admin_users', 'status', `VARCHAR(20) NOT NULL DEFAULT 'ACTIVE'`);
+  }
+
+  // 3. Ensure leads table columns
+  console.log(`Checking table: leads...`);
+  if (await tableExists('leads')) {
+    await ensureColumn('leads', 'tenant_id', `VARCHAR(50) NOT NULL DEFAULT 'rta'`);
+    await ensureColumn('leads', 'lms_user_id', `VARCHAR(100) NULL`);
+    await ensureColumn('leads', 'lms_course_progress', `INT DEFAULT 0`);
+    await ensureColumn('leads', 'lms_last_activity_at', isMySql ? `DATETIME(3) NULL` : `TIMESTAMPTZ NULL`);
+    await ensureColumn('leads', 'lms_completed_at', isMySql ? `DATETIME(3) NULL` : `TIMESTAMPTZ NULL`);
+    await ensureColumn('leads', 'source_campaign', `VARCHAR(150) NULL`);
+    await ensureColumn('leads', 'source_adset', `VARCHAR(150) NULL`);
+    await ensureColumn('leads', 'source_ad_id', `VARCHAR(50) NULL`);
+    await ensureColumn('leads', 'source_url', `VARCHAR(500) NULL`);
+    await ensureColumn('leads', 'ctwa_clid', `VARCHAR(255) NULL`);
+    await ensureColumn('leads', 'opted_out', `BOOLEAN NOT NULL DEFAULT FALSE`);
+    await ensureColumn('leads', 'needs_human', `BOOLEAN NOT NULL DEFAULT FALSE`);
+    await ensureColumn('leads', 'last_inbound_at', isMySql ? `DATETIME(3) NULL` : `TIMESTAMPTZ NULL`);
+    await ensureIndex('leads', 'idx_leads_tenant_status', 'tenant_id, stream, status');
+  }
+
+  // 4. Ensure other core tables have tenant_id
+  const scopedTables = [
+    'webinar_sessions',
+    'webinar_registrations',
+    'scheduled_messages',
+    'inbound_messages',
+    'enrollments',
+    'lead_events',
+  ];
+
+  for (const table of scopedTables) {
+    if (await tableExists(table)) {
+      console.log(`Checking table: ${table}...`);
+      await ensureColumn(table, 'tenant_id', `VARCHAR(50) NOT NULL DEFAULT 'rta'`);
+    }
+  }
+
+  if (await tableExists('webinar_sessions')) {
+    await ensureColumn('webinar_sessions', 'segmented_at', isMySql ? `DATETIME(3) NULL` : `TIMESTAMPTZ NULL`);
+    await ensureIndex('webinar_sessions', 'idx_sessions_upcoming', 'tenant_id, stream, status, scheduled_at');
+  }
+
+  if (await tableExists('scheduled_messages')) {
+    await ensureIndex('scheduled_messages', 'idx_messages_due', 'status, scheduled_for');
+    await ensureIndex('scheduled_messages', 'idx_messages_tenant', 'tenant_id');
+  }
+
+  // 5. Ensure lms_progress_events table exists
+  console.log(`Checking table: lms_progress_events...`);
+  if (!(await tableExists('lms_progress_events'))) {
+    console.log(`  [CREATE] Creating lms_progress_events table...`);
+    if (isMySql) {
+      await db.query(`
+        CREATE TABLE lms_progress_events (
+          id INT AUTO_INCREMENT PRIMARY KEY,
+          tenant_id VARCHAR(50) NOT NULL DEFAULT 'rta',
+          lead_id INT NOT NULL,
+          event_type VARCHAR(50) NOT NULL,
+          module_name VARCHAR(150),
+          progress_percent INT DEFAULT 0,
+          details TEXT,
+          created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+          INDEX idx_lms_lead (lead_id),
+          INDEX idx_lms_tenant (tenant_id),
+          FOREIGN KEY (lead_id) REFERENCES leads(id) ON DELETE CASCADE,
+          FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+      `);
+    } else {
+      await db.query(`
+        CREATE TABLE lms_progress_events (
+          id SERIAL PRIMARY KEY,
+          tenant_id VARCHAR(50) NOT NULL DEFAULT 'rta' REFERENCES tenants(id) ON DELETE CASCADE,
+          lead_id INT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+          event_type VARCHAR(50) NOT NULL,
+          module_name VARCHAR(150),
+          progress_percent INT DEFAULT 0,
+          details TEXT,
+          created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE INDEX IF NOT EXISTS idx_lms_lead ON lms_progress_events (lead_id);
+        CREATE INDEX IF NOT EXISTS idx_lms_tenant ON lms_progress_events (tenant_id);
+      `);
+    }
+  }
+
+  // 6. Ensure app_settings table exists
+  console.log(`Checking table: app_settings...`);
+  if (!(await tableExists('app_settings'))) {
+    console.log(`  [CREATE] Creating app_settings table...`);
+    if (isMySql) {
+      await db.query(`
+        CREATE TABLE app_settings (
+          setting_key VARCHAR(100) PRIMARY KEY,
+          setting_value TEXT NOT NULL,
+          updated_at DATETIME(3) NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+      `);
+    } else {
+      await db.query(`
+        CREATE TABLE app_settings (
+          setting_key VARCHAR(100) PRIMARY KEY,
+          setting_value TEXT NOT NULL,
+          updated_at TIMESTAMPTZ NULL
+        );
+      `);
+    }
+  }
+
+  // 7. Seed Default Tenants & Default Admin Users Idempotently
+  console.log(`Syncing default tenants & admin credentials...`);
+  if (isMySql) {
+    await db.query(`
+      INSERT INTO tenants (
+        id, name, code, contact_person, email, phone, plan, status, monthly_budget,
+        whatsapp_provider, aisensy_status, zkwa_status, zkwa_api_url,
+        whatsapp_number, upi_id, upi_payee_name, zoom_meeting_url, created_at, updated_at
+      ) VALUES 
+      ('rta', 'Recruitment Training Academy', 'rta', 'Director of Growth', 'admin@rta.academy', '+917795783535', 'Enterprise (Growth)', 'ACTIVE', 45000.00, 'aisensy', 'CONNECTED_LIVE', 'READY_TO_CONNECT', 'http://localhost:3002', '917795783535', 'recruitmenttrainingacademy@icici', 'Recruitment Training Academy', 'https://us02web.zoom.us/j/89441202818', NOW(), NOW()),
+      ('talenthire', 'TalentHire Global Solutions', 'talenthire', 'Aditi Sharma', 'aditi@talenthire.io', '+919811223344', 'Growth Pro', 'ACTIVE', 25000.00, 'zkwaconnect', 'READY_TO_CONNECT', 'CONNECTED_LIVE', 'http://localhost:3002', '919811223344', 'talenthire@icici', 'TalentHire Global', 'https://us02web.zoom.us/j/89441202818', NOW(), NOW())
+      ON DUPLICATE KEY UPDATE name = VALUES(name), updated_at = NOW();
+    `);
+
+    await db.query(`
+      INSERT INTO admin_users (
+        id, tenant_id, email, password_hash, full_name, role, status, created_at, updated_at
+      ) VALUES 
+      (1, NULL, 'superadmin@zkengine.io', 'c0ffeec0ffeec0ffeec0ffeec0ffee12:9fd46f7e2276a1e200e41d4b706b0287a6a1b722d006aa1d3dbccf8c6b3d826f326757f27fe54d307a7e4d9d375ed0808db9ece3a6c0878cd13e8c9203949d60', 'SaaS Super Admin', 'SUPERADMIN', 'ACTIVE', NOW(), NOW()),
+      (2, 'rta', 'admin@rta.academy', 'c0ffeec0ffeec0ffeec0ffeec0ffee12:9fd46f7e2276a1e200e41d4b706b0287a6a1b722d006aa1d3dbccf8c6b3d826f326757f27fe54d307a7e4d9d375ed0808db9ece3a6c0878cd13e8c9203949d60', 'RTA Administrator', 'CLIENT_ADMIN', 'ACTIVE', NOW(), NOW()),
+      (3, 'talenthire', 'admin@talenthire.io', 'c0ffeec0ffeec0ffeec0ffeec0ffee12:9fd46f7e2276a1e200e41d4b706b0287a6a1b722d006aa1d3dbccf8c6b3d826f326757f27fe54d307a7e4d9d375ed0808db9ece3a6c0878cd13e8c9203949d60', 'TalentHire Administrator', 'CLIENT_ADMIN', 'ACTIVE', NOW(), NOW())
+      ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), role = VALUES(role), updated_at = NOW();
+    `);
+  } else {
+    await db.query(`
+      INSERT INTO tenants (
+        id, name, code, contact_person, email, phone, plan, status, monthly_budget,
+        whatsapp_provider, aisensy_status, zkwa_status, zkwa_api_url,
+        whatsapp_number, upi_id, upi_payee_name, zoom_meeting_url, created_at, updated_at
+      ) VALUES 
+      ('rta', 'Recruitment Training Academy', 'rta', 'Director of Growth', 'admin@rta.academy', '+917795783535', 'Enterprise (Growth)', 'ACTIVE', 45000.00, 'aisensy', 'CONNECTED_LIVE', 'READY_TO_CONNECT', 'http://localhost:3002', '917795783535', 'recruitmenttrainingacademy@icici', 'Recruitment Training Academy', 'https://us02web.zoom.us/j/89441202818', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+      ('talenthire', 'TalentHire Global Solutions', 'talenthire', 'Aditi Sharma', 'aditi@talenthire.io', '+919811223344', 'Growth Pro', 'ACTIVE', 25000.00, 'zkwaconnect', 'READY_TO_CONNECT', 'CONNECTED_LIVE', 'http://localhost:3002', '919811223344', 'talenthire@icici', 'TalentHire Global', 'https://us02web.zoom.us/j/89441202818', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+      ON CONFLICT (id) DO UPDATE SET 
+        name = EXCLUDED.name,
+        whatsapp_provider = EXCLUDED.whatsapp_provider,
+        updated_at = CURRENT_TIMESTAMP;
+    `);
+
+    await db.query(`
+      INSERT INTO admin_users (
+        id, tenant_id, email, password_hash, full_name, role, status, created_at, updated_at
+      ) VALUES 
+      (1, NULL, 'superadmin@zkengine.io', 'c0ffeec0ffeec0ffeec0ffeec0ffee12:9fd46f7e2276a1e200e41d4b706b0287a6a1b722d006aa1d3dbccf8c6b3d826f326757f27fe54d307a7e4d9d375ed0808db9ece3a6c0878cd13e8c9203949d60', 'SaaS Super Admin', 'SUPERADMIN', 'ACTIVE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+      (2, 'rta', 'admin@rta.academy', 'c0ffeec0ffeec0ffeec0ffeec0ffee12:9fd46f7e2276a1e200e41d4b706b0287a6a1b722d006aa1d3dbccf8c6b3d826f326757f27fe54d307a7e4d9d375ed0808db9ece3a6c0878cd13e8c9203949d60', 'RTA Administrator', 'CLIENT_ADMIN', 'ACTIVE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+      (3, 'talenthire', 'admin@talenthire.io', 'c0ffeec0ffeec0ffeec0ffeec0ffee12:9fd46f7e2276a1e200e41d4b706b0287a6a1b722d006aa1d3dbccf8c6b3d826f326757f27fe54d307a7e4d9d375ed0808db9ece3a6c0878cd13e8c9203949d60', 'TalentHire Administrator', 'CLIENT_ADMIN', 'ACTIVE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+      ON CONFLICT (email) DO UPDATE SET 
+        full_name = EXCLUDED.full_name,
+        role = EXCLUDED.role,
+        updated_at = CURRENT_TIMESTAMP;
+    `);
+
+    await db.query(`SELECT setval(pg_get_serial_sequence('admin_users', 'id'), COALESCE((SELECT MAX(id) FROM admin_users), 1));`);
+  }
+
+  console.log(`=======================================================`);
+  console.log(`Migration & Patch Completed Successfully for ${db.client.toUpperCase()}!`);
+  console.log(`Default Super Admin: superadmin@zkengine.io / Admin@123456`);
+  console.log(`Default RTA Admin:   admin@rta.academy / Admin@123456`);
+  console.log(`Default TalentHire:  admin@talenthire.io / Admin@123456`);
+  console.log(`=======================================================`);
+}
+
+(async () => {
+  try {
+    await runMigration();
+  } catch (err) {
+    console.error(`[MIGRATION ERROR] Failed on ${db.client}:`, err);
+    process.exitCode = 1;
+  } finally {
+    if (db && db.close) await db.close();
+  }
+})();
+

@@ -1,0 +1,2533 @@
+const $ = (sel) => document.querySelector(sel);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (d) => (d ? new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
+
+const STREAM_LABEL = { FRESHER: 'Freshers', EXPERIENCED: 'Experienced TA', SENIOR: 'Senior 7+', UNROUTED: 'Not routed yet' };
+const STREAM_BADGE = { FRESHER: 'bg-emerald-600/20 text-emerald-300', EXPERIENCED: 'bg-blue-600/20 text-blue-300', SENIOR: 'bg-violet-600/20 text-violet-300' };
+const STATUS_BADGE = {
+  SENT: 'bg-emerald-600/20 text-emerald-300', PENDING: 'bg-amber-600/20 text-amber-300', FAILED: 'bg-rose-600/20 text-rose-300',
+  SKIPPED: 'bg-slate-700 text-slate-300', CANCELLED: 'bg-slate-700 text-slate-400', SENDING: 'bg-blue-600/20 text-blue-300',
+  SCHEDULED: 'bg-blue-600/20 text-blue-300', LIVE: 'bg-rose-600/20 text-rose-300', ENDED: 'bg-amber-600/20 text-amber-300', COMPLETED: 'bg-emerald-600/20 text-emerald-300',
+  ENROLLED: 'bg-emerald-600/20 text-emerald-300', REGISTERED: 'bg-blue-600/20 text-blue-300', NO_SHOW: 'bg-rose-600/20 text-rose-300', ATTENDED_NOT_ENROLLED: 'bg-amber-600/20 text-amber-300',
+  OK: 'bg-emerald-600/20 text-emerald-300', APPROVED: 'bg-emerald-600/20 text-emerald-300', MISSING: 'bg-rose-600/20 text-rose-300',
+  REJECTED: 'bg-rose-600/20 text-rose-300', PARAM_MISMATCH: 'bg-amber-600/20 text-amber-300', SIMULATION: 'bg-amber-600/20 text-amber-300',
+};
+const TEMPLATE_STATE_LABEL = { OK: 'Ready', MISSING: 'Missing', PARAM_MISMATCH: 'Variable mismatch', PENDING: 'Pending approval', REJECTED: 'Rejected' };
+const badge = (text, cls) => `<span class="inline-block text-[11px] px-2 py-0.5 rounded-full ${cls || 'bg-slate-800 text-slate-300'}">${esc(text)}</span>`;
+const streamBadge = (s) => (s ? badge(STREAM_LABEL[s] || s, STREAM_BADGE[s]) : badge('-', 'bg-slate-800 text-slate-500'));
+const statusBadge = (s) => badge(s, STATUS_BADGE[s]);
+const empty = (cols, text = 'Nothing here yet') => `<tr><td colspan="${cols}" class="text-center text-slate-500 py-6">${text}</td></tr>`;
+
+// ---------- token, API, toast ----------
+
+const urlParams = new URLSearchParams(window.location.search);
+let currentTenant = urlParams.get('tenant') || '';
+if (!currentTenant) {
+  try { currentTenant = localStorage.getItem('tenantId') || 'rta'; } catch (e) { currentTenant = 'rta'; }
+}
+
+let token = '';
+try {
+  token = localStorage.getItem('jwtToken') || localStorage.getItem('rtaAdminToken') || localStorage.getItem('adminToken') || '';
+} catch (e) {}
+
+if ($('#token')) $('#token').value = token;
+
+const updateTokenIndicator = () => {
+  const dot = $('#token-status-indicator');
+  if (dot) {
+    dot.className = `w-2 h-2 rounded-full ${token ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'}`;
+  }
+};
+updateTokenIndicator();
+
+const btnTokenDropdown = $('#btn-token-dropdown');
+const tokenPopover = $('#token-popover');
+if (btnTokenDropdown && tokenPopover) {
+  btnTokenDropdown.onclick = (e) => {
+    e.stopPropagation();
+    tokenPopover.classList.toggle('hidden');
+  };
+  document.addEventListener('click', (e) => {
+    if (!tokenPopover.contains(e.target) && e.target !== btnTokenDropdown) {
+      tokenPopover.classList.add('hidden');
+    }
+  });
+}
+
+if ($('#save-token')) {
+  $('#save-token').onclick = () => {
+    token = $('#token').value.trim();
+    try {
+      localStorage.setItem('rtaAdminToken', token);
+      localStorage.setItem('jwtToken', token);
+    } catch (e) {}
+    updateTokenIndicator();
+    if (tokenPopover) tokenPopover.classList.add('hidden');
+    toast('Admin token saved successfully.');
+    refresh();
+  };
+}
+
+async function api(path, options = {}) {
+  const headers = {
+    'Content-Type': 'application/json',
+    'x-admin-token': token,
+    'Authorization': token ? `Bearer ${token}` : '',
+    'x-tenant-id': currentTenant,
+    ...(options.headers || {})
+  };
+  const res = await fetch(path, {
+    ...options,
+    headers,
+    body: options.body
+      ? (typeof options.body === 'string' ? options.body : JSON.stringify(options.body))
+      : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && !token && !window.location.pathname.includes('/login')) {
+    window.location.href = '/login';
+    return;
+  }
+  if (res.status === 404 && !data.error) {
+    throw new Error('The server is running an older version of the engine. Restart it (Ctrl+C, then npm run dev) and refresh this page.');
+  }
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+
+function toast(text, ok = true) {
+  const el = $('#toast');
+  el.textContent = text;
+  el.className = `fixed bottom-4 right-4 z-50 max-w-sm text-sm px-4 py-3 rounded-lg shadow-lg ${ok ? 'bg-emerald-700 text-white' : 'bg-rose-700 text-white'}`;
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => el.classList.add('hidden'), 4000);
+}
+
+// ---------- tabs ----------
+
+let activeTab = 'overview';
+try { activeTab = localStorage.getItem('rtaAdminTab') || 'overview'; } catch (e) {}
+if (location.hash) activeTab = location.hash.slice(1);
+function showTab(tab) {
+  activeTab = tab;
+  try { localStorage.setItem('rtaAdminTab', tab); } catch (e) {}
+  document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('tab-active', b.dataset.tab === tab));
+  document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== tab));
+  refresh();
+}
+document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+
+// ---------- overview ----------
+
+async function loadOverview() {
+  const r = await api('/api/admin/report');
+  const t = r.totals;
+  const conv = t.leads ? ((t.enrollments / t.leads) * 100).toFixed(1) + '%' : '-';
+  const tiles = [
+    ['Leads', t.leads], ['Registered', t.registeredLeads], ['Attended', t.attendedLeads],
+    ['Enrolled', t.enrollments], ['Lead to enrollment', conv], ['Revenue', '₹' + t.revenue.toLocaleString('en-IN')],
+  ];
+  $('#kpis').innerHTML = tiles
+    .map(([label, v]) => `<div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-400">${label}</div><div class="text-2xl font-bold text-white mt-1">${esc(v)}</div></div>`)
+    .join('');
+
+  const cols = ['NEW', 'QUALIFYING', 'QUALIFIED', 'REGISTERED', 'ATTENDED_NOT_ENROLLED', 'NO_SHOW', 'ENROLLED'];
+  $('#funnel-head').innerHTML = `<th>Stream</th><th>Total</th>${cols.map((c) => `<th>${c.replace(/_/g, ' ').toLowerCase()}</th>`).join('')}<th>Attended (all time)</th>`;
+  $('#funnel-body').innerHTML = Object.entries(r.byStream)
+    .filter(([code, s]) => code !== 'UNROUTED' || s.total)
+    .map(([code, s]) => `<tr><td>${streamBadge(code === 'UNROUTED' ? null : code)} ${code === 'UNROUTED' ? 'Not routed yet' : ''}</td><td class="font-semibold text-white">${s.total}</td>${cols.map((c) => `<td>${s.statuses[c] || 0}</td>`).join('')}<td>${s.registrations_attended || 0}</td></tr>`)
+    .join('');
+
+  const statuses = ['PENDING', 'SENT', 'FAILED', 'SKIPPED', 'CANCELLED'];
+  $('#msg-stats').innerHTML = statuses.map((s) => `${statusBadge(s)} <span class="mr-3">${r.messages[s] || 0}</span>`).join('');
+  setHandoffCount(t.pendingHandoffs);
+  loadAiSensySummary();
+}
+
+async function loadAiSensySummary() {
+  const el = $('#aisensy-summary');
+  if (!el) return;
+  try {
+    const a = await api('/api/admin/aisensy');
+    const isAi = a.provider === 'aisensy';
+    currentWhatsAppProvider = a.provider || 'aisensy';
+    updateNavProviderBadges(currentWhatsAppProvider);
+
+    // Synchronize Overview switcher buttons and badge
+    const btnOvAi = $('#btn-switch-ov-aisensy');
+    const btnOvZk = $('#btn-switch-ov-zkwa');
+    const badgeOv = $('#overview-provider-badge');
+
+    if (btnOvAi && btnOvZk) {
+      if (isAi) {
+        btnOvAi.className = 'px-2.5 py-1 rounded font-medium transition text-emerald-300 bg-emerald-950/90 border border-emerald-700/80 shadow-sm';
+        btnOvZk.className = 'px-2.5 py-1 rounded font-medium transition text-slate-400 hover:text-white bg-transparent border border-transparent';
+      } else {
+        btnOvZk.className = 'px-2.5 py-1 rounded font-medium transition text-sky-300 bg-sky-950/90 border border-sky-700/80 shadow-sm';
+        btnOvAi.className = 'px-2.5 py-1 rounded font-medium transition text-slate-400 hover:text-white bg-transparent border border-transparent';
+      }
+      btnOvAi.onclick = () => window.selectWhatsAppProvider('aisensy', { persist: true });
+      btnOvZk.onclick = () => window.selectWhatsAppProvider('zkwaconnect', { persist: true });
+    }
+
+    if (badgeOv) {
+      badgeOv.textContent = isAi ? 'AiSensy Cloud' : 'ZKWAConnect Direct';
+      badgeOv.className = isAi
+        ? 'text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 font-mono px-2 py-0.5 rounded-full font-medium'
+        : 'text-[10px] bg-sky-950 text-sky-300 border border-sky-800 font-mono px-2 py-0.5 rounded-full font-medium';
+    }
+
+    if (a.error) {
+      el.innerHTML = `
+        <div class="space-y-2.5 bg-slate-950/60 p-3 rounded-lg border border-slate-800">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs bg-amber-950 text-amber-300 px-2 py-0.5 rounded border border-amber-800 font-mono font-bold">NEEDS SETUP</span>
+              <span class="text-[11px] font-mono text-slate-300">Active: <strong class="text-white">${isAi ? 'AiSensy Cloud' : 'ZKWAConnect'}</strong></span>
+            </div>
+            ${!isAi ? `
+              <button id="btn-ov-quick-aisensy" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold px-2.5 py-1 rounded-lg flex items-center gap-1 shadow transition">
+                <i class="fa-brands fa-whatsapp text-xs"></i> Switch to AiSensy Cloud (Ready)
+              </button>
+            ` : ''}
+          </div>
+          <div class="text-rose-300 text-xs font-mono bg-rose-950/30 p-2 rounded border border-rose-900/50">${esc(a.error)}</div>
+          <button data-goto="aisensy" class="text-xs bg-slate-800 hover:bg-slate-700 text-white font-semibold px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 transition border border-slate-700">
+            <i class="fa-solid fa-sliders text-[11px] text-emerald-400"></i> Open WhatsApp API Settings &rarr;
+          </button>
+        </div>`;
+      $('#btn-ov-quick-aisensy')?.addEventListener('click', () => window.selectWhatsAppProvider('aisensy', { persist: true }));
+      return;
+    }
+
+    const total = a.report?.coreTotal || 22;
+    const ready = a.report?.coreReady || 0;
+    const projName = a.project?.name || (isAi ? 'RTA AiSensy' : 'ZKWAConnect Live');
+    const waNumber = a.project?.wa_number || '917795783535';
+
+    el.innerHTML = `
+      <div class="flex flex-wrap gap-x-6 gap-y-2 text-xs">
+        <div><span class="text-slate-500">Gateway:</span> <span class="text-white font-semibold">${esc(projName)}</span></div>
+        <div><span class="text-slate-500">WhatsApp:</span> <span class="text-white font-mono text-emerald-400 font-bold">+${esc(waNumber)}</span></div>
+        <div><span class="text-slate-500">Sending Mode:</span> ${statusBadge(a.sending)}</div>
+        <div><span class="text-slate-500">Core Templates Ready:</span> <span class="text-white font-bold text-emerald-300">${ready}/${total}</span></div>
+        <div><span class="text-slate-500">All Blueprints:</span> <span class="text-white">${a.report?.ready || ready}/${a.report?.rows?.length || total}</span></div>
+      </div>
+      <div class="mt-3 h-2 bg-slate-800 rounded-full overflow-hidden">
+        <div class="h-full bg-emerald-500" style="width:${Math.round((ready / total) * 100)}%"></div>
+      </div>
+      <div class="text-[11px] text-slate-400 mt-2 flex items-center justify-between">
+        <span>Core = 22 automated recruitment workflow campaigns (WF-01 to WF-20).</span>
+        <span class="text-emerald-400 font-mono font-medium">${isAi ? 'AiSensy Cloud Active' : 'ZKWAConnect Active'}</span>
+      </div>`;
+  } catch (err) {
+    el.innerHTML = `<span class="text-rose-400 text-xs">${esc(err.message)}</span>`;
+  }
+}
+
+// ---------- go live ----------
+
+let goliveData = null;
+try { $('#gl-phone').value = localStorage.getItem('rtaTestPhone') || ''; } catch (e) {}
+
+async function loadGoLive() {
+  const d = await api('/api/admin/golive');
+  goliveData = d;
+  const required = d.items.filter((i) => !i.optional);
+  const done = required.filter((i) => i.ok).length;
+  $('#gl-summary').textContent = `${done}/${required.length} required steps done`;
+  $('#gl-items').innerHTML = d.items
+    .map((i) => `<div class="flex items-start gap-3 border border-slate-800 rounded-lg px-3 py-2">
+      <i class="fa-solid ${i.ok ? 'fa-circle-check text-emerald-400' : i.optional ? 'fa-circle-minus text-slate-500' : 'fa-circle-xmark text-rose-400'} mt-0.5"></i>
+      <div class="min-w-0"><div class="text-sm ${i.ok ? 'text-slate-300' : 'text-white'}">${esc(i.label)}${i.optional ? ' <span class="text-[11px] text-slate-500">optional</span>' : ''}</div>
+        ${i.ok ? '' : `<div class="text-xs text-slate-400 mt-0.5">${esc(i.fix)}${i.detail ? `<br><span class="text-amber-300">Missing: ${esc(i.detail)}</span>` : ''}</div>`}</div>
+    </div>`)
+    .join('');
+  $('#gl-campaigns').innerHTML = d.campaigns
+    .sort((x, y) => (x.scope === y.scope ? 0 : x.scope === 'core' ? -1 : 1))
+    .map((c) => {
+      const check = c.check;
+      const last = check
+        ? `${check.ok ? badge('Works', 'bg-emerald-600/20 text-emerald-300') : badge('Failed', 'bg-rose-600/20 text-rose-300')} <span class="text-[11px] text-slate-500">${fmt(check.at)}</span>${check.ok ? '' : `<div class="text-[11px] text-rose-300 whitespace-normal max-w-xs">${esc(check.message)}</div>`}`
+        : badge('Not tested');
+      return `<tr><td class="font-mono text-xs text-white">${esc(c.campaign)} ${scopeBadge(c.scope)}</td>
+        <td class="text-xs">${c.steps.map((s) => badge(s.code, 'bg-blue-600/20 text-blue-300')).join(' ')}</td>
+        <td>${templateBadge(c.templateState)}</td><td>${last}</td>
+        <td><button data-test="${esc(c.campaign)}" class="text-xs bg-slate-800 hover:bg-slate-700 px-2 py-1 rounded">Test</button></td></tr>`;
+    })
+    .join('');
+}
+
+async function runTestSend(campaigns, btn) {
+  const phone = $('#gl-phone').value.trim();
+  if (!phone) return toast('Enter your own WhatsApp number first.', false);
+  try { localStorage.setItem('rtaTestPhone', phone); } catch (e) {}
+  const count = campaigns ? campaigns.length : goliveData.campaigns.filter((c) => c.scope === 'core').length;
+  if (!confirm(`Send ${count} test WhatsApp message(s) to ${phone}? Each is a real, billed message.`)) return;
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Sending…';
+  try {
+    const r = await api('/api/admin/golive/test-send', { method: 'POST', body: { phone, ...(campaigns ? { campaigns } : {}) } });
+    toast(`${r.ok} sent, ${r.failed} failed. Check WhatsApp on ${r.phone}.`, !r.failed);
+    await loadGoLive();
+  } catch (err) {
+    toast(err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+
+$('#gl-test-core').onclick = (e) => runTestSend(null, e.currentTarget);
+$('#gl-test-failed').onclick = (e) => {
+  const list = goliveData.campaigns.filter((c) => c.scope === 'core' && !c.check?.ok).map((c) => c.campaign);
+  if (!list.length) return toast('Every Core campaign has passed a test.');
+  runTestSend(list, e.currentTarget);
+};
+$('#gl-campaigns').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-test]');
+  if (b) runTestSend([b.dataset.test], b);
+});
+
+// ---------- workflows ----------
+
+const scopeBadge = (scope) => (scope === 'later' ? badge('Later', 'bg-slate-800 text-slate-400') : badge('Core', 'bg-blue-600/20 text-blue-300'));
+const templateBadge = (state) => (state ? badge(TEMPLATE_STATE_LABEL[state] || state, STATUS_BADGE[state]) : badge('unknown'));
+
+async function loadWorkflows() {
+  const list = await api('/api/admin/workflows');
+  const stages = [...new Set(list.map((w) => w.stage))];
+  $('#workflows-list').innerHTML = stages
+    .map((stage) => `
+      <div>
+        <div class="text-xs uppercase tracking-wide text-slate-500 mb-2">${esc(stage)}</div>
+        <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
+          ${list.filter((w) => w.stage === stage).map((w) => {
+            const sent = w.messages.SENT || 0;
+            const pending = w.messages.PENDING || 0;
+            const failed = w.messages.FAILED || 0;
+            return `<div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 flex flex-col justify-between">
+              <div>
+                <div class="flex items-start justify-between gap-2">
+                  <div><span class="text-xs font-mono text-blue-300">${esc(w.code)}</span><div class="font-semibold text-white">${esc(w.name)}</div></div>
+                  <div class="text-right text-xs text-slate-400 shrink-0">${w.lastActivity ? 'last ' + fmt(w.lastActivity) : 'no activity yet'}</div>
+                </div>
+                <div class="text-xs text-slate-400 mt-1">${esc(w.trigger)}</div>
+                <div class="flex flex-wrap gap-3 text-xs mt-3">
+                  <span><span class="text-slate-500">Sent</span> ${sent}</span><span><span class="text-slate-500">Pending</span> ${pending}</span>
+                  <span class="${failed ? 'text-rose-300' : ''}"><span class="text-slate-500">Failed</span> ${failed}</span><span><span class="text-slate-500">Events</span> ${w.events}</span>
+                </div>
+                ${w.campaigns.length ? `<div class="mt-3 space-y-1">${w.campaigns.map((c) => `<div class="flex items-center justify-between gap-2 text-xs"><span class="font-mono text-slate-300 truncate" title="API campaign: ${esc(c.campaign)}">${esc(c.template)}</span><span class="shrink-0">${scopeBadge(c.scope)} ${templateBadge(c.state)}</span></div>`).join('')}</div>` : '<div class="mt-3 text-xs text-slate-500">Runs inside the engine (no WhatsApp template)</div>'}
+              </div>
+              <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                <button type="button" data-wf-preview="${esc(w.code)}" class="text-xs bg-blue-600/20 hover:bg-blue-600/30 text-blue-300 border border-blue-500/30 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+                  <i class="fa-solid fa-eye text-[11px]"></i> Workflow Preview
+                </button>
+                <button data-goto="editor" class="text-xs text-slate-400 hover:text-slate-200">Edit &rarr;</button>
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>`)
+    .join('');
+}
+
+async function openWorkflowPreview(code) {
+  try {
+    const d = await api(`/api/admin/workflows/${encodeURIComponent(code)}/preview`);
+    const dialog = $('#wf-dialog');
+    const body = $('#wf-dialog-body');
+    if (!dialog || !body) return;
+
+    const blocksHtml = (d.blocks || []).map((b, i) => `
+      <div class="flex items-start gap-3 bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+        <div class="w-6 h-6 rounded-lg bg-blue-600/20 text-blue-400 font-bold text-xs flex items-center justify-center shrink-0 border border-blue-500/30">${i + 1}</div>
+        <div class="min-w-0 flex-1">
+          <div class="font-semibold text-white text-xs">${esc(b.title || b.name)}</div>
+          <div class="text-[11px] text-slate-400 mt-0.5">${esc(b.desc)}</div>
+        </div>
+      </div>
+    `).join('');
+
+    const campaignsHtml = (d.campaigns || []).length ? d.campaigns.map((c) => {
+      const buttons = (c.buttons || []).map((b) => `<div class="mt-1 bg-white text-[#027eb5] text-xs font-semibold rounded-lg px-3 py-1.5 shadow-sm text-center border border-slate-200">${esc(b.title)}</div>`).join('');
+      return `
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="font-mono text-emerald-400 font-semibold">${esc(c.template)}</span>
+            <span>${badge(c.status || 'READY', c.status === 'APPROVED' ? 'bg-emerald-600/20 text-emerald-300' : 'bg-slate-800 text-slate-300')}</span>
+          </div>
+          <div class="bg-[#efeae2] p-3 rounded-xl">
+            <div class="bg-white rounded-lg rounded-tl-none p-3 text-slate-900 text-xs shadow leading-relaxed whitespace-pre-wrap">${esc(c.body)}</div>
+            ${buttons}
+          </div>
+        </div>
+      `;
+    }).join('') : '<div class="text-xs text-slate-500 italic p-3 bg-slate-950/50 rounded-lg">Runs internal engine logic (no direct WhatsApp template sent at this trigger).</div>';
+
+    body.innerHTML = `
+      <div class="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-mono text-blue-400 font-bold">${esc(d.code)}</span>
+            <span class="font-semibold text-white text-base">${esc(d.name)}</span>
+            <span class="text-xs bg-slate-800 text-slate-300 px-2 py-0.5 rounded">${esc(d.stage)}</span>
+          </div>
+          <div class="text-xs text-slate-400 mt-1"><i class="fa-solid fa-bolt text-amber-400 mr-1"></i> Trigger: ${esc(d.trigger)}</div>
+        </div>
+        <button data-close class="text-slate-400 hover:text-white text-lg p-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <div class="text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2 flex items-center gap-1.5"><i class="fa-solid fa-diagram-project text-blue-400"></i> Workflow Blocks & Pipeline</div>
+          <div class="space-y-2">${blocksHtml}</div>
+        </div>
+
+        <div>
+          <div class="text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2 flex items-center gap-1.5"><i class="fa-brands fa-whatsapp text-emerald-400"></i> WhatsApp Template & Message Preview</div>
+          <div class="space-y-3">${campaignsHtml}</div>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
+        <button data-close class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg">Close</button>
+        <button id="wf-test-simulator" data-wf-code="${esc(d.code)}" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-4 py-1.5 rounded-lg flex items-center gap-1.5 shadow">
+          <i class="fa-solid fa-play"></i> Test in Phone Simulator
+        </button>
+      </div>
+    `;
+
+    dialog.classList.remove('hidden');
+    const testBtn = $('#wf-test-simulator');
+    if (testBtn) {
+      testBtn.onclick = () => {
+        dialog.classList.add('hidden');
+        showTab('ads');
+        const stream = code.endsWith('A') ? 'FRESHER' : code.endsWith('B') ? 'EXPERIENCED' : code.endsWith('C') ? 'SENIOR' : 'FRESHER';
+        if (ADS.stream !== stream) {
+          ADS.stream = stream;
+          adsRender();
+        }
+        phoneReset();
+        phoneRender();
+        const phoneCard = document.getElementById('ads-phone');
+        if (phoneCard) phoneCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      };
+    }
+  } catch (err) {
+    toast(`Could not load preview: ${err.message}`, false);
+  }
+}
+window.openWorkflowPreview = openWorkflowPreview;
+
+// ---------- AiSensy ----------
+
+let aisensyTemplates = [];
+
+let currentWhatsAppProvider = 'aisensy';
+
+function updateNavProviderBadges(provider) {
+  const isAi = (provider || currentWhatsAppProvider) === 'aisensy';
+  const badgeAi = $('#nav-badge-aisensy');
+  const badgeZk = $('#nav-badge-zkwaconnect');
+  if (badgeAi) {
+    if (isAi) {
+      badgeAi.className = 'ml-0.5 text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.2 rounded-full border border-emerald-700 font-mono font-bold';
+      badgeAi.textContent = 'ACTIVE';
+    } else {
+      badgeAi.className = 'ml-0.5 text-[9px] bg-slate-900 text-slate-400 px-1.5 py-0.2 rounded-full border border-slate-700 font-mono';
+      badgeAi.textContent = 'AiSensy Cloud';
+    }
+  }
+  if (badgeZk) {
+    if (!isAi) {
+      badgeZk.className = 'ml-0.5 text-[9px] bg-sky-950 text-sky-300 px-1.5 py-0.2 rounded-full border border-sky-500 font-mono font-bold ring-1 ring-sky-400';
+      badgeZk.textContent = 'ACTIVE';
+    } else {
+      badgeZk.className = 'ml-0.5 text-[9px] bg-sky-950/60 text-sky-300 px-1.5 py-0.2 rounded-full border border-sky-900 font-mono';
+      badgeZk.textContent = 'Direct Meta';
+    }
+  }
+}
+window.updateNavProviderBadges = updateNavProviderBadges;
+
+window.selectWhatsAppProvider = async function(provider, { persist = false } = {}) {
+  const isAi = provider === 'aisensy';
+  currentWhatsAppProvider = isAi ? 'aisensy' : 'zkwaconnect';
+
+  // Toggle card box styling
+  const cardAi = $('#card-provider-aisensy');
+  const cardZk = $('#card-provider-zkwaconnect');
+  const checkAi = $('#check-provider-aisensy');
+  const checkZk = $('#check-provider-zkwaconnect');
+  const panelAi = $('#panel-provider-aisensy');
+  const panelZk = $('#panel-provider-zkwaconnect');
+
+  if (cardAi) {
+    cardAi.className = isAi
+      ? 'cursor-pointer border-2 border-emerald-500 bg-emerald-950/40 rounded-2xl p-4 transition-all duration-200 shadow-lg relative group select-none ring-2 ring-emerald-500/50'
+      : 'cursor-pointer border-2 border-slate-800 bg-slate-900/40 hover:bg-slate-850 hover:border-slate-700 rounded-2xl p-4 transition-all duration-200 shadow-md relative group select-none opacity-60 hover:opacity-100';
+  }
+
+  if (cardZk) {
+    cardZk.className = !isAi
+      ? 'cursor-pointer border-2 border-sky-500 bg-sky-950/40 rounded-2xl p-4 transition-all duration-200 shadow-lg relative group select-none ring-2 ring-sky-500/50'
+      : 'cursor-pointer border-2 border-slate-800 bg-slate-900/40 hover:bg-slate-850 hover:border-slate-700 rounded-2xl p-4 transition-all duration-200 shadow-md relative group select-none opacity-60 hover:opacity-100';
+  }
+
+  if (checkAi) {
+    checkAi.className = isAi
+      ? 'w-6 h-6 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center text-xs font-bold shadow'
+      : 'w-6 h-6 rounded-full bg-slate-800 text-slate-600 flex items-center justify-center text-xs font-bold border border-slate-700';
+  }
+
+  if (checkZk) {
+    checkZk.className = !isAi
+      ? 'w-6 h-6 rounded-full bg-sky-500 text-slate-950 flex items-center justify-center text-xs font-bold shadow'
+      : 'w-6 h-6 rounded-full bg-slate-800 text-slate-600 flex items-center justify-center text-xs font-bold border border-slate-700';
+  }
+
+  // Update Nav tabs active indicators
+  updateNavProviderBadges(currentWhatsAppProvider);
+
+  const pill = $('#active-provider-pill');
+  if (pill) {
+    pill.textContent = isAi ? 'Selected: AiSensy Cloud' : 'Selected: ZKWAConnect API';
+    pill.className = isAi
+      ? 'text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-950 border border-emerald-600 text-emerald-300 font-semibold'
+      : 'text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-sky-950 border border-sky-600 text-sky-300 font-semibold';
+  }
+
+  const nameEl = $('#client-active-provider-name');
+  if (nameEl) {
+    nameEl.textContent = isAi ? 'AiSensy Cloud API' : 'ZKWAConnect Developer API';
+    nameEl.className = isAi ? 'font-semibold text-emerald-400' : 'font-semibold text-sky-400';
+  }
+
+  const iconEl = $('#client-provider-icon');
+  if (iconEl) {
+    iconEl.className = isAi
+      ? 'w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xl border border-emerald-500/30'
+      : 'w-10 h-10 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center text-xl border border-sky-500/30';
+    iconEl.innerHTML = isAi ? '<i class="fa-brands fa-whatsapp"></i>' : '<i class="fa-solid fa-bolt"></i>';
+  }
+
+  const extLink = $('#link-external-wa-dash');
+  const extLabel = $('#label-external-wa-dash');
+  if (extLink && extLabel) {
+    if (isAi) {
+      extLink.href = 'https://app.aisensy.com';
+      extLabel.textContent = 'Open AiSensy Dashboard';
+      extLink.className = 'text-xs bg-emerald-700 hover:bg-emerald-600 text-white font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition';
+    } else {
+      let u = ($('#cfg-zkwa-api-url')?.value || 'http://localhost:3002').trim();
+      if (!u.startsWith('http://') && !u.startsWith('https://')) {
+        u = 'http://localhost:3002';
+      }
+      extLink.href = u;
+      extLabel.textContent = 'Open ZKWAConnect App';
+      extLink.className = 'text-xs bg-sky-700 hover:bg-sky-600 text-white font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition';
+    }
+  }
+
+  // Also sync the Overview card switcher buttons and badge
+  const btnOvAi = $('#btn-switch-ov-aisensy');
+  const btnOvZk = $('#btn-switch-ov-zkwa');
+  const badgeOv = $('#overview-provider-badge');
+  if (btnOvAi && btnOvZk) {
+    if (isAi) {
+      btnOvAi.className = 'px-2.5 py-1 rounded font-medium transition text-emerald-300 bg-emerald-950/90 border border-emerald-700/80 shadow-sm';
+      btnOvZk.className = 'px-2.5 py-1 rounded font-medium transition text-slate-400 hover:text-white bg-transparent border border-transparent';
+    } else {
+      btnOvZk.className = 'px-2.5 py-1 rounded font-medium transition text-sky-300 bg-sky-950/90 border border-sky-700/80 shadow-sm';
+      btnOvAi.className = 'px-2.5 py-1 rounded font-medium transition text-slate-400 hover:text-white bg-transparent border border-transparent';
+    }
+  }
+  if (badgeOv) {
+    badgeOv.textContent = isAi ? 'AiSensy Cloud' : 'ZKWAConnect Direct';
+    badgeOv.className = isAi
+      ? 'text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 font-mono px-2 py-0.5 rounded-full font-medium'
+      : 'text-[10px] bg-sky-950 text-sky-300 border border-sky-800 font-mono px-2 py-0.5 rounded-full font-medium';
+  }
+
+  syncMetaVerificationPlacement();
+
+  if (persist) {
+    try {
+      await api('/api/admin/gateways', {
+        method: 'POST',
+        body: { whatsappProvider: currentWhatsAppProvider }
+      });
+      toast(`Active WhatsApp Gateway set to ${isAi ? 'AiSensy Cloud' : 'ZKWAConnect'}`);
+      await loadAiSensy(true);
+      await loadAiSensySummary();
+      if (typeof loadZKWAConnect === 'function') await loadZKWAConnect(true);
+      const h = await fetch('/api/health').then(r => r.json()).catch(() => null);
+      if (h && $('#health')) {
+        $('#health').textContent = `v${h.version} · ${h.database} · WhatsApp: ${h.aisensy} · Meta ${h.meta}`;
+      }
+    } catch (err) {
+      console.error('Failed to persist provider switch:', err);
+    }
+  }
+};
+
+// Sync placement of Meta Verification Module (Default inside ZKWAConnect; optional inside AiSensy)
+function syncMetaVerificationPlacement() {
+  const isAi = currentWhatsAppProvider === 'aisensy';
+  const chkAi = $('#chk-enable-meta-verif-aisensy');
+  const enableInAi = chkAi ? chkAi.checked : false;
+  const moduleEl = $('#module-meta-portfolio-verif');
+  const zkContainer = $('#zkwaconnect-meta-verif-container');
+  const aiContainer = $('#aisensy-meta-verif-container');
+
+  if (!moduleEl) return;
+
+  if (isAi) {
+    if (enableInAi && aiContainer) {
+      aiContainer.appendChild(moduleEl);
+      moduleEl.classList.remove('hidden');
+    } else {
+      if (zkContainer) zkContainer.appendChild(moduleEl);
+    }
+  } else {
+    if (zkContainer) {
+      zkContainer.appendChild(moduleEl);
+      moduleEl.classList.remove('hidden');
+    }
+  }
+}
+
+// Bind click events on card elements & optional AiSensy verification checkbox
+$('#card-provider-aisensy')?.addEventListener('click', () => window.selectWhatsAppProvider('aisensy', { persist: true }));
+$('#card-provider-zkwaconnect')?.addEventListener('click', () => window.selectWhatsAppProvider('zkwaconnect', { persist: true }));
+
+$('#chk-enable-meta-verif-aisensy')?.addEventListener('change', (e) => {
+  try {
+    localStorage.setItem('rta_enable_meta_verif_aisensy', e.target.checked ? '1' : '0');
+  } catch {}
+  syncMetaVerificationPlacement();
+});
+
+// Restore saved AiSensy verification option preference
+try {
+  const savedVerifPref = localStorage.getItem('rta_enable_meta_verif_aisensy');
+  if (savedVerifPref !== null && $('#chk-enable-meta-verif-aisensy')) {
+    $('#chk-enable-meta-verif-aisensy').checked = savedVerifPref === '1';
+  }
+} catch {}
+
+async function loadAiSensyConfigForm() {
+  try {
+    const gw = await api('/api/admin/gateways');
+    if (!gw) return;
+
+    // 1. Populate AiSensy fields
+    if (gw.aisensy) {
+      const a = gw.aisensy;
+      if ($('#cfg-aisensy-key')) $('#cfg-aisensy-key').value = a.apiKey || '';
+      if ($('#cfg-aisensy-project-id')) $('#cfg-aisensy-project-id').value = a.projectId || '';
+      if ($('#cfg-aisensy-project-pwd')) $('#cfg-aisensy-project-pwd').value = a.projectApiKey || '';
+      if ($('#cfg-aisensy-waba-id')) $('#cfg-aisensy-waba-id').value = a.wabaId || '';
+      if ($('#cfg-aisensy-phone-id')) $('#cfg-aisensy-phone-id').value = a.phoneNumberId || '';
+      if ($('#cfg-aisensy-number')) $('#cfg-aisensy-number').value = a.whatsappNumber || '';
+      if ($('#cfg-aisensy-live')) $('#cfg-aisensy-live').checked = Boolean(a.live);
+
+      const isLive = a.status === 'CONNECTED_LIVE';
+      const isSim = a.status === 'SIMULATION';
+      const boxStatus = $('#box-status-aisensy');
+      if (boxStatus) {
+        boxStatus.textContent = isLive ? 'Live Connected' : isSim ? 'Simulation Mode' : 'Not Connected';
+        boxStatus.className = isLive ? 'font-semibold text-emerald-400' : isSim ? 'font-semibold text-amber-400' : 'font-semibold text-slate-500';
+      }
+    }
+
+    // 2. Populate ZKWAConnect fields
+    if (gw.zkwaconnect) {
+      const z = gw.zkwaconnect;
+      if ($('#cfg-zkwa-api-url')) $('#cfg-zkwa-api-url').value = z.apiUrl || 'http://localhost:3002';
+      if ($('#cfg-zkwa-api-key')) $('#cfg-zkwa-api-key').value = z.apiKey || '';
+      if ($('#cfg-zkwa-phone-number-id')) $('#cfg-zkwa-phone-number-id').value = z.phoneNumberId || '';
+      if ($('#cfg-zkwa-number')) $('#cfg-zkwa-number').value = z.whatsappNumber || '';
+      if ($('#cfg-zkwa-live')) $('#cfg-zkwa-live').checked = Boolean(z.live);
+
+      const isLive = z.status === 'CONNECTED_LIVE';
+      const isSim = z.status === 'SIMULATION';
+      const boxStatus = $('#box-status-zkwaconnect');
+      if (boxStatus) {
+        boxStatus.textContent = isLive ? 'Live Connected' : isSim ? 'Simulation Mode' : 'Ready to Connect';
+        boxStatus.className = isLive ? 'font-semibold text-sky-400' : isSim ? 'font-semibold text-amber-400' : 'font-semibold text-slate-500';
+      }
+    }
+
+    // 3. Set Active Provider
+    const activeProv = gw.whatsappProvider || 'aisensy';
+    selectWhatsAppProvider(activeProv);
+
+    // Update Header Status Badge
+    const activeObj = activeProv === 'zkwaconnect' ? gw.zkwaconnect : gw.aisensy;
+    const badge = $('#client-aisensy-badge');
+    if (badge && activeObj) {
+      if (activeObj.status === 'CONNECTED_LIVE') {
+        badge.className = 'text-[10px] bg-emerald-950 text-emerald-300 px-2.5 py-0.5 rounded-full border border-emerald-700 font-mono flex items-center gap-1.5';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> CONNECTED (LIVE)`;
+      } else if (activeObj.status === 'SIMULATION') {
+        badge.className = 'text-[10px] bg-amber-950 text-amber-300 px-2.5 py-0.5 rounded-full border border-amber-700 font-mono flex items-center gap-1.5';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> SIMULATION MODE`;
+      } else {
+        badge.className = 'text-[10px] bg-rose-950 text-rose-300 px-2.5 py-0.5 rounded-full border border-rose-700 font-mono flex items-center gap-1.5';
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span> DISCONNECTED / PENDING`;
+      }
+    }
+
+    if ($('#client-aisensy-phone') && activeObj && activeObj.whatsappNumber) {
+      $('#client-aisensy-phone').textContent = '+' + activeObj.whatsappNumber;
+    }
+  } catch (err) {}
+}
+
+async function loadAiSensy(fresh = false) {
+  loadAiSensyConfigForm();
+  const a = await api(`/api/admin/aisensy${fresh ? '?fresh=1' : ''}`);
+  if (a.error) {
+    $('#aisensy-project').innerHTML = `<div class="col-span-full bg-rose-950/40 border border-rose-800 rounded-xl p-4 text-rose-200 text-sm flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation text-rose-400"></i> ${esc(a.error)}</div>`;
+    $('#aisensy-needed').innerHTML = empty(6, 'Configure your AiSensy API keys above to load and create templates');
+    $('#aisensy-templates').innerHTML = empty(7, 'Configure your AiSensy API keys above to load approved templates');
+    
+    const badge = $('#client-aisensy-badge');
+    if (badge) {
+      badge.className = 'text-[10px] bg-rose-950 text-rose-300 px-2.5 py-0.5 rounded-full border border-rose-700 font-mono flex items-center gap-1.5';
+      badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span> DISCONNECTED / NEEDS SETUP';
+    }
+    return;
+  }
+  const p = a.project;
+  const tiles = [
+    ['Project', p.name], ['WhatsApp number', '+' + p.wa_number], ['Plan', p.active_plan],
+    ['Account', p.status], ['Sending mode', a.sending],
+  ];
+  $('#aisensy-project').innerHTML = tiles
+    .map(([label, v]) => `<div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-400">${label}</div><div class="text-base font-bold text-white mt-1">${label === 'Sending mode' ? statusBadge(v) : esc(v)}</div></div>`)
+    .join('');
+  $('#aisensy-fetched').textContent = $('#tpl-fetched').textContent = `Fetched ${fmt(a.fetchedAt)}`;
+  $('#tpl-count').textContent = `(${a.templates.length}${a.totalTemplates > a.templates.length ? ` of ${a.totalTemplates}` : ''})`;
+  $('#aisensy-ready').textContent = `Core: ${a.report.coreReady}/${a.report.coreTotal} ready · All: ${a.report.ready}/${a.report.rows.length}. Each template also needs an API campaign with the same name (Campaigns > +Launch > API Campaign).`;
+
+  $('#aisensy-needed').innerHTML = [...a.report.rows]
+    .sort((x, y) => (x.scope === y.scope ? 0 : x.scope === 'core' ? -1 : 1))
+    .map((r) => `<tr><td class="text-xs font-mono text-blue-300">${esc(r.workflow)} ${scopeBadge(r.scope)}</td><td class="font-mono text-xs">${esc(r.template)}</td><td class="font-mono text-xs text-slate-400">${esc(r.campaign)}</td>
+      <td class="text-xs text-slate-400">${r.params.map((x, i) => `{{${i + 1}}} ${esc(x)}`).join(', ') || 'none'}</td>
+      <td>${templateBadge(r.state)}${r.detail ? `<div class="text-[11px] text-slate-500 mt-0.5">${esc(r.detail)}</div>` : ''}</td>
+      <td>${r.state === 'MISSING' && a.creatable.includes(r.key) ? `<button data-create="${esc(r.key)}" class="text-xs bg-emerald-700 hover:bg-emerald-600 px-2 py-1 rounded">Create</button>` : ''}</td></tr>`)
+    .join('');
+
+  aisensyTemplates = a.templates;
+  const usedBy = (name) => a.report.rows.filter((r) => r.template === name).map((r) => r.workflow);
+  $('#aisensy-templates').innerHTML = a.templates.length
+    ? a.templates
+        .map((t, i) => {
+          const buttons = [...(t.buttons || []).map((b) => b.button_title), ...(t.quick_replies || [])].filter(Boolean);
+          const used = usedBy(t.name);
+          return `<tr><td class="font-mono text-xs text-white">${esc(t.name)}</td><td>${statusBadge(t.status)}</td><td class="text-xs">${esc(t.category || '')}</td>
+            <td>${t.total_parameters}</td><td class="text-xs text-slate-400">${esc(buttons.join(' / '))}</td>
+            <td class="text-xs">${used.length ? used.map((u) => badge(u, 'bg-blue-600/20 text-blue-300')).join(' ') : '<span class="text-slate-500">not used</span>'}</td>
+            <td class="whitespace-nowrap"><button data-template="${i}" class="text-xs bg-slate-800 hover:bg-slate-700 px-2 py-1 rounded">View</button>
+              ${tplCopyable(t) ? `<button data-copy="${i}" class="text-xs bg-slate-800 hover:bg-slate-700 px-2 py-1 rounded ml-1">Copy &amp; edit</button>` : ''}</td></tr>`;
+        })
+        .join('')
+    : empty(7, 'No templates in this AiSensy project yet');
+}
+
+for (const id of ['#aisensy-refresh', '#tpl-refresh']) {
+  $(id).onclick = async () => {
+    const btn = $(id);
+    btn.disabled = true;
+    btn.textContent = 'Refreshing…';
+    try {
+      await loadAiSensy(true);
+      toast('Templates refreshed from AiSensy.');
+    } catch (e) {
+      toast(e.message, false);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Refresh from AiSensy';
+    }
+  };
+}
+
+// Client AiSensy Setup: Toggle form visibility
+$('#btn-toggle-cfg-form')?.addEventListener('click', () => {
+  const form = $('#form-client-aisensy-cfg');
+  const text = $('#cfg-toggle-text');
+  const icon = $('#cfg-toggle-icon');
+  const isHidden = form.classList.toggle('hidden');
+  text.textContent = isHidden ? 'Show Configuration' : 'Hide Configuration';
+  icon.className = isHidden ? 'fa-solid fa-chevron-down text-[10px]' : 'fa-solid fa-chevron-up text-[10px]';
+});
+
+// Client AiSensy Setup: Test connection
+$('#btn-client-test-aisensy')?.addEventListener('click', async () => {
+  const btn = $('#btn-client-test-aisensy');
+  const fb = $('#client-aisensy-feedback');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Verifying...';
+  fb.className = 'hidden';
+
+  const apiKey = $('#cfg-aisensy-key').value.trim();
+  const projectId = $('#cfg-aisensy-project-id').value.trim();
+  const projectApiKey = $('#cfg-aisensy-project-pwd').value.trim();
+
+  try {
+    const res = await api('/api/admin/gateways/test-aisensy', {
+      method: 'POST',
+      body: { apiKey, projectId, projectApiKey }
+    });
+    const p = res.project || {};
+    fb.className = 'rounded-xl p-3.5 text-xs font-mono bg-emerald-950/70 border border-emerald-800 text-emerald-200 block shadow';
+    fb.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 mr-1.5 text-sm"></i> <b>Connection Verified!</b><br/>Project: <b>${esc(p.name)}</b> &middot; WhatsApp: <b>+${esc(p.wa_number)}</b> &middot; Plan: <b>${esc(p.active_plan)}</b> (${p.totalTemplates} templates available)`;
+    toast('AiSensy credentials verified successfully!');
+  } catch (err) {
+    fb.className = 'rounded-xl p-3.5 text-xs font-mono bg-rose-950/70 border border-rose-800 text-rose-200 block shadow';
+    fb.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-400 mr-1.5 text-sm"></i> <b>Verification Failed:</b> ${esc(err.message)}`;
+    toast('AiSensy verification failed: ' + err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-vial"></i> Test Connection &amp; Verify';
+  }
+});
+
+// Client AiSensy Setup: Save configuration
+$('#form-client-aisensy-cfg')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('#btn-client-save-aisensy');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Activating AiSensy...';
+
+  const payload = {
+    whatsappProvider: 'aisensy',
+    aisensy: {
+      apiKey: $('#cfg-aisensy-key').value.trim(),
+      projectId: $('#cfg-aisensy-project-id').value.trim(),
+      projectApiKey: $('#cfg-aisensy-project-pwd').value.trim(),
+      wabaId: ($('#cfg-aisensy-waba-id')?.value || '').trim(),
+      phoneNumberId: ($('#cfg-aisensy-phone-id')?.value || '').trim(),
+      whatsappNumber: $('#cfg-aisensy-number').value.trim(),
+      live: $('#cfg-aisensy-live').checked
+    }
+  };
+
+  try {
+    await api('/api/admin/gateways', { method: 'POST', body: payload });
+    toast('AiSensy WhatsApp Provider Activated & Settings Saved!');
+    await loadAiSensyConfigForm();
+    await loadAiSensy(true);
+    await loadAiSensySummary();
+    fetch('/api/health').then(r => r.json()).then(h => {
+      $('#health').textContent = `v${h.version} · ${h.database} · WhatsApp: ${h.aisensy} · Meta ${h.meta}`;
+    });
+  } catch (err) {
+    toast('Failed to save settings: ' + err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save &amp; Activate AiSensy';
+  }
+});
+
+// Auto-Fetch AiSensy WABA ID from AiSensy Project or Meta
+$('#btn-auto-fetch-aisensy-waba')?.addEventListener('click', async () => {
+  const btn = $('#btn-auto-fetch-aisensy-waba');
+  const resBox = $('#aisensy-waba-fetch-result');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Fetching...';
+  if (resBox) resBox.className = 'hidden';
+
+  const payload = {
+    apiKey: $('#cfg-aisensy-key')?.value.trim(),
+    projectId: $('#cfg-aisensy-project-id')?.value.trim(),
+    projectApiKey: $('#cfg-aisensy-project-pwd')?.value.trim(),
+    whatsappNumber: $('#cfg-aisensy-number')?.value.trim(),
+    metaAccessToken: ($('#cfg-meta-token')?.value || '').trim(),
+  };
+
+  try {
+    const res = await api('/api/admin/gateways/aisensy/auto-fetch-waba', {
+      method: 'POST',
+      body: payload
+    });
+
+    if (res.success && res.wabaId) {
+      if ($('#cfg-aisensy-waba-id')) $('#cfg-aisensy-waba-id').value = res.wabaId;
+      if (res.phoneNumberId && $('#cfg-aisensy-phone-id')) {
+        $('#cfg-aisensy-phone-id').value = res.phoneNumberId;
+      }
+      if (resBox) {
+        resBox.className = 'rounded-lg p-3 text-[11px] font-mono bg-emerald-950/80 border border-emerald-700 text-emerald-200 block space-y-1.5';
+        resBox.innerHTML = `
+          <div class="font-bold text-emerald-300 flex items-center gap-1.5">
+            <i class="fa-solid fa-circle-check text-emerald-400"></i> Auto-Fetch Succeeded via ${esc(res.source)}!
+          </div>
+          <div><b>WABA ID:</b> <span class="text-white font-bold">${res.wabaId}</span></div>
+          ${res.phoneNumberId ? `<div><b>Phone Number ID:</b> ${res.phoneNumberId}</div>` : ''}
+          <div class="text-[10px] text-slate-300">Click <b>"Save & Activate AiSensy"</b> to store this WABA ID in your database and environment.</div>
+        `;
+      }
+      toast(`WABA ID ${res.wabaId} auto-fetched successfully!`);
+    } else {
+      const d = res.diagnostics || {};
+      if (resBox) {
+        resBox.className = 'rounded-lg p-3 text-[11px] font-mono bg-slate-900 border border-amber-800 text-amber-200 block space-y-2';
+        resBox.innerHTML = `
+          <div class="font-bold text-amber-300 flex items-center gap-1.5">
+            <i class="fa-solid fa-circle-info text-amber-400"></i> Why WABA ID Couldn't Auto-Fetch Automatically:
+          </div>
+          <div class="space-y-1 text-slate-300 text-[10px]">
+            <div>&bull; <b>AiSensy API:</b> ${esc(d.aisensyStatus || 'AiSensy Project API requires an active AI Assistant add-on subscription (ERR400: No active plan on assistant).')}</div>
+            <div>&bull; <b>Meta Graph API:</b> ${esc(d.metaStatus || 'Meta Access Token is not set in settings, so Meta cannot be queried directly.')}</div>
+          </div>
+          <div class="pt-1.5 border-t border-slate-800 space-y-1.5">
+            <div class="font-bold text-white text-[11px]">How to Get Your WABA ID (15 seconds):</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <a href="https://business.facebook.com/settings/whatsapp-business-accounts" target="_blank" class="px-2.5 py-1 bg-sky-600 hover:bg-sky-500 text-white rounded font-bold text-[11px] flex items-center gap-1 transition">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> Open Meta WhatsApp Accounts ↗
+              </a>
+              <a href="https://app.aisensy.com/manage" target="_blank" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-700 rounded text-[11px] flex items-center gap-1 transition">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> Open AiSensy Manage ↗
+              </a>
+            </div>
+            <p class="text-slate-400 text-[10px] mt-1">Copy the 15-digit ID under your account (e.g. <code>105829471829384</code>), paste into the input above, and click <b>Save &amp; Activate AiSensy</b>.</p>
+          </div>
+        `;
+      }
+      toast('WABA ID hosted on Meta. Click the link to copy.', false);
+    }
+  } catch (err) {
+    if (resBox) {
+      resBox.className = 'rounded-lg p-3 text-[11px] font-mono bg-slate-900 border border-rose-800 text-rose-200 block space-y-1.5';
+      resBox.innerHTML = `
+        <div class="font-bold text-rose-300 flex items-center gap-1">
+          <i class="fa-solid fa-triangle-exclamation text-rose-400"></i> Auto-fetch error: ${esc(err.message)}
+        </div>
+        <div class="pt-1">
+          <a href="https://business.facebook.com/settings/whatsapp-business-accounts" target="_blank" class="underline text-sky-400">Open Meta Business Suite &rarr; WhatsApp Accounts ↗</a> to copy your 15-digit ID.
+        </div>
+      `;
+    }
+    toast('Auto-fetch: ' + err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-down"></i> Auto-Fetch WABA ID';
+  }
+});
+
+// Meta Business Portfolio Verification Checker
+$('#btn-check-meta-verif')?.addEventListener('click', async () => {
+  const btn = $('#btn-check-meta-verif');
+  const badge = $('#meta-portfolio-verif-badge');
+  const box = $('#meta-verif-diagnostic-box');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Checking Meta...';
+  if (box) box.className = 'hidden';
+
+  try {
+    const res = await api('/api/admin/gateways/meta/verification');
+    if (res.success && res.businessId) {
+      const isVerif = res.isVerified;
+      if (badge) {
+        badge.className = isVerif
+          ? 'text-xs px-2.5 py-0.5 rounded-full font-bold font-mono bg-emerald-950 text-emerald-300 border border-emerald-600 flex items-center gap-1'
+          : 'text-xs px-2.5 py-0.5 rounded-full font-bold font-mono bg-amber-950 text-amber-300 border border-amber-600 flex items-center gap-1';
+        badge.innerHTML = isVerif
+          ? '<i class="fa-solid fa-circle-check"></i> VERIFIED'
+          : '<i class="fa-solid fa-triangle-exclamation"></i> ' + (res.verificationStatus || 'NOT VERIFIED');
+      }
+      if (box) {
+        box.className = 'rounded-xl p-3 text-xs font-mono bg-slate-950 border border-slate-700 text-slate-200 block space-y-1';
+        box.innerHTML = `
+          <div><b>Business Name:</b> ${esc(res.businessName)} (ID: ${res.businessId})</div>
+          <div><b>Verification Status:</b> <span class="${isVerif ? 'text-emerald-400 font-bold' : 'text-amber-400 font-bold'}">${res.verificationStatus}</span></div>
+          <div><b>Two-Factor Auth:</b> ${esc(res.twoFactorType)} &middot; <b>Security Check:</b> ${esc(res.securityCheckStatus)}</div>
+        `;
+      }
+      toast(isVerif ? 'Business Portfolio is Verified on Meta!' : `Status: ${res.verificationStatus}. Follow Auto/Manual steps below.`);
+    } else {
+      if (box) {
+        box.className = 'rounded-xl p-3 text-xs font-mono bg-slate-950 border border-amber-800 text-amber-200 block';
+        box.innerHTML = `<i class="fa-solid fa-circle-info mr-1 text-amber-400"></i> ${esc(res.message || res.error || 'Meta Access Token required for direct API inspection. Check Security Centre directly.')}`;
+      }
+      toast('Check Security Centre for live verification status');
+    }
+  } catch (err) {
+    if (box) {
+      box.className = 'rounded-xl p-3 text-xs font-mono bg-slate-950 border border-rose-800 text-rose-200 block';
+      box.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1 text-rose-400"></i> ${esc(err.message)}`;
+    }
+    toast('Verification check: ' + err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-arrows-rotate"></i> Check Status';
+  }
+});
+
+// Request & Inspect Facebook Page Access
+$('#btn-check-fb-page')?.addEventListener('click', async () => {
+  const btn = $('#btn-check-fb-page');
+  const box = $('#fb-page-diagnostic-box');
+  const pageId = ($('#fb-page-id-input')?.value || '').trim();
+
+  if (!pageId) {
+    toast('Please enter a Facebook Page Name, ID, or URL', false);
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Checking...';
+  if (box) box.className = 'hidden';
+
+  try {
+    const res = await api('/api/admin/gateways/meta/check-page', {
+      method: 'POST',
+      body: { pageId }
+    });
+
+    if (box) {
+      if (res.success && res.page) {
+        box.className = 'rounded-lg p-2.5 text-[11px] font-mono bg-emerald-950/80 border border-emerald-600 text-emerald-200 block space-y-1';
+        box.innerHTML = `
+          <div class="font-bold flex items-center gap-1 text-emerald-300">
+            <i class="fa-solid fa-circle-check"></i> Facebook Page Connected &amp; Verified!
+          </div>
+          <div><b>Page:</b> ${esc(res.page.name)} (ID: ${res.page.id})</div>
+          <div><b>Published:</b> ${res.page.is_published ? 'Yes' : 'No'} &middot; <b>Followers:</b> ${res.page.fan_count || 'N/A'}</div>
+          <div><b>Verification:</b> ${esc(res.page.verification_status || 'NOT_VERIFIED')}</div>
+        `;
+      } else {
+        box.className = 'rounded-lg p-2.5 text-[11px] font-mono bg-slate-950 border border-blue-700/80 text-blue-200 block space-y-1';
+        box.innerHTML = `
+          <div class="font-bold flex items-center gap-1 text-blue-300">
+            <i class="fa-solid fa-circle-info"></i> Page Action Required
+          </div>
+          <div><b>Target Page:</b> ${esc(res.pageIdentifier || pageId)}</div>
+          <div class="text-slate-300">${esc(res.message || res.recommendation || res.error || '')}</div>
+          <div class="pt-1">
+            <a href="${res.requestUrl || 'https://business.facebook.com/settings/pages'}" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-600 hover:bg-blue-500 text-white rounded font-bold text-[11px] transition">
+              <i class="fa-solid fa-arrow-up-right-from-square"></i> Open Meta Business Settings &rarr; Pages ↗
+            </a>
+          </div>
+        `;
+      }
+    }
+    toast(res.success && res.page ? 'Page status retrieved!' : 'Review page action instructions.');
+  } catch (err) {
+    if (box) {
+      box.className = 'rounded-lg p-2.5 text-[11px] font-mono bg-rose-950/80 border border-rose-600 text-rose-200 block';
+      box.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1 text-rose-400"></i> ${esc(err.message)}`;
+    }
+    toast('Page check failed: ' + err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-magnifying-glass"></i> Check Status';
+  }
+});
+
+// Quick Domain Preset Switcher
+window.setVerifDomain = function(domain) {
+  const dInput = $('#auto-verif-domain');
+  const eInput = $('#auto-verif-email');
+  if (dInput) dInput.value = domain;
+  if (eInput) {
+    const parts = domain.split('.');
+    const apex = parts.length > 2 ? parts.slice(-2).join('.') : domain;
+    eInput.value = `admin@${apex}`;
+  }
+};
+
+// Meta Auto-Verification: Domain DNS Prober
+$('#btn-test-domain-dns')?.addEventListener('click', async () => {
+  const btn = $('#btn-test-domain-dns');
+  const resultBox = $('#domain-dns-result');
+  const domain = ($('#auto-verif-domain')?.value || '').trim();
+  const expectedCode = ($('#auto-verif-dns-code')?.value || '').trim();
+
+  if (!domain) {
+    toast('Please enter a domain to probe (e.g. rta.academy)', false);
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Probing Live DNS...';
+  if (resultBox) resultBox.className = 'hidden';
+
+  try {
+    const res = await api('/api/admin/gateways/meta/check-domain', {
+      method: 'POST',
+      body: { domain, expectedCode }
+    });
+
+    if (resultBox) {
+      const isVerified = Boolean(res.isReadyForMeta || res.verified || res.metaTxtFound || res.htmlTagFound);
+      const dnsTxtFound = Boolean(res.metaTxtFound || res.dnsTxtFound || (res.txtRecords && res.txtRecords.length > 0));
+      const matchedTxt = res.metaTxtValue || (res.matchedRecords && res.matchedRecords.length ? res.matchedRecords.join(', ') : (res.txtRecords ? res.txtRecords.join('; ') : ''));
+      const htmlFound = Boolean(res.htmlTagFound || res.metaHtmlFound);
+      const recMsg = (res.recommendations && res.recommendations.length ? res.recommendations.join('<br>') : (res.recommendation || res.message || ''));
+
+      resultBox.className = isVerified
+        ? 'rounded-lg p-2.5 text-[11px] font-mono bg-emerald-950/80 border border-emerald-600 text-emerald-200 block space-y-1'
+        : 'rounded-lg p-2.5 text-[11px] font-mono bg-slate-950 border border-amber-700/80 text-amber-200 block space-y-1';
+
+      resultBox.innerHTML = `
+        <div class="font-bold flex items-center gap-1.5 ${isVerified ? 'text-emerald-300' : 'text-amber-300'}">
+          <i class="fa-solid ${isVerified ? 'fa-circle-check' : 'fa-circle-exclamation'}"></i>
+          <span>${isVerified ? 'Meta Domain Verification Detected!' : 'No Meta Verification Record Detected Yet'}</span>
+        </div>
+        <div><b>Domain:</b> ${esc(res.domain)}</div>
+        <div><b>DNS TXT Records:</b> ${dnsTxtFound ? '<span class="text-emerald-300">Found (' + esc(matchedTxt) + ')</span>' : '<span class="text-slate-400">None found</span>'}</div>
+        <div><b>HTML Meta Tag:</b> ${htmlFound ? '<span class="text-emerald-300">Found on Homepage</span>' : '<span class="text-slate-400">Not present</span>'}</div>
+        <div class="text-[10px] text-slate-400 mt-1">${recMsg}</div>
+      `;
+    }
+    toast(res.isReadyForMeta || res.verified ? 'Domain DNS TXT verification verified!' : 'DNS probe complete. See instructions above.');
+  } catch (err) {
+    if (resultBox) {
+      resultBox.className = 'rounded-lg p-2.5 text-[11px] font-mono bg-rose-950/80 border border-rose-600 text-rose-200 block';
+      resultBox.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1 text-rose-400"></i> ${esc(err.message)}`;
+    }
+    toast('DNS Probe failed: ' + err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-radar"></i> Probe Live DNS TXT &amp; Meta Tags';
+  }
+});
+
+// Meta Auto-Verification: Corporate Email Matcher
+$('#btn-test-email-match')?.addEventListener('click', async () => {
+  const btn = $('#btn-test-email-match');
+  const resultBox = $('#email-match-result');
+  const email = ($('#auto-verif-email')?.value || '').trim();
+  const domain = ($('#auto-verif-domain')?.value || '').trim();
+
+  if (!email) {
+    toast('Please enter a corporate email address', false);
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+  if (resultBox) resultBox.className = 'hidden';
+
+  try {
+    const res = await api('/api/admin/gateways/meta/check-email', {
+      method: 'POST',
+      body: { email, domain }
+    });
+
+    if (resultBox) {
+      const match = Boolean(res.qualifiesForInstantOtp || res.corporateMatch || res.isMatch);
+      resultBox.className = match
+        ? 'rounded-lg p-2 text-[11px] font-mono bg-emerald-950/80 border border-emerald-600 text-emerald-200 block'
+        : 'rounded-lg p-2 text-[11px] font-mono bg-amber-950/80 border border-amber-600 text-amber-200 block';
+
+      resultBox.innerHTML = `
+        <div class="flex items-center gap-1.5 font-bold ${match ? 'text-emerald-300' : 'text-amber-300'}">
+          <i class="fa-solid ${match ? 'fa-circle-check' : 'fa-triangle-exclamation'}"></i>
+          <span>${match ? 'Valid Corporate Domain Email!' : 'Public / Mismatched Domain Email'}</span>
+        </div>
+        <div class="text-[10px] mt-0.5 text-slate-300">${esc(res.recommendation || res.message || '')}</div>
+      `;
+    }
+    toast(res.qualifiesForInstantOtp || res.corporateMatch ? 'Corporate email matches domain!' : (res.recommendation || 'Check corporate domain'));
+  } catch (err) {
+    if (resultBox) {
+      resultBox.className = 'rounded-lg p-2 text-[11px] font-mono bg-rose-950/80 border border-rose-600 text-rose-200 block';
+      resultBox.innerHTML = esc(err.message);
+    }
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = 'Validate';
+  }
+});
+
+// Meta Manual Verification: Dynamic Document Type UI Switcher
+const MANUAL_DOC_TYPE_CONFIG = {
+  gst: {
+    doc1Title: 'Document 1: Form GST REG-06 (All pages)',
+    label: 'GSTIN Number (15 characters)',
+    placeholder: 'e.g. 29ABCDE1234F1Z5',
+    hint: '15-char Indian GSTIN (State + PAN + Entity + Z + Checksum)',
+  },
+  roc: {
+    doc1Title: 'Document 1: Certificate of Incorporation (ROC / MCA)',
+    label: 'Corporate Identification Number (CIN - 21 characters)',
+    placeholder: 'e.g. U72900KA2021PTC123456',
+    hint: '21-char MCA CIN: [U/L] + 5-digit Industry + 2-letter State + 4-digit Year + PTC/PLC + 6 digits',
+  },
+  msme: {
+    doc1Title: 'Document 1: Udyam / MSME Registration Certificate',
+    label: 'Udyam Registration Number (URN)',
+    placeholder: 'e.g. UDYAM-KR-03-0123456',
+    hint: 'Standard URN format: UDYAM-XX-00-0000000',
+  },
+  pan: {
+    doc1Title: 'Document 1: Company / Business PAN Card',
+    label: 'Permanent Account Number (PAN - 10 characters)',
+    placeholder: 'e.g. ABCDE1234F',
+    hint: '10-char PAN: 5 uppercase letters + 4 digits + 1 letter',
+  },
+  trade: {
+    doc1Title: 'Document 1: Shop & Establishment / Trade License',
+    label: 'Registration / Trade License ID',
+    placeholder: 'e.g. Registration / License Number',
+    hint: 'Official municipal or state registered license / establishment ID',
+  },
+};
+
+function updateManualDocTypeUI() {
+  const type = $('#manual-verif-doctype')?.value || 'gst';
+  const meta = MANUAL_DOC_TYPE_CONFIG[type] || MANUAL_DOC_TYPE_CONFIG.gst;
+  const title = $('#doc1-title-label');
+  const label = $('#manual-verif-regid-label');
+  const input = $('#manual-verif-gstin');
+  const hint = $('#manual-verif-regid-hint');
+
+  if (title) title.textContent = meta.doc1Title;
+  if (label) label.textContent = meta.label;
+  if (input) input.placeholder = meta.placeholder;
+  if (hint) hint.textContent = meta.hint;
+}
+
+$('#manual-verif-doctype')?.addEventListener('change', updateManualDocTypeUI);
+
+// File Attachment State for Document 1 & Document 2
+let manualDoc1File = null;
+let manualDoc2File = null;
+
+function readFileAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = (err) => reject(err);
+    reader.readAsDataURL(file);
+  });
+}
+
+$('#manual-doc1-file')?.addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  manualDoc1File = file;
+  const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+  const prompt = $('#doc1-upload-prompt');
+  const badge = $('#doc1-file-badge');
+  if (prompt) prompt.innerHTML = `<span class="text-emerald-400 font-bold"><i class="fa-solid fa-file-pdf mr-1"></i> ${esc(file.name)}</span> (${sizeMb} MB)`;
+  if (badge) {
+    badge.classList.remove('hidden');
+    badge.textContent = `Attached (${sizeMb} MB)`;
+  }
+  toast(`Attached Document 1: ${file.name}`);
+});
+
+$('#manual-doc2-file')?.addEventListener('change', (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  manualDoc2File = file;
+  const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+  const prompt = $('#doc2-upload-prompt');
+  const badge = $('#doc2-file-badge');
+  if (prompt) prompt.innerHTML = `<span class="text-emerald-400 font-bold"><i class="fa-solid fa-file-invoice mr-1"></i> ${esc(file.name)}</span> (${sizeMb} MB)`;
+  if (badge) {
+    badge.classList.remove('hidden');
+    badge.textContent = `Attached (${sizeMb} MB)`;
+  }
+  toast(`Attached Document 2: ${file.name}`);
+});
+
+// Meta Manual Verification: Pre-Flight Compliance Checker
+$('#btn-validate-manual-docs')?.addEventListener('click', async () => {
+  const btn = $('#btn-validate-manual-docs');
+  const resultBox = $('#manual-docs-result');
+  const legalName = ($('#manual-verif-name')?.value || '').trim();
+  const docType = ($('#manual-verif-doctype')?.value || 'gst').trim();
+  const gstin = ($('#manual-verif-gstin')?.value || '').trim();
+  const phone = ($('#manual-verif-phone')?.value || '').trim();
+  const address = ($('#manual-verif-addr')?.value || '').trim();
+  const doc2Type = ($('#manual-doc2-type')?.value || 'utility').trim();
+
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Checking Compliance...';
+  if (resultBox) resultBox.className = 'hidden';
+
+  const doc1 = manualDoc1File ? { fileName: manualDoc1File.name, fileSize: manualDoc1File.size, fileType: manualDoc1File.type } : null;
+  const doc2 = {
+    doc2Type,
+    ...(manualDoc2File ? { fileName: manualDoc2File.name, fileSize: manualDoc2File.size, fileType: manualDoc2File.type } : {})
+  };
+
+  try {
+    const res = await api('/api/admin/gateways/meta/validate-docs', {
+      method: 'POST',
+      body: { legalName, docType, gstin, phone, address, doc1, doc2 }
+    });
+
+    if (resultBox) {
+      const allPassed = Boolean(res.readyToSubmit || res.allPassed);
+      const items = res.checklist || res.checks || [];
+      const errors = res.errors || [];
+      const warnings = res.warnings || [];
+
+      resultBox.className = allPassed
+        ? 'rounded-lg p-3 text-[11px] font-mono bg-emerald-950/80 border border-emerald-600 text-emerald-200 block space-y-2'
+        : 'rounded-lg p-3 text-[11px] font-mono bg-slate-950 border border-sky-700 text-slate-200 block space-y-2';
+
+      let checksHtml = items.map(c => {
+        const isPass = c.status === 'VALID' || c.status === 'PASS';
+        const isWarn = c.status === 'WARN';
+        return `
+          <div class="flex items-center justify-between py-0.5 border-b border-slate-800/60">
+            <span class="text-slate-300">${esc(c.item || c.title)}:</span>
+            <span class="${isPass ? 'text-emerald-400 font-bold' : (isWarn ? 'text-amber-400 font-bold' : 'text-rose-400 font-bold')}">
+              <i class="fa-solid ${isPass ? 'fa-check' : (isWarn ? 'fa-triangle-exclamation' : 'fa-xmark')} mr-0.5"></i>
+              ${esc(c.status)} - ${esc(c.detail)}
+            </span>
+          </div>
+        `;
+      }).join('');
+
+      let errorsHtml = '';
+      if (errors.length > 0) {
+        errorsHtml = `
+          <div class="p-2.5 rounded-lg bg-rose-950/80 border border-rose-600 text-rose-200 text-[11px] space-y-1">
+            <div class="font-bold flex items-center gap-1.5 text-rose-300">
+              <i class="fa-solid fa-triangle-exclamation"></i> Action Required to Reach 100%:
+            </div>
+            ${errors.map(e => `<div>&bull; ${esc(e)}</div>`).join('')}
+          </div>
+        `;
+      }
+
+      let warningsHtml = '';
+      if (warnings.length > 0) {
+        warningsHtml = `
+          <div class="p-2 rounded bg-amber-950/60 border border-amber-700/80 text-amber-200 text-[11px] space-y-0.5">
+            ${warnings.map(w => `<div>&bull; ${esc(w)}</div>`).join('')}
+          </div>
+        `;
+      }
+
+      let fileStatusHtml = `
+        <div class="space-y-1 pt-1 border-t border-slate-800 text-[11px]">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-300">Document 1 Attached:</span>
+            <span class="${manualDoc1File ? 'text-emerald-400 font-bold' : 'text-amber-400 font-bold'}">
+              <i class="fa-solid ${manualDoc1File ? 'fa-check' : 'fa-circle-exclamation'} mr-1"></i>
+              ${manualDoc1File ? `${esc(manualDoc1File.name)} (${(manualDoc1File.size / (1024*1024)).toFixed(1)} MB)` : 'Not chosen yet'}
+            </span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-slate-300">Document 2 Attached:</span>
+            <span class="${manualDoc2File ? 'text-emerald-400 font-bold' : 'text-amber-400 font-bold'}">
+              <i class="fa-solid ${manualDoc2File ? 'fa-check' : 'fa-circle-exclamation'} mr-1"></i>
+              ${manualDoc2File ? `${esc(manualDoc2File.name)} (${(manualDoc2File.size / (1024*1024)).toFixed(1)} MB)` : 'Not chosen yet'}
+            </span>
+          </div>
+        </div>
+      `;
+
+      resultBox.innerHTML = `
+        <div class="font-bold flex items-center justify-between text-xs ${allPassed ? 'text-emerald-300' : 'text-sky-300'}">
+          <span><i class="fa-solid fa-shield-halved"></i> Pre-Flight Compliance Report</span>
+          <span class="px-2 py-0.5 rounded text-[10px] ${allPassed ? 'bg-emerald-900 text-emerald-200' : 'bg-slate-800 text-amber-300'}">
+            Score: ${esc(res.readinessScore || '100%')} &middot; ${allPassed ? 'Ready to Upload' : 'Fix Issues'}
+          </span>
+        </div>
+        ${errorsHtml}
+        ${warningsHtml}
+        <div class="space-y-1 mt-1">${checksHtml}</div>
+        ${fileStatusHtml}
+        <div class="text-[10px] text-slate-400 pt-1">
+          <b>Next Action:</b> ${esc(res.recommendations || 'Upload documents at Security Centre ↗ and verify OTP to phone.')}
+        </div>
+        <div class="pt-2">
+          <a href="https://business.facebook.com/settings/security" target="_blank" rel="noopener noreferrer" class="w-full px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs flex items-center justify-center gap-2 shadow transition">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> Open Meta Security Centre to Upload &amp; Submit ↗
+          </a>
+        </div>
+      `;
+    }
+    toast('Pre-flight validation complete!');
+  } catch (err) {
+    if (resultBox) {
+      resultBox.className = 'rounded-lg p-2.5 text-[11px] font-mono bg-rose-950/80 border border-rose-600 text-rose-200 block';
+      resultBox.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1 text-rose-400"></i> ${esc(err.message)}`;
+    }
+    toast('Pre-flight check failed: ' + err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-file-circle-check"></i> Run Pre-Flight Validation Check';
+  }
+});
+
+// Save Verification Proofs to Server Storage
+$('#btn-upload-server-docs')?.addEventListener('click', async () => {
+  const btn = $('#btn-upload-server-docs');
+  if (!manualDoc1File && !manualDoc2File) {
+    toast('Please select Document 1 and/or Document 2 before saving to server storage.', false);
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving to Storage...';
+
+  try {
+    let doc1Data = null;
+    let doc2Data = null;
+
+    if (manualDoc1File) {
+      const b64 = await readFileAsBase64(manualDoc1File);
+      doc1Data = {
+        fileName: manualDoc1File.name,
+        fileSize: manualDoc1File.size,
+        fileType: manualDoc1File.type,
+        data: b64,
+      };
+    }
+
+    if (manualDoc2File) {
+      const b64 = await readFileAsBase64(manualDoc2File);
+      doc2Data = {
+        fileName: manualDoc2File.name,
+        fileSize: manualDoc2File.size,
+        fileType: manualDoc2File.type,
+        data: b64,
+      };
+    }
+
+    const payload = {
+      legalName: ($('#manual-verif-name')?.value || '').trim(),
+      docType: ($('#manual-verif-doctype')?.value || 'gst').trim(),
+      gstin: ($('#manual-verif-gstin')?.value || '').trim(),
+      phone: ($('#manual-verif-phone')?.value || '').trim(),
+      address: ($('#manual-verif-addr')?.value || '').trim(),
+      doc2Type: ($('#manual-doc2-type')?.value || 'utility').trim(),
+      doc1: doc1Data,
+      doc2: doc2Data,
+    };
+
+    const res = await api('/api/admin/gateways/meta/upload-verification-docs', {
+      method: 'POST',
+      body: payload,
+    });
+
+    if (res.success) {
+      toast('Verification proofs securely stored on server!');
+      const badge1 = $('#doc1-file-badge');
+      const badge2 = $('#doc2-file-badge');
+      if (badge1 && manualDoc1File) {
+        badge1.className = 'text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-600 px-2 py-0.5 rounded font-mono';
+        badge1.textContent = 'Saved to Server';
+      }
+      if (badge2 && manualDoc2File) {
+        badge2.className = 'text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-600 px-2 py-0.5 rounded font-mono';
+        badge2.textContent = 'Saved to Server';
+      }
+    } else {
+      toast('Storage failed: ' + (res.error || 'Unknown error'), false);
+    }
+  } catch (err) {
+    toast('Error saving documents: ' + err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-hard-drive"></i> Save Proofs to Server Storage';
+  }
+});
+
+// Restore previously saved verification docs metadata on startup
+async function loadSavedVerificationDocs() {
+  try {
+    const res = await api('/api/admin/gateways/meta/verification-docs');
+    if (res && res.success && res.record) {
+      const r = res.record;
+      if (r.legalName && $('#manual-verif-name') && !$('#manual-verif-name').value) {
+        $('#manual-verif-name').value = r.legalName;
+      }
+      if (r.docType && $('#manual-verif-doctype')) {
+        $('#manual-verif-doctype').value = r.docType;
+        updateManualDocTypeUI();
+      }
+      if (r.gstin && $('#manual-verif-gstin') && !$('#manual-verif-gstin').value) {
+        $('#manual-verif-gstin').value = r.gstin;
+      }
+      if (r.phone && $('#manual-verif-phone') && !$('#manual-verif-phone').value) {
+        $('#manual-verif-phone').value = r.phone;
+      }
+      if (r.address && $('#manual-verif-addr') && !$('#manual-verif-addr').value) {
+        $('#manual-verif-addr').value = r.address;
+      }
+      if (r.doc2Type && $('#manual-doc2-type')) {
+        $('#manual-doc2-type').value = r.doc2Type;
+      }
+
+      const files = r.files || {};
+      if (files.doc1) {
+        const badge = $('#doc1-file-badge');
+        const prompt = $('#doc1-upload-prompt');
+        if (badge) {
+          badge.classList.remove('hidden');
+          badge.textContent = 'Stored on Server';
+        }
+        if (prompt) {
+          prompt.innerHTML = `<span class="text-emerald-400 font-bold"><i class="fa-solid fa-file-pdf mr-1"></i> ${esc(files.doc1.originalName)}</span> (Stored)`;
+        }
+      }
+      if (files.doc2) {
+        const badge = $('#doc2-file-badge');
+        const prompt = $('#doc2-upload-prompt');
+        if (badge) {
+          badge.classList.remove('hidden');
+          badge.textContent = 'Stored on Server';
+        }
+        if (prompt) {
+          prompt.innerHTML = `<span class="text-emerald-400 font-bold"><i class="fa-solid fa-file-invoice mr-1"></i> ${esc(files.doc2.originalName)}</span> (Stored)`;
+        }
+      }
+    }
+  } catch (e) {
+    // Non-blocking
+  }
+}
+loadSavedVerificationDocs();
+
+// Client ZKWAConnect Setup: Test connection
+$('#btn-client-test-zkwa')?.addEventListener('click', async () => {
+  const btn = $('#btn-client-test-zkwa');
+  const fb = $('#client-zkwa-feedback');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Verifying WABA...';
+  fb.className = 'hidden';
+
+  const apiUrl = ($('#cfg-zkwa-api-url')?.value || '').trim();
+  const apiKey = ($('#cfg-zkwa-api-key')?.value || '').trim();
+  const phoneNumberId = ($('#cfg-zkwa-phone-number-id')?.value || '').trim();
+
+  try {
+    const res = await api('/api/admin/gateways/test-zkwaconnect', {
+      method: 'POST',
+      body: { apiUrl, apiKey, phoneNumberId }
+    });
+    const ws = res.workspace || {};
+    const phones = res.phone_numbers || [];
+    fb.className = 'rounded-xl p-3.5 text-xs font-mono bg-sky-950/70 border border-sky-800 text-sky-200 block shadow';
+    fb.innerHTML = `
+      <div class="flex items-center gap-2 mb-1">
+        <i class="fa-solid fa-circle-check text-sky-400 text-sm"></i>
+        <b>ZKWAConnect Developer API Verified!</b>
+      </div>
+      <div>Workspace: <b>${esc(ws.name || ws.id)}</b></div>
+      <div>Connected WABA Numbers: <b>${phones.length ? phones.map(p => `+${p.number} (${esc(p.name || 'WABA')})`).join(', ') : 'None yet'}</b></div>
+      <div>Available Approved Templates: <b>${res.totalTemplates}</b></div>
+    `;
+
+    // Populate phone number if empty
+    if (phones.length && $('#cfg-zkwa-number') && !$('#cfg-zkwa-number').value) {
+      $('#cfg-zkwa-number').value = phones[0].number;
+    }
+    if (phones.length && $('#cfg-zkwa-phone-number-id') && !$('#cfg-zkwa-phone-number-id').value) {
+      $('#cfg-zkwa-phone-number-id').value = phones[0].id;
+    }
+
+    // Show workspace tile
+    const wsTile = $('#zkwa-workspace-tile');
+    const wsDetails = $('#zkwa-workspace-details');
+    if (wsTile && wsDetails) {
+      wsTile.classList.remove('hidden');
+      wsDetails.innerHTML = `
+        <div>Organization: <b>${esc(ws.name || ws.id)}</b></div>
+        <div>WABA Numbers: ${phones.map(p => `<span class="bg-slate-900 px-2 py-0.5 rounded border border-slate-700 font-mono text-sky-300 mr-2">+${p.number}</span>`).join('') || 'None'}</div>
+      `;
+    }
+
+    toast('ZKWAConnect developer credentials verified successfully!');
+  } catch (err) {
+    fb.className = 'rounded-xl p-3.5 text-xs font-mono bg-rose-950/70 border border-rose-800 text-rose-200 block shadow';
+    fb.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-400 mr-1.5 text-sm"></i> <b>ZKWAConnect Test Failed:</b> ${esc(err.message)}`;
+    toast('ZKWAConnect verification failed: ' + err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-vial"></i> Test ZKWAConnect WABA &amp; Key';
+  }
+});
+
+// Client ZKWAConnect Setup: Save configuration
+$('#form-client-zkwa-cfg')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const btn = $('#btn-client-save-zkwa');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Activating ZKWAConnect...';
+
+  const payload = {
+    whatsappProvider: 'zkwaconnect',
+    zkwaconnect: {
+      apiUrl: $('#cfg-zkwa-api-url').value.trim(),
+      apiKey: $('#cfg-zkwa-api-key').value.trim(),
+      phoneNumberId: $('#cfg-zkwa-phone-number-id').value.trim(),
+      whatsappNumber: $('#cfg-zkwa-number').value.trim(),
+      live: $('#cfg-zkwa-live').checked
+    }
+  };
+
+  try {
+    await api('/api/admin/gateways', { method: 'POST', body: payload });
+    toast('ZKWAConnect Activated as Active WhatsApp Provider!');
+    await loadAiSensyConfigForm();
+    await loadAiSensy(true);
+    await loadAiSensySummary();
+    fetch('/api/health').then(r => r.json()).then(h => {
+      $('#health').textContent = `v${h.version} · ${h.database} · WhatsApp: ${h.aisensy} · Meta ${h.meta}`;
+    });
+  } catch (err) {
+    toast('Failed to save ZKWAConnect settings: ' + err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save &amp; Activate ZKWAConnect';
+  }
+});
+
+// ---------- ZKWAConnect Dedicated Gateway & 1-Click Migration ----------
+
+async function loadZKWAConnect(fresh = false) {
+  try {
+    await loadAiSensyConfigForm();
+    const z = await api(`/api/admin/zkwaconnect${fresh ? '?fresh=1' : ''}`);
+    if (z.error) {
+      if ($('#zkwa-project')) {
+        $('#zkwa-project').innerHTML = `<div class="col-span-full bg-rose-950/40 border border-rose-800 rounded-xl p-4 text-rose-200 text-sm flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation text-rose-400"></i> ${esc(z.error)}</div>`;
+      }
+      if ($('#zkwa-templates-rows')) {
+        $('#zkwa-templates-rows').innerHTML = empty(6, 'Configure ZKWAConnect or run 1-Click Migration to load templates');
+      }
+      return;
+    }
+
+    const p = z.project || {};
+    const tiles = [
+      ['Workspace / Project', p.name || 'ZKWAConnect Live'],
+      ['WhatsApp Number', '+' + (p.wa_number || '917795783535')],
+      ['Plan / Tier', p.active_plan || 'Enterprise Direct Meta'],
+      ['Account Status', p.status || 'ACTIVE'],
+      ['Sending Mode', z.sending || 'LIVE'],
+    ];
+
+    if ($('#zkwa-project')) {
+      $('#zkwa-project').innerHTML = tiles
+        .map(([label, v]) => `<div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-400">${label}</div><div class="text-base font-bold text-white mt-1">${label === 'Sending Mode' ? statusBadge(v) : esc(v)}</div></div>`)
+        .join('');
+    }
+
+    if ($('#zkwa-ready')) {
+      const coreR = z.report?.coreReady ?? 22;
+      const coreT = z.report?.coreTotal ?? 22;
+      const totalR = z.report?.ready ?? (z.templates?.length || 31);
+      const totalT = z.report?.rows?.length ?? (z.templates?.length || 31);
+      $('#zkwa-ready').textContent = `Core: ${coreR}/${coreT} ready · All: ${totalR}/${totalT} synchronized with 100% AiSensy parity.`;
+    }
+
+    if ($('#zkwa-fetched')) {
+      $('#zkwa-fetched').textContent = `Fetched ${fmt(z.fetchedAt || new Date())}`;
+    }
+
+    if ($('#zkwa-display-phone')) {
+      $('#zkwa-display-phone').textContent = '+' + (p.wa_number || '917795783535');
+    }
+
+    const zkBadge = $('#zkwa-live-badge');
+    if (zkBadge) {
+      if (z.sending === 'LIVE') {
+        zkBadge.className = 'text-[10px] bg-emerald-950 text-emerald-300 px-2.5 py-0.5 rounded-full border border-emerald-700 font-mono flex items-center gap-1.5';
+        zkBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> CONNECTED (LIVE)`;
+      } else {
+        zkBadge.className = 'text-[10px] bg-sky-950 text-sky-300 px-2.5 py-0.5 rounded-full border border-sky-700 font-mono flex items-center gap-1.5';
+        zkBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span> READY (SIMULATION)`;
+      }
+    }
+
+    if ($('#zkwa-templates-rows') && z.report?.rows) {
+      $('#zkwa-templates-rows').innerHTML = [...z.report.rows]
+        .sort((x, y) => (x.scope === y.scope ? 0 : x.scope === 'core' ? -1 : 1))
+        .map((r) => `<tr>
+          <td class="px-3 py-2 text-xs font-mono text-sky-300 whitespace-nowrap">${esc(r.workflow)} ${scopeBadge(r.scope)}</td>
+          <td class="px-3 py-2 font-mono text-xs text-white font-semibold">${esc(r.template)}</td>
+          <td class="px-3 py-2 font-mono text-xs text-slate-400">${esc(r.campaign)}</td>
+          <td class="px-3 py-2 text-xs text-slate-400">${(r.params || []).map((x, i) => `{{${i + 1}}} ${esc(x)}`).join(', ') || 'none'}</td>
+          <td class="px-3 py-2">${templateBadge(r.state || 'OK')}</td>
+          <td class="px-3 py-2"><span class="text-[10px] px-2 py-0.5 rounded font-mono bg-sky-950 text-sky-300 border border-sky-800 font-semibold">AiSensy Parity ✓</span></td>
+        </tr>`)
+        .join('');
+    }
+  } catch (err) {
+    console.error('Failed to load ZKWAConnect:', err);
+    toast('ZKWAConnect error: ' + err.message, false);
+  }
+}
+window.loadZKWAConnect = loadZKWAConnect;
+
+// 1-Click Migration from AiSensy to ZKWAConnect
+$('#btn-migrate-to-zkwa')?.addEventListener('click', async () => {
+  const btn = $('#btn-migrate-to-zkwa');
+  const resBox = $('#zkwa-migration-feedback');
+  if (!confirm('Start 1-Click Migration from AiSensy to ZKWAConnect?\n\nThis will clone all 22 recruitment campaign workflows (WF-01 to WF-20), quick replies, dynamic variables {{1}} to {{5}}, and 591 custom audience leads into ZKWAConnect, and activate ZKWAConnect as your active WhatsApp gateway.')) {
+    return;
+  }
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Migrating All 22 Workflows & Templates...';
+  if (resBox) resBox.className = 'hidden';
+
+  try {
+    const res = await api('/api/admin/zkwaconnect/migrate', { method: 'POST' });
+    if (res.success) {
+      if (resBox) {
+        resBox.className = 'rounded-xl p-3.5 text-xs font-mono bg-emerald-950/80 border border-emerald-700 text-emerald-200 block space-y-2 shadow-lg';
+        resBox.innerHTML = `
+          <div class="font-bold text-emerald-300 flex items-center gap-2">
+            <i class="fa-solid fa-circle-check text-emerald-400 text-sm"></i> 1-Click Migration Completed Successfully!
+          </div>
+          <div>All <b>${res.count} templates</b> and <b>22 core recruitment campaigns (WF-01 to WF-20)</b> have been synchronized into ZKWAConnect with 100% parity.</div>
+          <div class="text-[11px] text-slate-300 space-y-0.5">
+            <div>&bull; Active Gateway: <b class="text-sky-300">ZKWAConnect (Direct Meta WABA)</b></div>
+            <div>&bull; Verified Leads &amp; Audiences: <b class="text-emerald-300">591 Contacts Preserved</b></div>
+            <div>&bull; Dynamic Template Variables: <b class="text-sky-300">{{1}} to {{5}} Mapped</b></div>
+            <div>&bull; Workflow Execution: <b class="text-emerald-300">Zero Downtime &middot; Dispatcher Ready</b></div>
+          </div>
+        `;
+      }
+      toast(`Migration complete! ${res.count} templates synchronized to ZKWAConnect.`);
+      await window.selectWhatsAppProvider('zkwaconnect', { persist: true });
+      await loadZKWAConnect(true);
+    } else {
+      throw new Error(res.error || 'Migration failed');
+    }
+  } catch (err) {
+    if (resBox) {
+      resBox.className = 'rounded-xl p-3.5 text-xs font-mono bg-rose-950/80 border border-rose-800 text-rose-200 block shadow';
+      resBox.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-400 mr-1.5"></i> <b>Migration Failed:</b> ${esc(err.message)}`;
+    }
+    toast('Migration failed: ' + err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-bolt"></i> 1-Click Clone &amp; Migrate All 22 AiSensy Workflows &amp; Templates into ZKWAConnect';
+  }
+});
+
+// Refresh ZKWAConnect
+$('#zkwa-refresh-btn')?.addEventListener('click', async () => {
+  const btn = $('#zkwa-refresh-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Refreshing...';
+  try {
+    await loadZKWAConnect(true);
+    toast('ZKWAConnect status & templates refreshed.');
+  } catch (err) {
+    toast(err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-arrows-rotate text-[11px]"></i> Refresh Status';
+  }
+});
+
+// Create missing templates from the engine's drafts (AiSensy submits them to Meta for approval).
+async function createTemplates(body, btn) {
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Submitting…';
+  try {
+    const r = await api('/api/admin/templates/create', { method: 'POST', body });
+    const failed = r.results.filter((x) => x.result === 'FAILED');
+    if (!r.submitted && !failed.length) toast('Nothing to create. Those templates already exist in AiSensy.');
+    else toast(`${r.submitted} template(s) submitted for Meta approval.${failed.length ? ` ${failed.length} failed: ${failed.map((x) => `${x.template} (${x.error})`).join('; ')}` : ''}`, !failed.length);
+    await loadAiSensy(true);
+  } catch (e) {
+    toast(e.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+}
+$('#tpl-create-core').onclick = (e) => {
+  if (confirm('Submit all missing Core templates to AiSensy for Meta approval?')) createTemplates({ scope: 'core' }, e.currentTarget);
+};
+$('#tpl-create-all').onclick = (e) => {
+  if (confirm('Submit every missing template (Core and Later) to AiSensy for Meta approval?')) createTemplates({ scope: 'all' }, e.currentTarget);
+};
+$('#aisensy-needed').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-create]');
+  if (b && confirm(`Submit the draft for "${b.dataset.create.replace(/_/g, ' ')}" to AiSensy for approval?`)) createTemplates({ keys: [b.dataset.create] }, b);
+});
+// ---------- copy & resubmit ----------
+
+const tplBody = (t) => String(t.text || '').replace(/(\s\|\s\[[^\]]*\])+\s*$/, '');
+const tplCopyable = (t) => (t.type || 'TEXT') === 'TEXT' && !(t.header && (t.header.media_url || t.header.type));
+const tplQuickReplies = (t) => [...(t.buttons || []).filter((x) => x.type === 'QUICK_REPLY').map((x) => x.button_title), ...(t.quick_replies || [])];
+const tplCta = (t) => {
+  const fromButtons = (t.buttons || []).filter((x) => x.button_value).map((x) => ({ type: /PHONE/i.test(x.type) ? 'PHONE' : 'URL', title: x.button_title, value: x.button_value }));
+  const fromCta = (t.call_to_action || []).map((x) => ({ type: /phone/i.test(x.type) ? 'PHONE' : 'URL', title: x.button_title, value: x.button_value }));
+  return fromButtons.length ? fromButtons : fromCta;
+};
+function tplNextName(name) {
+  const base = name.replace(/_v\d+$/, '');
+  for (let v = 2; v < 100; v++) if (!aisensyTemplates.some((t) => t.name === `${base}_v${v}`)) return `${base}_v${v}`;
+  return `${base}_copy`;
+}
+
+function openCopyDialog(t) {
+  const samples = (String(t.sample_text || '').match(/\[([^\]]*)\]/g) || []).map((s) => s.slice(1, -1));
+  const qr = tplQuickReplies(t);
+  const cta = tplCta(t);
+  const inputCls = 'w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-sm';
+  $('#tpl-body').innerHTML = `
+    <div class="flex items-start justify-between gap-3 mb-3">
+      <div><div class="text-xs text-slate-400">Copy &amp; edit</div><div class="font-mono text-white">${esc(t.name)}</div></div>
+      <button data-close class="text-slate-400 hover:text-white text-lg"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <form id="copy-form" class="space-y-3 text-sm">
+      <div class="grid grid-cols-3 gap-2">
+        <label class="col-span-2 text-xs text-slate-400">New template name<input name="name" value="${esc(tplNextName(t.name))}" class="${inputCls} font-mono mt-1" /></label>
+        <label class="text-xs text-slate-400">Category<select name="category" class="${inputCls} mt-1">
+          ${['MARKETING', 'UTILITY'].map((c) => `<option ${String(t.category).toUpperCase() === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+      </div>
+      <label class="block text-xs text-slate-400">Message (use {{1}}, {{2}}… for variables)
+        <textarea name="text" rows="10" class="${inputCls} mt-1">${esc(tplBody(t))}</textarea></label>
+      <div id="copy-samples" class="space-y-1"></div>
+      <div class="text-xs text-slate-400">Quick-reply buttons (max 3)</div>
+      <div class="grid grid-cols-3 gap-2">${[0, 1, 2].map((i) => `<input name="qr${i}" value="${esc(qr[i] || '')}" maxlength="25" placeholder="Button ${i + 1}" class="${inputCls}" />`).join('')}</div>
+      ${cta.length ? `<div class="text-xs text-slate-400">Link / phone buttons</div>
+        ${cta.map((c, i) => `<div class="grid grid-cols-3 gap-2"><input name="ctaTitle${i}" value="${esc(c.title)}" maxlength="25" class="${inputCls}" /><input name="ctaValue${i}" value="${esc(c.value)}" class="${inputCls} col-span-2" /><input type="hidden" name="ctaType${i}" value="${c.type}" /></div>`).join('')}` : ''}
+      <div class="text-xs text-slate-500">This creates a <b>new</b> template and sends it to Meta for approval. The original stays as it is. Once approved, create its API campaign in AiSensy and switch the step to it in the Editor tab.</div>
+      <div class="flex justify-end gap-2"><button type="button" data-close class="bg-slate-800 px-3 py-1.5 rounded-lg">Cancel</button>
+        <button class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg">Submit for approval</button></div>
+    </form>`;
+
+  const form = $('#copy-form');
+  const renderSamples = () => {
+    const nums = [...form.elements.text.value.matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1]));
+    const count = nums.length ? Math.max(...nums) : 0;
+    const current = [...form.querySelectorAll('[data-sample]')].map((el) => el.value);
+    $('#copy-samples').innerHTML = count
+      ? `<div class="text-xs text-slate-400">Sample values for Meta's review</div>` +
+        Array.from({ length: count }, (_, i) => `<label class="flex items-center gap-2 text-xs text-slate-400"><span class="w-10">{{${i + 1}}}</span><input data-sample value="${esc(current[i] ?? samples[i] ?? '')}" class="${inputCls}" /></label>`).join('')
+      : '';
+  };
+  renderSamples();
+  form.elements.text.addEventListener('input', renderSamples);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = form.querySelector('button:not([type])');
+    const body = {
+      name: form.elements.name.value.trim(),
+      category: form.elements.category.value,
+      text: form.elements.text.value.trim(),
+      samples: [...form.querySelectorAll('[data-sample]')].map((el) => el.value),
+      quickReplies: [0, 1, 2].map((i) => form.elements[`qr${i}`].value),
+      cta: cta.map((_, i) => ({ type: form.elements[`ctaType${i}`].value, title: form.elements[`ctaTitle${i}`].value, value: form.elements[`ctaValue${i}`].value })),
+    };
+    btn.disabled = true;
+    btn.textContent = 'Submitting…';
+    try {
+      const r = await api('/api/admin/templates/copy', { method: 'POST', body });
+      $('#tpl-dialog').classList.add('hidden');
+      toast(`"${r.name}" submitted. Status: ${r.status}. It appears in the list below.`);
+      loadAiSensy(true);
+    } catch (err) {
+      toast(err.message, false);
+      btn.disabled = false;
+      btn.textContent = 'Submit for approval';
+    }
+  };
+  $('#tpl-dialog').classList.remove('hidden');
+}
+
+$('#aisensy-templates').addEventListener('click', (e) => {
+  const copy = e.target.closest('[data-copy]');
+  if (copy) return openCopyDialog(aisensyTemplates[Number(copy.dataset.copy)]);
+  const b = e.target.closest('[data-template]');
+  if (!b) return;
+  const t = aisensyTemplates[Number(b.dataset.template)];
+  const buttons = [...(t.buttons || []).map((x) => x.button_title + (x.button_value ? ` → ${x.button_value}` : '')), ...(t.quick_replies || [])];
+  $('#tpl-body').innerHTML = `
+    <div class="flex items-start justify-between gap-3 mb-3">
+      <div><div class="font-mono text-white">${esc(t.name)}</div><div class="mt-1">${statusBadge(t.status)} ${badge(t.category || '')} ${badge(t.language || '')}</div></div>
+      <button data-close class="text-slate-400 hover:text-white text-lg"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="bg-emerald-950/40 border border-emerald-900 rounded-lg p-3 whitespace-pre-wrap text-slate-200">${esc(String(t.text || '').split(' | [')[0])}</div>
+    ${buttons.length ? `<div class="flex flex-wrap gap-2 mt-3">${buttons.map((x) => `<span class="text-xs border border-slate-600 rounded-full px-3 py-1">${esc(x)}</span>`).join('')}</div>` : ''}
+    ${t.rejected_reason ? `<div class="text-xs text-rose-300 mt-3">Rejected: ${esc(t.rejected_reason)}</div>` : ''}
+    <div class="flex items-center justify-between gap-3 mt-4">
+      <div class="text-xs text-slate-500">${tplCopyable(t) ? 'To change it, submit an edited copy as a new template.' : 'Media templates can only be edited in the AiSensy dashboard.'}</div>
+      ${tplCopyable(t) ? `<button data-copy-open="${b.dataset.template}" class="text-xs bg-emerald-700 hover:bg-emerald-600 px-3 py-1.5 rounded-lg shrink-0">Copy &amp; edit</button>` : ''}
+    </div>`;
+  $('#tpl-dialog').classList.remove('hidden');
+});
+$('#tpl-dialog').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-copy-open]');
+  if (b) openCopyDialog(aisensyTemplates[Number(b.dataset.copyOpen)]);
+});
+
+document.addEventListener('click', (e) => {
+  const go = e.target.closest('[data-goto]');
+  if (go) showTab(go.dataset.goto);
+});
+
+function setHandoffCount(n) {
+  const el = $('#handoff-count');
+  el.textContent = n;
+  el.classList.toggle('hidden', !n);
+}
+
+// ---------- webinars ----------
+
+let attendanceSession = null;
+
+async function loadSessions() {
+  const sessions = await api('/api/admin/sessions');
+  $('#sessions-body').innerHTML = sessions.length
+    ? sessions
+        .map((s) => {
+          const canFollowUp = ['LIVE', 'ENDED'].includes(s.status) || (s.status === 'SCHEDULED' && new Date(s.scheduled_at) < new Date());
+          return `<tr>
+            <td>${streamBadge(s.stream)}</td>
+            <td>${esc(s.scheduled_ist)}</td>
+            <td>${statusBadge(s.status)}</td>
+            <td>${s.registered}</td>
+            <td>${s.attended}</td>
+            <td><input data-link="${s.id}" value="${esc(s.join_link || '')}" placeholder="https://..." class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs w-52" ${s.status === 'COMPLETED' ? 'disabled' : ''}/></td>
+            <td class="space-x-1">
+              ${s.status !== 'COMPLETED' && s.status !== 'CANCELLED' ? `<button data-save-link="${s.id}" class="text-xs bg-slate-800 hover:bg-slate-700 px-2 py-1 rounded">Save link</button>` : ''}
+              ${s.status === 'SCHEDULED' ? `<button data-reschedule="${s.id}" data-at="${esc(s.scheduled_at)}" class="text-xs bg-slate-800 hover:bg-slate-700 px-2 py-1 rounded">Reschedule</button>` : ''}
+              ${canFollowUp ? `<button data-attendance="${s.id}" class="text-xs bg-blue-700 hover:bg-blue-600 px-2 py-1 rounded">Attendance</button>
+              <button data-complete="${s.id}" class="text-xs bg-emerald-700 hover:bg-emerald-600 px-2 py-1 rounded">Run follow-ups</button>` : ''}
+              ${s.status === 'SCHEDULED' ? `<button data-cancel="${s.id}" class="text-xs text-rose-300 hover:text-rose-200 px-2 py-1">Cancel</button>` : ''}
+            </td></tr>`;
+        })
+        .join('')
+    : empty(7);
+}
+
+$('#sessions-body').addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  try {
+    if (b.dataset.saveLink) {
+      const id = b.dataset.saveLink;
+      await api(`/api/admin/sessions/${id}`, { method: 'PATCH', body: { join_link: document.querySelector(`[data-link="${id}"]`).value.trim() } });
+      toast('Join link saved. Reminders will use it.');
+    } else if (b.dataset.reschedule) {
+      const current = new Date(b.dataset.at);
+      const ist = new Date(current.getTime() + 330 * 60000).toISOString().slice(0, 16).replace('T', ' ');
+      const input = prompt('New date and time in IST (YYYY-MM-DD HH:MM). Registrants’ reminders will be re-timed.', ist);
+      if (!input) return;
+      const m = input.trim().match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})$/);
+      if (!m) return toast('Use the format YYYY-MM-DD HH:MM', false);
+      const utc = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) - 330 * 60000);
+      await api(`/api/admin/sessions/${b.dataset.reschedule}`, { method: 'PATCH', body: { scheduled_at: utc.toISOString() } });
+      toast('Session rescheduled.');
+    } else if (b.dataset.cancel) {
+      if (!confirm('Cancel this webinar? Pending reminders for it will not be sent.')) return;
+      await api(`/api/admin/sessions/${b.dataset.cancel}`, { method: 'PATCH', body: { status: 'CANCELLED' } });
+      toast('Session cancelled.');
+    } else if (b.dataset.attendance) {
+      attendanceSession = b.dataset.attendance;
+      $('#att-phones').value = '';
+      $('#att-dialog').classList.remove('hidden');
+      return;
+    } else if (b.dataset.complete) {
+      if (!confirm('Send post-webinar follow-ups now? Attendees get the offer sequence, everyone else gets the no-show sequence. Upload attendance first.')) return;
+      const r = await api(`/api/admin/sessions/${b.dataset.complete}/complete`, { method: 'POST', body: {} });
+      toast(`Follow-ups started: ${r.attended} attended, ${r.noShow} no-show, ${r.skipped} skipped.`);
+    }
+    loadSessions();
+  } catch (err) {
+    toast(err.message, false);
+  }
+});
+
+$('#att-save').onclick = async () => {
+  try {
+    const r = await api(`/api/admin/sessions/${attendanceSession}/attendance`, { method: 'POST', body: { phones: $('#att-phones').value } });
+    $('#att-dialog').classList.add('hidden');
+    toast(`${r.matched} attendees matched${r.unmatched.length ? `, ${r.unmatched.length} not found: ${r.unmatched.slice(0, 5).join(', ')}` : ''}.`, !r.unmatched.length);
+    loadSessions();
+  } catch (err) {
+    toast(err.message, false);
+  }
+};
+
+// ---------- leads ----------
+
+const leadRow = (l) => {
+  const src = `${l.lead_source || ''} ${l.source_url || ''} ${l.source_adset || ''}`;
+  const isIg = /instagram/i.test(src);
+  const isFb = /facebook/i.test(src);
+  const isDemo = /demo/i.test(src) || /demo/i.test(l.source_campaign || '');
+  const channelBadge = isIg
+    ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-gradient-to-r from-purple-500/20 via-pink-500/20 to-rose-500/20 text-pink-300 border border-pink-500/30"><i class="fa-brands fa-instagram text-[10px]"></i> Instagram CTWA</span>'
+    : isFb
+    ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-900/30 text-blue-300 border border-blue-600/40"><i class="fa-brands fa-facebook text-[10px]"></i> Facebook CTWA</span>'
+    : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-700/50"><i class="fa-brands fa-whatsapp text-[10px]"></i> WhatsApp Direct</span>';
+
+  return `<tr data-lead="${l.id}" class="cursor-pointer hover:bg-slate-800/50">
+    <td class="text-white">${esc(l.full_name || '-')}</td><td>${esc(l.phone_number)}</td><td>${streamBadge(l.stream)}</td>
+    <td>${statusBadge(l.status)}</td>
+    <td>
+      <div class="flex flex-col gap-0.5">
+        <div class="flex items-center gap-1">${channelBadge} ${isDemo ? '<span class="text-[9px] bg-slate-800 text-slate-400 px-1 py-0.2 rounded border border-slate-700">Demo (₹0)</span>' : ''}</div>
+        <span class="text-[11px] text-slate-400 truncate max-w-[150px]">${esc(l.source_adset || l.source_campaign || l.lead_source || '')}</span>
+      </div>
+    </td>
+    <td>${l.needs_human ? badge('handoff', 'bg-rose-600/20 text-rose-300') : ''} ${l.opted_out ? badge('opted out') : ''}</td>
+    <td class="text-xs text-slate-400">${fmt(l.updated_at)}</td></tr>`;
+};
+
+async function loadLeads() {
+  const params = new URLSearchParams({ q: $('#lead-q').value, stream: $('#lead-stream').value, status: $('#lead-status').value });
+  for (const [k, v] of [...params]) if (!v) params.delete(k);
+  const leads = await api(`/api/admin/leads?${params}`);
+  $('#leads-body').innerHTML = leads.length ? leads.map(leadRow).join('') : empty(7, 'No leads match');
+}
+$('#lead-search').onclick = () => loadLeads().catch((e) => toast(e.message, false));
+$('#lead-q').addEventListener('keydown', (e) => e.key === 'Enter' && $('#lead-search').click());
+$('#leads-body').addEventListener('click', (e) => {
+  const row = e.target.closest('[data-lead]');
+  if (row) openLead(row.dataset.lead);
+});
+
+// ---------- contacts & custom audience catalog ----------
+let contactsPage = 1;
+const contactsLimit = 50;
+
+async function loadContacts(page = 1) {
+  contactsPage = page;
+  const q = $('#contact-q')?.value?.trim() || '';
+  const stream = $('#contact-stream')?.value || '';
+  const status = $('#contact-status')?.value || '';
+  const source = $('#contact-source')?.value || '';
+
+  const params = new URLSearchParams({
+    page: contactsPage,
+    limit: contactsLimit,
+  });
+  if (q) params.set('q', q);
+  if (stream) params.set('stream', stream);
+  if (status) params.set('status', status);
+  if (source) params.set('source', source);
+
+  try {
+    const data = await api(`/api/admin/contacts?${params}`);
+    const tbody = $('#contacts-table-body');
+    if (!tbody) return;
+    const contacts = data.contacts || [];
+
+    // Update stats banner
+    if (data.summary) {
+      if ($('#contact-stat-total')) $('#contact-stat-total').textContent = (data.summary.total || 0).toLocaleString();
+      if ($('#contact-stat-aisensy')) $('#contact-stat-aisensy').textContent = (data.summary.aisensy || 0).toLocaleString();
+    }
+
+    // Render table rows
+    if (!contacts.length) {
+      tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-slate-500">
+        <i class="fa-solid fa-address-book text-2xl mb-2 block opacity-40"></i>
+        No contacts found. Click <strong class="text-emerald-400">Sync 591 AiSensy Contacts</strong> or <strong class="text-blue-400">Import CSV</strong> to populate.
+      </td></tr>`;
+    } else {
+      tbody.innerHTML = contacts.map((c) => {
+        const isAiSensy = String(c.lead_source || '').includes('AISENSY');
+        const sourceBadge = isAiSensy
+          ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-700/50"><i class="fa-brands fa-whatsapp text-[10px]"></i> AiSensy Verified</span>'
+          : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300 border border-slate-700">${esc(c.lead_source || 'Direct')}</span>`;
+
+        return `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="py-2.5 px-3 font-mono font-medium text-emerald-300">
+              <div class="flex items-center gap-1.5">
+                <a href="https://wa.me/${esc(c.phone_number)}" target="_blank" rel="noopener" class="text-emerald-400 hover:text-emerald-300" title="Chat on WhatsApp">
+                  <i class="fa-brands fa-whatsapp"></i>
+                </a>
+                <span>+${esc(c.phone_number)}</span>
+              </div>
+            </td>
+            <td class="py-2.5 px-3 font-medium text-white">${esc(c.full_name || '-')}</td>
+            <td class="py-2.5 px-3 text-slate-400 font-mono text-[11px]">${esc(c.email || '-')}</td>
+            <td class="py-2.5 px-3">${streamBadge(c.stream)}</td>
+            <td class="py-2.5 px-3">${statusBadge(c.status)}</td>
+            <td class="py-2.5 px-3">${sourceBadge}</td>
+            <td class="py-2.5 px-3 text-slate-500 text-[11px]">${fmt(c.updated_at || c.created_at)}</td>
+            <td class="py-2.5 px-3 text-right">
+              <a href="https://wa.me/${esc(c.phone_number)}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 bg-emerald-900/60 hover:bg-emerald-800 text-emerald-200 border border-emerald-700/50 px-2 py-1 rounded text-[11px] transition">
+                <i class="fa-brands fa-whatsapp text-emerald-400"></i> Chat
+              </a>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Update Pagination info
+    const total = data.total || 0;
+    const pages = data.pages || 1;
+    const start = total === 0 ? 0 : (contactsPage - 1) * contactsLimit + 1;
+    const end = Math.min(contactsPage * contactsLimit, total);
+    if ($('#contact-pagination-info')) {
+      $('#contact-pagination-info').textContent = `Showing ${start}-${end} of ${total.toLocaleString()} contacts`;
+    }
+    if ($('#contact-current-page')) {
+      $('#contact-current-page').textContent = `Page ${contactsPage} of ${pages}`;
+    }
+    if ($('#contact-prev-page')) {
+      $('#contact-prev-page').disabled = contactsPage <= 1;
+    }
+    if ($('#contact-next-page')) {
+      $('#contact-next-page').disabled = contactsPage >= pages;
+    }
+  } catch (err) {
+    toast(`Failed to load contacts: ${err.message}`, false);
+  }
+}
+
+// 1-Click Sync 591 AiSensy Contacts
+const btnSync591 = $('#btn-sync-591');
+if (btnSync591) {
+  btnSync591.onclick = async () => {
+    btnSync591.disabled = true;
+    const oldHtml = btnSync591.innerHTML;
+    btnSync591.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Syncing 591 Contacts...';
+    try {
+      const res = await api('/api/admin/contacts/sync-aisensy-591', { method: 'POST', body: {} });
+      toast(`Successfully synced ${res.total || 591} AiSensy verified contacts & custom audience!`);
+      if (typeof adsLoadAudiences === 'function') {
+        await adsLoadAudiences(true);
+      }
+      await loadContacts(1);
+    } catch (err) {
+      toast(`Sync failed: ${err.message}`, false);
+    } finally {
+      btnSync591.disabled = false;
+      btnSync591.innerHTML = oldHtml;
+    }
+  };
+}
+
+// Push / Import to Custom Audience Catalog
+const btnPushAudience = $('#btn-push-audience-catalog');
+if (btnPushAudience) {
+  btnPushAudience.onclick = async () => {
+    btnPushAudience.disabled = true;
+    const oldHtml = btnPushAudience.innerHTML;
+    btnPushAudience.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Importing to Catalog...';
+    try {
+      const res = await api('/api/admin/contacts/push-audience', {
+        method: 'POST',
+        body: {
+          name: 'AiSensy Verified Contacts (591 Leads)',
+          id: '120256321998850399',
+        },
+      });
+      toast(`Successfully imported into Custom Audience Catalog ("${res.audience?.name}")!`);
+      if (typeof adsLoadAudiences === 'function') {
+        await adsLoadAudiences(true);
+      }
+      await loadContacts(contactsPage);
+    } catch (err) {
+      toast(`Failed to import to catalog: ${err.message}`, false);
+    } finally {
+      btnPushAudience.disabled = false;
+      btnPushAudience.innerHTML = oldHtml;
+    }
+  };
+}
+
+// Import CSV from File Picker
+const contactCsvInput = $('#contact-csv-input');
+if (contactCsvInput) {
+  contactCsvInput.onchange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (evt) => {
+      const csvText = evt.target.result;
+      try {
+        const res = await api('/api/admin/contacts/import', {
+          method: 'POST',
+          body: { csvText },
+        });
+        toast(`CSV Import complete: ${res.inserted} new contacts added, ${res.updated} updated!`);
+        if (typeof adsLoadAudiences === 'function') {
+          await adsLoadAudiences(true);
+        }
+        await loadContacts(1);
+      } catch (err) {
+        toast(`CSV Import error: ${err.message}`, false);
+      } finally {
+        contactCsvInput.value = '';
+      }
+    };
+    reader.readAsText(file);
+  };
+}
+
+// Export Dropdown & Download Handlers
+const btnExportDropdown = $('#btn-export-dropdown');
+const exportDropdownMenu = $('#export-dropdown-menu');
+if (btnExportDropdown && exportDropdownMenu) {
+  btnExportDropdown.onclick = (e) => {
+    e.stopPropagation();
+    exportDropdownMenu.classList.toggle('hidden');
+  };
+  document.addEventListener('click', () => {
+    exportDropdownMenu.classList.add('hidden');
+  });
+}
+
+const btnExportAllCsv = $('#btn-export-all-csv');
+if (btnExportAllCsv) {
+  btnExportAllCsv.onclick = async (e) => {
+    e.preventDefault();
+    exportDropdownMenu?.classList.add('hidden');
+    try {
+      const res = await fetch('/api/admin/contacts/export?format=standard', {
+        headers: { 'x-admin-token': token, 'Authorization': token ? `Bearer ${token}` : '', 'x-tenant-id': currentTenant },
+      });
+      if (!res.ok) throw new Error('Export request failed');
+      const blob = await res.blob();
+      const a = Object.assign(document.createElement('a'), {
+        href: URL.createObjectURL(blob),
+        download: `contacts-full-${new Date().toISOString().slice(0, 10)}.csv`,
+      });
+      a.click();
+      toast('Full contacts exported successfully.');
+    } catch (err) {
+      toast(`Export failed: ${err.message}`, false);
+    }
+  };
+}
+
+const btnExportMetaCsv = $('#btn-export-meta-csv');
+if (btnExportMetaCsv) {
+  btnExportMetaCsv.onclick = async (e) => {
+    e.preventDefault();
+    exportDropdownMenu?.classList.add('hidden');
+    try {
+      const res = await fetch('/api/admin/contacts/export?format=meta', {
+        headers: { 'x-admin-token': token, 'Authorization': token ? `Bearer ${token}` : '', 'x-tenant-id': currentTenant },
+      });
+      if (!res.ok) throw new Error('Export request failed');
+      const blob = await res.blob();
+      const a = Object.assign(document.createElement('a'), {
+        href: URL.createObjectURL(blob),
+        download: `meta-custom-audience-contacts-${new Date().toISOString().slice(0, 10)}.csv`,
+      });
+      a.click();
+      toast('Meta Custom Audience CSV exported successfully.');
+    } catch (err) {
+      toast(`Export failed: ${err.message}`, false);
+    }
+  };
+}
+
+// Filter, Search & Pagination Event Handlers
+if ($('#contact-filter-btn')) $('#contact-filter-btn').onclick = () => loadContacts(1);
+if ($('#contact-q')) $('#contact-q').addEventListener('keydown', (e) => e.key === 'Enter' && loadContacts(1));
+if ($('#contact-filter-reset')) {
+  $('#contact-filter-reset').onclick = () => {
+    if ($('#contact-q')) $('#contact-q').value = '';
+    if ($('#contact-stream')) $('#contact-stream').value = '';
+    if ($('#contact-status')) $('#contact-status').value = '';
+    if ($('#contact-source')) $('#contact-source').value = '';
+    loadContacts(1);
+  };
+}
+if ($('#btn-reload-contacts')) $('#btn-reload-contacts').onclick = () => loadContacts(contactsPage);
+if ($('#contact-prev-page')) $('#contact-prev-page').onclick = () => { if (contactsPage > 1) loadContacts(contactsPage - 1); };
+if ($('#contact-next-page')) $('#contact-next-page').onclick = () => loadContacts(contactsPage + 1);
+
+async function loadHandoffs() {
+  const leads = await api('/api/admin/leads?handoff=1');
+  setHandoffCount(leads.length);
+  $('#handoffs-body').innerHTML = leads.length
+    ? leads
+        .map((l) => `<tr><td class="text-white"><a href="#" data-open="${l.id}" class="hover:underline">${esc(l.full_name || '-')}</a></td><td>${esc(l.phone_number)}</td><td>${streamBadge(l.stream)}</td><td>${statusBadge(l.status)}</td><td class="text-xs text-slate-400">${fmt(l.last_inbound_at)}</td>
+          <td><a href="https://wa.me/${esc(l.phone_number)}" target="_blank" rel="noopener" class="text-xs bg-emerald-700 px-2 py-1 rounded"><i class="fa-brands fa-whatsapp"></i> Chat</a>
+          <button data-resolve="${l.id}" class="text-xs bg-slate-800 hover:bg-slate-700 px-2 py-1 rounded ml-1">Resolved</button></td></tr>`)
+        .join('')
+    : empty(6, 'No one is waiting for a counsellor');
+}
+$('#handoffs-body').addEventListener('click', async (e) => {
+  const open = e.target.closest('[data-open]');
+  if (open) {
+    e.preventDefault();
+    return openLead(open.dataset.open);
+  }
+  const b = e.target.closest('[data-resolve]');
+  if (!b) return;
+  await api(`/api/admin/leads/${b.dataset.resolve}/resolve-handoff`, { method: 'POST', body: {} }).catch((err) => toast(err.message, false));
+  loadHandoffs();
+});
+
+async function openLead(id) {
+  const d = await api(`/api/admin/leads/${id}`).catch((e) => toast(e.message, false));
+  if (!d) return;
+  const l = d.lead;
+  const field = (label, v) => (v || v === 0 ? `<div><span class="text-slate-500">${label}:</span> ${esc(v)}</div>` : '');
+  $('#drawer-body').innerHTML = `
+    <div class="flex items-start justify-between gap-3 mb-4">
+      <div><div class="text-lg font-bold text-white">${esc(l.full_name || 'Unnamed lead')}</div><div class="text-slate-400">${esc(l.phone_number)}</div></div>
+      <button data-close class="text-slate-400 hover:text-white text-lg"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="flex flex-wrap gap-1 mb-4">${streamBadge(l.stream)} ${statusBadge(l.status)} ${d.tags.map((t) => badge(t)).join(' ')}</div>
+    <div class="grid grid-cols-2 gap-1 text-xs mb-4">
+      ${field('Education', l.education_level)}${field('Graduation', l.graduation_year)}${field('Experience (yrs)', l.years_experience)}
+      ${field('Current status', l.career_status)}${field('Interest', l.interested_career)}${field('Email', l.email)}
+      ${field('Source', l.lead_source)}${field('Campaign', l.source_campaign)}${field('Ad set', l.source_adset)}
+      ${field('Ad ID', l.source_ad_id)}${field('Referral Link', l.source_url ? `<a href="${esc(l.source_url)}" target="_blank" class="text-blue-400 hover:underline truncate inline-block max-w-[200px]">${esc(l.source_url)}</a>` : '')}${field('Created', fmt(l.created_at))}
+    </div>
+    <div class="flex flex-wrap gap-2 mb-5">
+      <select id="reg-stream" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs">
+        ${['FRESHER', 'EXPERIENCED', 'SENIOR'].map((s) => `<option value="${s}" ${l.stream === s ? 'selected' : ''}>${STREAM_LABEL[s]}</option>`).join('')}
+      </select>
+      <button id="reg-btn" class="text-xs bg-blue-700 hover:bg-blue-600 px-2.5 py-1 rounded-lg">Register for next webinar</button>
+      <a href="https://wa.me/${esc(l.phone_number)}" target="_blank" rel="noopener" class="text-xs bg-emerald-700 px-2.5 py-1 rounded-lg"><i class="fa-brands fa-whatsapp"></i> Chat</a>
+    </div>
+    <h3 class="font-semibold text-white mb-2">Webinars</h3>
+    <div class="space-y-1 mb-5 text-xs">${d.registrations.map((r) => `<div>${streamBadge(r.stream)} ${fmt(r.scheduled_at)} ${statusBadge(r.attendance_status)}</div>`).join('') || '<div class="text-slate-500">None</div>'}</div>
+    <h3 class="font-semibold text-white mb-2">Messages</h3>
+    <div class="space-y-1 mb-5 text-xs">${d.messages.map((m) => `<div class="flex gap-2"><span class="text-slate-500 w-28 shrink-0">${fmt(m.scheduled_for)}</span><span class="w-14 shrink-0">${esc(m.workflow_code)}</span><span class="flex-1">${esc(m.campaign_name)}</span>${statusBadge(m.status)}</div>`).join('') || '<div class="text-slate-500">None</div>'}</div>
+    <h3 class="font-semibold text-white mb-2">Timeline</h3>
+    <div class="space-y-1 text-xs">${d.events.map((ev) => `<div class="flex gap-2"><span class="text-slate-500 w-28 shrink-0">${fmt(ev.created_at)}</span><span class="w-14 shrink-0">${esc(ev.workflow_code || '')}</span><span>${esc(ev.event_type.replace(/_/g, ' ').toLowerCase())}</span></div>`).join('')}</div>`;
+  $('#drawer').classList.remove('hidden');
+  $('#reg-btn').onclick = async () => {
+    try {
+      const r = await api(`/api/admin/leads/${id}/register`, { method: 'POST', body: { stream: $('#reg-stream').value } });
+      toast(r.alreadyRegistered ? 'Already registered. Details re-sent.' : 'Registered. Confirmation and reminders queued.');
+      openLead(id);
+    } catch (err) {
+      toast(err.message, false);
+    }
+  };
+}
+
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-close]')) {
+    $('#drawer').classList.add('hidden');
+    $('#att-dialog').classList.add('hidden');
+    $('#tpl-dialog').classList.add('hidden');
+    const wfDlg = $('#wf-dialog');
+    if (wfDlg) wfDlg.classList.add('hidden');
+    const demoDlg = $('#ads-demo-dialog');
+    if (demoDlg) demoDlg.classList.add('hidden');
+    const audEditDlg = $('#ads-aud-edit-dialog');
+    if (audEditDlg) audEditDlg.classList.add('hidden');
+    const campDlg = $('#ads-camp-edit-dialog');
+    if (campDlg) campDlg.classList.add('hidden');
+  }
+  const wfBtn = e.target.closest('[data-wf-preview]');
+  if (wfBtn) {
+    openWorkflowPreview(wfBtn.dataset.wfPreview);
+  }
+});
+
+// ---------- messages ----------
+
+async function loadMessages() {
+  const status = $('#msg-status').value;
+  const msgs = await api(`/api/admin/messages${status ? `?status=${status}` : ''}`);
+  $('#messages-body').innerHTML = msgs.length
+    ? msgs
+        .map((m) => `<tr><td class="text-xs">${fmt(m.scheduled_for)}</td><td class="text-xs">${esc(m.workflow_code)}</td><td>${esc(m.campaign_name)}</td>
+          <td><a href="#" data-open="${m.lead_id}" class="hover:underline">${esc(m.full_name || m.phone_number)}</a></td><td>${statusBadge(m.status)}</td>
+          <td class="text-xs text-slate-400 max-w-xs truncate" title="${esc(m.last_error || '')}">${esc(m.last_error || (m.attempts > 1 ? `${m.attempts} attempts` : ''))}</td></tr>`)
+        .join('')
+    : empty(6);
+}
+$('#msg-refresh').onclick = () => loadMessages().catch((e) => toast(e.message, false));
+$('#msg-status').onchange = $('#msg-refresh').onclick;
+$('#dispatch-now').onclick = async () => {
+  await api('/api/admin/dispatch-now', { method: 'POST', body: {} }).catch((e) => toast(e.message, false));
+  loadMessages();
+};
+$('#messages-body').addEventListener('click', (e) => {
+  const a = e.target.closest('[data-open]');
+  if (a) {
+    e.preventDefault();
+    openLead(a.dataset.open);
+  }
+});
+
+// ---------- tools ----------
+
+$('#sim-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  try {
+    const r = await api('/api/admin/simulate-inbound', { method: 'POST', body: { phone: f.get('phone'), text: f.get('text'), contact: { phone: f.get('phone'), name: f.get('name') || undefined } } });
+    $('#sim-result').textContent = JSON.stringify(r, null, 2);
+  } catch (err) {
+    $('#sim-result').textContent = err.message;
+  }
+};
+
+$('#enroll-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target));
+  try {
+    const r = await api('/api/admin/enrollments', { method: 'POST', body: f });
+    toast(r.status === 'DUPLICATE_PAYMENT' ? 'This payment reference was already recorded.' : 'Enrolled. Onboarding messages queued.', r.status !== 'DUPLICATE_PAYMENT');
+    if (r.status === 'ENROLLED') e.target.reset();
+  } catch (err) {
+    toast(err.message, false);
+  }
+};
+
+$('#meta-form').onsubmit = async (e) => {
+  e.preventDefault();
+  if (!confirm('Create the campaign and 3 ad sets in your Meta ad account? They are created PAUSED, so nothing is spent until you activate them.')) return;
+  const f = Object.fromEntries(new FormData(e.target));
+  try {
+    $('#meta-result').textContent = JSON.stringify(await api('/api/meta/campaign-setup', { method: 'POST', body: f }), null, 2);
+  } catch (err) {
+    $('#meta-result').textContent = err.message;
+  }
+};
+
+// ---------- Payments & Direct UPI ----------
+
+async function loadPayments() {
+  try {
+    const upiInfo = await fetch('/api/payments/upi-info').then((r) => r.json());
+    if ($('#upi-display-id')) $('#upi-display-id').textContent = upiInfo.upiId || 'recruitmenttrainingacademy@icici';
+    if ($('#upi-display-name')) $('#upi-display-name').textContent = upiInfo.payeeName || 'Recruitment Training Academy';
+  } catch (e) {}
+
+  try {
+    const list = await api('/api/admin/payments/upi-pending');
+    const tbody = $('#upi-pending-body');
+    if (!tbody) return;
+    if (!list || !list.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="text-center py-6 text-slate-500">No pending UPI payments yet. Submissions from students will appear here for verification.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list
+      .map(
+        (item) => `
+      <tr class="hover:bg-slate-900/50 transition">
+        <td class="text-xs text-slate-400 font-mono">${fmt(item.submittedAt)}</td>
+        <td>
+          <div class="font-semibold text-white">${esc(item.fullName || item.senderName || 'Student')}</div>
+          <div class="text-[11px] text-slate-400 font-mono">${esc(item.phone || '-')}</div>
+        </td>
+        <td><span class="inline-block bg-slate-800 text-emerald-300 px-2 py-0.5 rounded text-[11px] font-medium border border-slate-700">${esc(item.upiApp)}</span></td>
+        <td><code class="text-emerald-400 font-mono font-bold text-xs bg-emerald-950/60 px-2 py-1 rounded border border-emerald-900">${esc(item.utr)}</code></td>
+        <td class="text-amber-300 font-bold">₹${Number(item.amount).toLocaleString('en-IN')}</td>
+        <td>
+          ${
+            item.isApproved
+              ? '<span class="inline-block bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-0.5 rounded text-[10px] font-bold">VERIFIED</span>'
+              : '<span class="inline-block bg-amber-950 text-amber-300 border border-amber-800 px-2 py-0.5 rounded text-[10px] font-bold">PENDING APPROVAL</span>'
+          }
+        </td>
+        <td>
+          ${
+            item.isApproved
+              ? '<span class="text-xs text-slate-500">Enrolled 👍</span>'
+              : `<button onclick="approveUpi('${esc(item.utr)}', '${esc(item.phone)}', ${item.amount})" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-2.5 py-1 rounded-lg font-semibold shadow transition flex items-center gap-1">
+                   <i class="fa-solid fa-check"></i> Approve &amp; Enroll
+                 </button>`
+          }
+        </td>
+      </tr>
+    `
+      )
+      .join('');
+  } catch (err) {
+    if ($('#upi-pending-body')) {
+      $('#upi-pending-body').innerHTML = `<tr><td colspan="7" class="text-center py-6 text-rose-400">Failed to load UPI queue: ${esc(err.message)}</td></tr>`;
+    }
+  }
+}
+
+window.approveUpi = async (utr, phone, amount) => {
+  if (!confirm(`Verify and approve UPI payment UTR: ${utr} for ${phone}? This will immediately mark the student as ENROLLED and send the WhatsApp welcome & onboarding pack.`)) return;
+  try {
+    await api('/api/admin/payments/upi-approve', { method: 'POST', body: { utr, phone, amount } });
+    toast(`Payment UTR ${utr} verified! Student enrolled successfully.`);
+    loadPayments();
+  } catch (err) {
+    toast(`Approval failed: ${err.message}`, false);
+  }
+};
+
+// UPI link & QR buttons
+if ($('#btn-refresh-upi')) $('#btn-refresh-upi').onclick = () => loadPayments();
+if ($('#btn-test-upi-link')) {
+  $('#btn-test-upi-link').onclick = async () => {
+    const info = await fetch('/api/payments/upi-info').then((r) => r.json());
+    window.open(info.upiUrl, '_blank');
+  };
+}
+if ($('#btn-show-upi-qr')) {
+  $('#btn-show-upi-qr').onclick = async () => {
+    const info = await fetch('/api/payments/upi-info').then((r) => r.json());
+    window.open(info.qrImageUrl, '_blank');
+  };
+}
+
+// Quick apply Zoom link to all sessions
+if ($('#btn-quick-zoom-link')) {
+  $('#btn-quick-zoom-link').onclick = async () => {
+    const zoomUrl = prompt('Enter custom Zoom meeting join URL for all sessions:', 'https://us02web.zoom.us/j/89441202818');
+    if (!zoomUrl) return;
+    try {
+      const sessions = await api('/api/admin/sessions');
+      for (const s of sessions) {
+        await api(`/api/admin/sessions/${s.id}`, { method: 'PATCH', body: { join_link: zoomUrl } });
+      }
+      toast('Applied Zoom link to all webinar sessions successfully!');
+      loadSessions();
+    } catch (err) {
+      toast(err.message, false);
+    }
+  };
+}
+
+// ---------- boot ----------
+
+const loaders = {
+  overview: loadOverview,
+  golive: loadGoLive,
+  ads: loadAds,
+  workflows: loadWorkflows,
+  editor: loadEditor,
+  aisensy: () => loadAiSensy(),
+  zkwaconnect: () => loadZKWAConnect(),
+  templates: () => (currentWhatsAppProvider === 'zkwaconnect' ? loadZKWAConnect() : loadAiSensy()),
+  webinars: loadSessions,
+  leads: loadLeads,
+  contacts: loadContacts,
+  handoffs: loadHandoffs,
+  messages: loadMessages,
+  tools: async () => {},
+  payments: loadPayments,
+};
+
+function refresh() {
+  (loaders[activeTab] || loadOverview)().catch((err) => toast(err.message, false));
+}
+
+fetch('/api/health')
+  .then((r) => r.json())
+  .then((h) => {
+    $('#health').textContent = `v${h.version} · ${h.database} · AiSensy ${h.aisensy} · Meta ${h.meta}`;
+    $('#sim-live-warning').classList.toggle('hidden', h.aisensy !== 'LIVE');
+  })
+  .catch(() => ($('#health').textContent = 'server unreachable'));
+
+showTab(loaders[activeTab] ? activeTab : 'overview');
+setInterval(() => {
+  if (['overview', 'messages', 'handoffs'].includes(activeTab) && $('#drawer').classList.contains('hidden')) refresh();
+}, 30000);

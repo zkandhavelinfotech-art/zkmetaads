@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <defs>
+    <linearGradient id="bgGradExp" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="45%" stop-color="#1e1b4b"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </linearGradient>
+    <linearGradient id="purpleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+    <linearGradient id="goldGrad2" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+    <linearGradient id="waGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00a884"/>
+      <stop offset="100%" stop-color="#25d366"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="800" fill="url(#bgGradExp)" />
+  <circle cx="700" cy="140" r="190" fill="#6366f1" opacity="0.09" />
+  <circle cx="90" cy="710" r="170" fill="#00a884" opacity="0.07" />
+  <rect x="60" y="60" width="680" height="680" rx="28" fill="none" stroke="#312e81" stroke-width="2" opacity="0.6" />
+
+  <!-- Top Bar -->
+  <g transform="translate(90, 95)">
+    <rect x="0" y="0" width="44" height="44" rx="12" fill="#6366f1" />
+    <text x="22" y="29" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="900" fill="#ffffff" text-anchor="middle">RTA</text>
+    
+    <text x="56" y="22" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="800" fill="#ffffff" letter-spacing="0.5">RECRUITMENT TRAINING ACADEMY</text>
+    <text x="56" y="38" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#94a3b8" letter-spacing="1">TALENT ACQUISITION ACCELERATOR</text>
+
+    <rect x="420" y="4" width="200" height="34" rx="17" fill="url(#goldGrad2)" />
+    <text x="520" y="26" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="900" fill="#0f172a" text-anchor="middle" letter-spacing="0.8">★ HIGH-PAID RECRUITER</text>
+  </g>
+
+  <!-- Headline -->
+  <g transform="translate(90, 200)">
+    <text x="0" y="30" font-family="system-ui, -apple-system, sans-serif" font-size="19" font-weight="800" fill="url(#purpleGrad)" letter-spacing="3">ACCELERATE YOUR CAREER</text>
+    <text x="0" y="105" font-family="system-ui, -apple-system, sans-serif" font-size="52" font-weight="900" fill="#ffffff" letter-spacing="0.5">HIGH-PAID TA LEAD</text>
+    <rect x="0" y="125" width="220" height="4" fill="#a855f7" rx="2" />
+    <text x="0" y="165" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="600" fill="#cbd5e1">
+      For Recruiters &amp; TA Specialists with 2–6 Years Experience
+    </text>
+  </g>
+
+  <!-- Takeaways Card -->
+  <g transform="translate(90, 410)">
+    <rect width="620" height="150" rx="18" fill="#1e1b4b" stroke="#3730a3" stroke-width="1.5" />
+    <circle cx="36" cy="38" r="14" fill="#4338ca" />
+    <text x="36" y="43" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="bold" fill="#a5b4fc" text-anchor="middle">✓</text>
+    <text x="64" y="43" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700" fill="#ffffff">How to Break into High-Paying Tech &amp; Global Remote TA Roles</text>
+    
+    <circle cx="36" cy="78" r="14" fill="#4338ca" />
+    <text x="36" y="83" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="bold" fill="#a5b4fc" text-anchor="middle">✓</text>
+    <text x="64" y="83" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700" fill="#ffffff">Advanced Boolean Sourcing, GitHub &amp; Executive Headhunting</text>
+
+    <circle cx="36" cy="118" r="14" fill="#4338ca" />
+    <text x="36" y="123" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="bold" fill="#a5b4fc" text-anchor="middle">✓</text>
+    <text x="64" y="123" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700" fill="#ffffff">CTC Negotiation Framework: Double Your Base Salary</text>
+  </g>
+
+  <!-- Schedule -->
+  <g transform="translate(90, 585)">
+    <rect width="620" height="52" rx="14" fill="#312e81" stroke="#818cf8" stroke-width="1.5" stroke-dasharray="6,4" />
+    <text x="310" y="32" font-family="system-ui, -apple-system, sans-serif" font-size="17" font-weight="800" fill="#f8fafc" text-anchor="middle">
+      📅 THIS SUNDAY · 6:00 PM IST · LIVE STRATEGY WEBINAR
+    </text>
+  </g>
+
+  <!-- CTA -->
+  <g transform="translate(90, 655)">
+    <rect width="620" height="60" rx="16" fill="url(#waGrad)" />
+    <circle cx="45" cy="30" r="18" fill="#ffffff" />
+    <path d="M45 18 C38.4 18 33 23.4 33 30 C33 32.2 33.6 34.3 34.7 36.1 L33.5 40.5 L38.1 39.3 C39.8 40.2 41.8 40.7 45 40.7 C51.6 40.7 57 35.3 57 30 C57 23.4 51.6 18 45 18 Z" fill="#00a884"/>
+    <text x="76" y="37" font-family="system-ui, -apple-system, sans-serif" font-size="19" font-weight="900" fill="#ffffff" letter-spacing="0.5">
+      Send WhatsApp Message: <tspan fill="#fef08a">HR_EXP</tspan>
+    </text>
+    <text x="580" y="37" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="bold" fill="#ffffff">→</text>
+  </g>
+</svg>

@@ -1,0 +1,12 @@
+{
+  "watch": ["server.js", "config.js", "db.js", "lib/"],
+  "ignore": [
+    "public/img/uploads/*",
+    "node_modules/*",
+    "*.log",
+    ".git/*",
+    ".env*"
+  ],
+  "ext": "js,json",
+  "delay": "1000"
+}

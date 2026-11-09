@@ -1,0 +1,1583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Funnel Admin | RTA</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { background-color: #06090c; color: #e9edef; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+    .tab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      padding: 0.35rem 0.65rem;
+      border-radius: 0.5rem;
+      font-size: 0.775rem;
+      font-weight: 500;
+      color: #94a3b8;
+      background: #080d11;
+      border: 1px solid #131c23;
+      transition: all 0.15s ease-in-out;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .tab-btn:hover {
+      background: #101820;
+      color: #f8fafc;
+      border-color: #1f2c37;
+    }
+    .tab-btn.tab-active {
+      background: linear-gradient(135deg, #005c4b 0%, #008069 100%);
+      color: #ffffff;
+      font-weight: 600;
+      border: 1px solid rgba(37, 211, 102, 0.7);
+      box-shadow: 0 2px 10px rgba(0, 92, 75, 0.5);
+    }
+    .tab-btn.tab-active i {
+      color: #6ee7b7 !important;
+    }
+    .nav-divider {
+      width: 1px;
+      height: 1.25rem;
+      background: #141c23;
+      margin: 0 0.25rem;
+      flex-shrink: 0;
+    }
+    th { text-align: left; font-weight: 600; }
+    td, th { padding: 0.5rem 0.75rem; white-space: nowrap; }
+    tbody tr { border-top: 1px solid #1a252d; }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 5px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #030608; border-radius: 4px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #1c2832; border-radius: 4px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #008069; }
+  </style>
+</head>
+<body class="bg-[#06090c] text-[#e9edef] antialiased min-h-screen">
+  <header class="border-b border-[#141d24] bg-[#05080b] sticky top-0 z-40 shadow-2xl">
+    <!-- Top Global Bar: Identity, Live Status & Global Actions -->
+    <div class="border-b border-[#0f161c] px-4 sm:px-6 py-2 bg-[#040608]">
+      <div class="max-w-[95rem] mx-auto flex flex-wrap items-center justify-between gap-3">
+        <!-- Logo & Brand Info -->
+        <div class="flex items-center gap-3">
+          <a href="/client/admin" class="flex items-center gap-2.5 hover:opacity-95 transition">
+            <img src="/img/rta-logo.png" alt="RTA" class="h-8 w-auto rounded shadow" />
+            <div>
+              <div class="font-extrabold text-white text-sm flex items-center gap-2">
+                <span>Recruitment Training Academy</span>
+                <span class="text-[10px] bg-emerald-950/90 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-800 font-mono font-semibold flex items-center gap-1 shadow-sm">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Client Admin
+                </span>
+              </div>
+            </div>
+          </a>
+          <!-- Live Engine Status Indicator -->
+          <div id="health" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-slate-400 bg-[#090e12] px-2.5 py-1 rounded-full border border-[#162129] font-mono">
+            connecting…
+          </div>
+        </div>
+
+        <!-- Global Quick Access & Utilities -->
+        <div class="flex items-center gap-2">
+          <!-- Student Webinar Portal Link -->
+          <a href="/client/home" target="_blank" class="text-xs bg-[#0b1217] hover:bg-[#131d24] border border-[#162129] text-sky-300 hover:text-sky-200 px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-medium transition shadow-sm" title="View Public Student Webinar Portal">
+            <i class="fa-solid fa-graduation-cap text-sky-400 text-xs"></i>
+            <span class="hidden md:inline">Student Portal</span>
+          </a>
+
+          <!-- SaaS Super Admin Portal Link -->
+          <a href="/superadmin" class="text-xs bg-[#0b1217] hover:bg-[#131d24] border border-[#162129] text-amber-300 hover:text-amber-200 px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-medium transition shadow-sm" title="Go to SaaS Super Admin Portal">
+            <i class="fa-solid fa-crown text-amber-400 text-xs"></i>
+            <span class="hidden md:inline">Super Admin</span>
+          </a>
+
+          <!-- Admin Token Settings Popover -->
+          <div class="relative inline-block">
+            <button id="btn-token-dropdown" type="button" class="text-xs bg-[#0b1217] hover:bg-[#131d24] border border-[#162129] text-slate-300 px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition" title="Admin Token Credentials">
+              <i class="fa-solid fa-key text-amber-400 text-[11px]"></i>
+              <span class="hidden sm:inline font-mono">Token</span>
+              <span id="token-status-indicator" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            </button>
+            <div id="token-popover" class="hidden absolute right-0 mt-2 w-72 bg-[#090e12] border border-[#1c2832] rounded-xl shadow-2xl p-3 z-50 space-y-2 text-xs">
+              <div class="font-bold text-white flex items-center justify-between">
+                <span>Admin Access Token</span>
+                <span class="text-[10px] text-emerald-400 font-mono">Verified</span>
+              </div>
+              <p class="text-[11px] text-slate-400">Custom master key or JWT token for workspace API authentication.</p>
+              <input id="token" type="password" placeholder="Paste admin token" class="w-full bg-[#05080b] border border-[#1a252d] rounded-lg px-2.5 py-1.5 text-xs text-white font-mono focus:outline-none focus:border-emerald-500" />
+              <div class="flex justify-end gap-2 pt-1">
+                <button id="save-token" type="button" class="bg-[#005c4b] hover:bg-[#008069] text-white px-3 py-1.5 rounded-lg font-medium transition">Save Token</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Logout Link -->
+          <a href="/login" class="text-xs text-slate-400 hover:text-rose-400 bg-[#0b1217] hover:bg-rose-950/30 border border-[#162129] hover:border-rose-800/40 px-2.5 py-1.5 rounded-lg transition" title="Log Out / Switch Account">
+            <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Tier: Logically Segregated Navigation Tabs Strip (Dark Rich Background) -->
+    <div class="px-4 sm:px-6 py-1.5 overflow-x-auto custom-scrollbar bg-[#020406]">
+      <div class="max-w-[95rem] mx-auto flex items-center justify-between gap-3">
+        <nav id="tabs" class="flex items-center gap-2 text-[13px]">
+          <!-- ================= 1. COMMON: CORE FUNNELS & GROWTH ================= -->
+          <div class="flex items-center gap-1 bg-[#060a0d] p-0.5 rounded-lg border border-[#131d24]" title="Common Funnels & Lead Operations">
+            <button data-tab="overview" class="tab-btn" title="Funnel overview, KPIs & live stats">
+              <i class="fa-solid fa-chart-pie text-emerald-400"></i>
+              <span>Overview</span>
+            </button>
+            <button data-tab="ads" class="tab-btn font-semibold text-emerald-300" title="Meta CTWA ad campaigns & budget">
+              <i class="fa-solid fa-bullhorn text-emerald-400"></i>
+              <span>Campaigns</span>
+            </button>
+            <button data-tab="contacts" class="tab-btn font-semibold text-emerald-300" title="Audience catalog & CSV contacts">
+              <i class="fa-solid fa-address-book text-emerald-400"></i>
+              <span>Contacts</span>
+              <span class="ml-0.5 text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.2 rounded-full border border-emerald-800 font-mono">591</span>
+            </button>
+            <button data-tab="leads" class="tab-btn" title="Inbound lead pipeline">
+              <i class="fa-solid fa-user-group text-sky-400"></i>
+              <span>Leads</span>
+            </button>
+            <button data-tab="webinars" class="tab-btn" title="Live Zoom webinar sessions">
+              <i class="fa-solid fa-video text-indigo-400"></i>
+              <span>Webinars</span>
+            </button>
+            <button data-tab="handoffs" class="tab-btn" title="Live counsellor requests">
+              <i class="fa-solid fa-headset text-rose-400"></i>
+              <span>Handoffs</span>
+              <span id="handoff-count" class="ml-1 text-[10px] bg-rose-600 text-white rounded-full px-1.5 py-0.2 hidden"></span>
+            </button>
+            <button data-tab="payments" class="tab-btn text-amber-300 font-medium" title="Direct UPI QR codes & course payments">
+              <i class="fa-solid fa-indian-rupee-sign text-amber-400"></i>
+              <span>Payments</span>
+            </button>
+          </div>
+
+          <div class="nav-divider"></div>
+
+          <!-- ================= 2. WHATSAPP GATEWAY PROVIDERS (SEGREGATED) ================= -->
+          <div class="flex items-center gap-1 bg-[#060a0d] p-0.5 rounded-lg border border-[#131d24]" title="WhatsApp Business API (WABA) Gateways">
+            <!-- AiSensy Gateway Tab -->
+            <button data-tab="aisensy" class="tab-btn font-medium" id="nav-tab-aisensy" title="AiSensy Cloud API & Managed WABA">
+              <i class="fa-brands fa-whatsapp text-emerald-400"></i>
+              <span>AiSensy WABA</span>
+              <span id="nav-badge-aisensy" class="ml-0.5 text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.2 rounded-full border border-emerald-700 font-mono font-bold">ACTIVE</span>
+            </button>
+
+            <!-- ZKWAConnect Gateway Tab -->
+            <button data-tab="zkwaconnect" class="tab-btn font-medium" id="nav-tab-zkwaconnect" title="ZKWAConnect Cloud API & Direct Meta WABA">
+              <i class="fa-solid fa-bolt text-sky-400"></i>
+              <span>ZKWAConnect</span>
+              <span id="nav-badge-zkwaconnect" class="ml-0.5 text-[9px] bg-sky-950/80 text-sky-300 px-1.5 py-0.2 rounded-full border border-sky-800 font-mono">Direct Meta</span>
+            </button>
+
+            <!-- Messages Queue Tab -->
+            <button data-tab="messages" class="tab-btn" title="Scheduled & dispatched messages queue">
+              <i class="fa-solid fa-paper-plane text-slate-400"></i>
+              <span>Messages</span>
+            </button>
+
+            <!-- Templates Catalog Tab -->
+            <button data-tab="templates" class="tab-btn" title="Pre-approved WhatsApp message templates">
+              <i class="fa-solid fa-layer-group text-slate-400"></i>
+              <span>Templates</span>
+            </button>
+          </div>
+
+          <div class="nav-divider"></div>
+
+          <!-- ================= 3. COMMON: AUTOMATION & SYSTEM TOOLS ================= -->
+          <div class="flex items-center gap-1 bg-[#060a0d] p-0.5 rounded-lg border border-[#131d24]" title="Workflow Automation & Engine Settings">
+            <button data-tab="workflows" class="tab-btn" title="10-Stage automated recruitment workflows (WF-01 to WF-20)">
+              <i class="fa-solid fa-diagram-project text-teal-400"></i>
+              <span>Workflows</span>
+            </button>
+            <button data-tab="editor" class="tab-btn" title="Workflow copy, reminders & schedule editor">
+              <i class="fa-solid fa-pen-ruler text-slate-400"></i>
+              <span>Editor</span>
+            </button>
+            <button data-tab="golive" class="tab-btn text-amber-300" title="Pre-flight compliance check before activating ad spend">
+              <i class="fa-solid fa-rocket text-amber-400"></i>
+              <span>Go Live</span>
+            </button>
+            <button data-tab="tools" class="tab-btn" title="Simulators, diagnostics & database downloads">
+              <i class="fa-solid fa-sliders text-slate-400"></i>
+              <span>Tools</span>
+            </button>
+          </div>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden max-w-sm text-sm px-4 py-3 rounded-lg shadow-lg"></div>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6">
+    <!-- Overview -->
+    <section data-panel="overview" class="space-y-6">
+      <div id="kpis" class="grid grid-cols-2 md:grid-cols-6 gap-3"></div>
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl overflow-x-auto">
+        <div class="px-4 py-3 font-semibold text-white text-sm">Funnel by program stream</div>
+        <table class="w-full text-sm"><thead class="text-slate-400 text-xs"><tr id="funnel-head"></tr></thead><tbody id="funnel-body"></tbody></table>
+      </div>
+      <div class="grid md:grid-cols-2 gap-4">
+        <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4">
+          <div class="font-semibold text-white text-sm mb-3">WhatsApp messages</div>
+          <div id="msg-stats" class="flex flex-wrap gap-2 text-xs"></div>
+        </div>
+        <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
+            <div class="flex items-center gap-2">
+              <i class="fa-brands fa-whatsapp text-emerald-400 text-sm"></i>
+              <div class="font-semibold text-white text-sm">WhatsApp Business API</div>
+              <span id="overview-provider-badge" class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 font-mono px-2 py-0.5 rounded-full font-medium">AiSensy Cloud</span>
+            </div>
+            <!-- Quick Provider Toggle Switcher -->
+            <div class="flex items-center gap-1 bg-slate-950/80 p-0.5 rounded-lg border border-slate-800 text-xs">
+              <button id="btn-switch-ov-aisensy" type="button" class="px-2.5 py-1 rounded font-medium transition text-emerald-300 bg-emerald-950/80 border border-emerald-700/60 shadow-sm" title="Activate AiSensy Cloud Gateway">
+                <i class="fa-solid fa-cloud text-[10px] mr-1"></i> AiSensy
+              </button>
+              <button id="btn-switch-ov-zkwa" type="button" class="px-2.5 py-1 rounded font-medium transition text-slate-400 hover:text-white" title="Activate ZKWAConnect Cloud Gateway">
+                <i class="fa-solid fa-server text-[10px] mr-1"></i> ZKWAConnect
+              </button>
+              <button data-goto="aisensy" class="text-xs text-sky-400 hover:text-sky-300 px-2 py-1 ml-1" title="Go to WhatsApp API Settings">
+                Configure &rarr;
+              </button>
+            </div>
+          </div>
+          <div id="aisensy-summary" class="text-xs text-slate-300">Loading…</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Go live -->
+    <section data-panel="golive" class="space-y-4 hidden">
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="font-semibold text-white text-sm">Go-live checklist</div>
+          <span id="gl-summary" class="text-xs text-slate-400"></span>
+        </div>
+        <div id="gl-items" class="space-y-2"></div>
+      </div>
+
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl overflow-x-auto">
+        <div class="p-4 space-y-3">
+          <div class="font-semibold text-white text-sm">Test each API campaign</div>
+          <p class="text-xs text-slate-400">AiSensy can't list API campaigns, so the only way to confirm one exists and is Live is to send it. Each test sends that WhatsApp template to <b>your own number</b> with sample values ("Test", sample dates and links). Every send is a real WhatsApp message and is billed by AiSensy like any other.</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="gl-phone" placeholder="Your WhatsApp number, e.g. 9198XXXXXXXX" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm w-72" />
+            <button id="gl-test-core" class="text-sm bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg">Test all Core campaigns</button>
+            <button id="gl-test-failed" class="text-sm bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg">Retest failed / untested</button>
+          </div>
+        </div>
+        <table class="w-full text-sm">
+          <thead class="text-slate-400 text-xs"><tr><th>API campaign name</th><th>Used by</th><th>Template</th><th>Last test</th><th></th></tr></thead>
+          <tbody id="gl-campaigns"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Campaigns -->
+    <section data-panel="ads" class="space-y-4 hidden">
+      <!-- Sticky Campaigns Header with Sub-Navigation -->
+      <div class="sticky top-[60px] z-30 bg-[#111b21]/95 backdrop-blur border border-[#2a3942] rounded-2xl px-4 py-3 flex flex-wrap items-center gap-3 justify-between shadow-lg">
+        <div>
+          <div class="font-extrabold text-white text-sm flex items-center gap-2">
+            <i class="fa-solid fa-bullhorn text-emerald-400"></i>
+            <span>Campaigns &amp; Meta Ads Manager</span>
+          </div>
+          <div class="text-xs text-slate-400">Step-by-step AiSensy Ad Wizard, Click-to-WhatsApp routing, audiences &amp; pre-flight demo testing.</div>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="ads-dirty" class="hidden text-xs text-amber-300">Unsaved changes</span>
+          <button id="ads-open-demo" class="text-xs bg-[#005c4b] hover:bg-[#008069] text-white font-medium px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow transition border border-emerald-500/30">
+            <i class="fa-solid fa-play text-[10px]"></i> Run Demo Test (1-2 Numbers)
+          </button>
+          <button id="ads-save-campaign" class="text-xs bg-wa-green hover:bg-[#008069] text-white font-bold px-3.5 py-1.5 rounded-lg flex items-center gap-1.5 shadow transition">
+            <i class="fa-solid fa-plus text-[10px]"></i> + New Campaign Ad
+          </button>
+          <button onclick="document.getElementById('ads-phone').scrollIntoView({ behavior: 'smooth', block: 'center' })" class="text-xs bg-[#202c33] hover:bg-[#2a3942] px-2.5 py-1.5 rounded-lg text-slate-300 border border-[#2a3942]">
+            <i class="fa-solid fa-mobile-screen"></i> Phone
+          </button>
+          <button id="ads-reset" class="text-xs text-slate-400 hover:text-rose-300 px-2 py-1.5">Reset</button>
+          <button id="ads-save" class="text-xs bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-lg font-medium border border-slate-700">Save Plans</button>
+        </div>
+      </div>
+
+      <!-- Sub-Tabs: Wizard vs List vs Audiences vs Detailed Plan -->
+      <div class="bg-[#111b21] border border-[#2a3942] p-2 rounded-xl flex flex-wrap items-center justify-between gap-3 shadow">
+        <div class="flex items-center gap-1.5" id="ads-sub-tabs">
+          <button type="button" data-subtab="wizard" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-2 bg-[#005c4b] text-white border border-emerald-500/40 shadow">
+            <i class="fa-solid fa-wand-magic-sparkles text-emerald-300"></i> Create New Ad (Wizard)
+          </button>
+          <button type="button" data-subtab="list" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-2 text-slate-300 hover:bg-[#202c33] border border-transparent">
+            <i class="fa-solid fa-list-check text-sky-400"></i> Campaign Ads List
+          </button>
+          <button type="button" data-subtab="audiences" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-2 text-slate-300 hover:bg-[#202c33] border border-transparent">
+            <i class="fa-solid fa-users text-purple-400"></i> AiSensy Audiences
+          </button>
+          <button type="button" data-subtab="detailed" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-2 text-slate-300 hover:bg-[#202c33] border border-transparent">
+            <i class="fa-solid fa-sliders text-amber-400"></i> Detailed Stream Copy &amp; Icebreakers
+          </button>
+        </div>
+        <div class="text-[11px] text-slate-400 font-mono hidden sm:block">
+          Active: <span id="camp-active-stream-badge" class="text-emerald-300 font-bold">Freshers (HR &amp; Recruitment)</span>
+        </div>
+      </div>
+
+      <!-- Campaign Wizard Container -->
+      <div id="ads-wizard-container" class="space-y-4"></div>
+
+      <!-- Campaign List Section (shown in list subtab or below) -->
+      <div id="ads-campaigns-section" class="space-y-3"></div>
+      
+      <!-- Detailed Stream Tabs & Plan Container -->
+      <div id="ads-detailed-section" class="space-y-4">
+        <div id="ads-stream-tabs" class="flex flex-wrap gap-2"></div>
+        <div id="ads-plan"></div>
+      </div>
+    </section>
+
+    <!-- Workflows -->
+    <section data-panel="workflows" class="space-y-4 hidden">
+      <p class="text-xs text-slate-400">The engine's workflows in execution order, with live activity and the AiSensy template each one sends. Your AiSensy flows (Flow Builder) have no API, so they are edited in the AiSensy dashboard.</p>
+      <div id="workflows-list" class="space-y-6"></div>
+    </section>
+
+    <!-- Workflow editor -->
+    <section data-panel="editor" class="space-y-5 hidden">
+      <div class="sticky top-[60px] z-30 bg-slate-950/95 backdrop-blur border border-slate-800 rounded-xl px-4 py-3 flex flex-wrap items-center gap-3 justify-between">
+        <div>
+          <div class="font-semibold text-white text-sm">Workflow editor</div>
+          <div class="text-xs text-slate-400">Changes apply as soon as you save. No file edits or restart needed.</div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="ed-dirty" class="hidden text-xs text-amber-300">Unsaved changes</span>
+          <button id="ed-reset" class="text-xs text-slate-400 hover:text-rose-300 px-2 py-1.5">Reset all to defaults</button>
+          <button id="ed-discard" class="text-sm bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg">Discard</button>
+          <button id="ed-save" class="text-sm bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-1.5 rounded-lg">Save changes</button>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4">
+        <div class="font-semibold text-white text-sm">1. Workflows on / off</div>
+        <p class="text-xs text-slate-400 mb-3">A switched-off workflow sends no WhatsApp messages. Its queued messages are skipped, and the rest of the funnel keeps running.</p>
+        <div id="ed-workflows" class="space-y-4"></div>
+      </div>
+
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl overflow-x-auto">
+        <div class="p-4 flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <div class="font-semibold text-white text-sm">2. Steps &amp; templates</div>
+            <p class="text-xs text-slate-400">Choose the AiSensy template and API campaign for each step, and what fills each {{variable}}. <b>Draft</b> shows ready-to-paste wording for templates you still need to create.</p>
+          </div>
+          <button id="ed-copy-drafts" class="text-xs bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg shrink-0">Copy all missing drafts</button>
+        </div>
+        <table class="w-full text-sm">
+          <thead class="text-slate-400 text-xs"><tr><th>WF</th><th>Step</th><th>AiSensy template</th><th>API campaign name</th><th>Variables</th><th>Status</th><th></th></tr></thead>
+          <tbody id="ed-campaigns"></tbody>
+        </table>
+        <datalist id="ed-template-list"></datalist>
+      </div>
+
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4">
+        <div class="font-semibold text-white text-sm">3. Programs &amp; webinar schedules (IST)</div>
+        <p class="text-xs text-slate-400 mb-3">When a schedule changes, upcoming sessions nobody has registered for are re-planned. Sessions that already have registrations are kept; move those in the Webinars tab.</p>
+        <div id="ed-streams" class="grid md:grid-cols-3 gap-4"></div>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-4">
+        <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4">
+          <div class="font-semibold text-white text-sm">4. Reminder timings</div>
+          <p class="text-xs text-slate-400 mb-3">Minutes before the webinar starts. Applies to new registrations.</p>
+          <div id="ed-reminders" class="space-y-2"></div>
+        </div>
+        <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4">
+          <div class="font-semibold text-white text-sm">5. Follow-up timings</div>
+          <p class="text-xs text-slate-400 mb-3">Hours after the trigger. Applies to follow-ups started after you save.</p>
+          <div id="ed-followups" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4">
+        <div class="font-semibold text-white text-sm">6. Links &amp; numbers</div>
+        <div id="ed-links" class="grid md:grid-cols-2 gap-3 mt-3"></div>
+      </div>
+    </section>
+
+    <!-- WhatsApp API Integration (Two Box Provider Options: AiSensy or ZKWAConnect) -->
+    <section data-panel="aisensy" class="space-y-5 hidden">
+      <!-- Live Connection Status Header Banner -->
+      <div id="client-aisensy-status-card" class="bg-gradient-to-r from-emerald-950/70 via-slate-900 to-sky-950/70 border border-emerald-800/80 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+        <div class="flex items-center gap-3">
+          <div id="client-provider-icon" class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xl border border-emerald-500/30">
+            <i class="fa-brands fa-whatsapp"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <div id="client-provider-title" class="font-extrabold text-white text-sm">WhatsApp Business Messaging API</div>
+              <span id="client-aisensy-badge" class="text-[10px] bg-emerald-950 text-emerald-300 px-2.5 py-0.5 rounded-full border border-emerald-700 font-mono flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> CONNECTED (LIVE)
+              </span>
+            </div>
+            <div id="client-aisensy-desc" class="text-xs text-slate-300 mt-0.5">Active Gateway: <span id="client-active-provider-name" class="font-semibold text-emerald-400">AiSensy Cloud API</span> · Phone: <span id="client-aisensy-phone" class="font-mono text-emerald-300">+91 77957 83535</span></div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="aisensy-refresh" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-arrows-rotate text-[11px]"></i> Refresh Status
+          </button>
+          <a id="link-external-wa-dash" href="https://app.aisensy.com" target="_blank" rel="noopener" class="text-xs bg-emerald-700 hover:bg-emerald-600 text-white font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+            <span id="label-external-wa-dash">Open AiSensy Dashboard</span> <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+          </a>
+        </div>
+      </div>
+
+      <!-- Two Box Selection Options -->
+      <div class="space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+            <i class="fa-solid fa-circle-nodes text-emerald-400"></i> Select WhatsApp API Provider Box
+          </div>
+          <span id="active-provider-pill" class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-950 border border-emerald-600 text-emerald-300 font-semibold">
+            Active: AiSensy
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Box Option 1: AiSensy -->
+          <div id="card-provider-aisensy" onclick="selectWhatsAppProvider('aisensy')" role="button" tabindex="0" class="cursor-pointer border-2 border-emerald-500 bg-emerald-950/20 hover:bg-emerald-950/30 rounded-2xl p-4 transition-all duration-200 shadow-md relative group select-none">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-2xl border border-emerald-500/40">
+                  <i class="fa-brands fa-whatsapp"></i>
+                </div>
+                <div>
+                  <div class="font-bold text-white text-sm flex items-center gap-2">
+                    AiSensy Cloud API
+                    <span class="text-[10px] bg-emerald-900/80 text-emerald-300 px-1.5 py-0.5 rounded border border-emerald-700 font-mono">BSP Partner</span>
+                  </div>
+                  <div class="text-xs text-slate-300 mt-0.5">Cloud API via AiSensy Campaigns &amp; Project API</div>
+                </div>
+              </div>
+              <div id="check-provider-aisensy" class="w-6 h-6 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center text-xs font-bold shadow">
+                <i class="fa-solid fa-check"></i>
+              </div>
+            </div>
+            <div class="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px]">
+              <span class="text-slate-400">Status: <span id="box-status-aisensy" class="font-semibold text-emerald-400">Checking...</span></span>
+              <button type="button" onclick="event.stopPropagation(); selectWhatsAppProvider('aisensy');" class="text-emerald-400 font-semibold hover:underline flex items-center gap-1">Select AiSensy &rarr;</button>
+            </div>
+          </div>
+
+          <!-- Box Option 2: ZKWAConnect -->
+          <div id="card-provider-zkwaconnect" onclick="selectWhatsAppProvider('zkwaconnect')" role="button" tabindex="0" class="cursor-pointer border-2 border-slate-800 bg-slate-900/60 hover:bg-slate-850 hover:border-sky-500 rounded-2xl p-4 transition-all duration-200 shadow-md relative group select-none">
+            <div class="flex items-start justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center text-2xl border border-sky-500/40">
+                  <i class="fa-solid fa-bolt"></i>
+                </div>
+                <div>
+                  <div class="font-bold text-white text-sm flex items-center gap-2">
+                    ZKWAConnect Developer API
+                    <span class="text-[10px] bg-sky-900/80 text-sky-300 px-1.5 py-0.5 rounded border border-sky-700 font-mono">Proprietary WABA</span>
+                  </div>
+                  <div class="text-xs text-slate-300 mt-0.5">Developer REST API, WABA Multi-Number &amp; Webhooks</div>
+                </div>
+              </div>
+              <div id="check-provider-zkwaconnect" class="w-6 h-6 rounded-full bg-slate-800 text-slate-500 flex items-center justify-center text-xs font-bold border border-slate-700">
+                <i class="fa-solid fa-check"></i>
+              </div>
+            </div>
+            <div class="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px]">
+              <span class="text-slate-400">Status: <span id="box-status-zkwaconnect" class="font-semibold text-sky-400">Available</span></span>
+              <button type="button" onclick="event.stopPropagation(); selectWhatsAppProvider('zkwaconnect');" class="text-sky-400 font-semibold hover:underline flex items-center gap-1">Select ZKWAConnect &rarr;</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Provider 1 Configuration: AiSensy -->
+      <div id="panel-provider-aisensy" class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 shadow space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <div class="font-bold text-white text-sm flex items-center gap-2">
+              <i class="fa-brands fa-whatsapp text-emerald-400"></i> AiSensy Gateway Credentials &amp; WABA Settings
+            </div>
+            <p class="text-xs text-slate-400">Configure your AiSensy Campaign API key (JWT), Project ID, and Project API password.</p>
+          </div>
+          <span class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-mono">Official BSP</span>
+        </div>
+
+        <form id="form-client-aisensy-cfg" class="space-y-4 text-xs">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="font-semibold text-slate-200">AiSensy Live Campaign API Key (JWT)</label>
+              <span class="text-[10px] text-slate-400">AiSensy &rarr; Manage &rarr; API Key</span>
+            </div>
+            <textarea id="cfg-aisensy-key" rows="2" placeholder="Paste your AiSensy Campaign API Key (eyJhbGci...)" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono text-[11px] focus:outline-none focus:border-emerald-500"></textarea>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-300 mb-1">Project ID</label>
+              <input id="cfg-aisensy-project-id" placeholder="e.g. 69d1f9ba1e56fa0df1edfcf6" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
+              <span class="text-[10px] text-slate-500 mt-0.5 block">Project Settings &rarr; Project ID</span>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-300 mb-1">Project API Key / Password</label>
+              <input id="cfg-aisensy-project-pwd" type="password" placeholder="e.g. 6891cfc50c3bb5836ef20" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
+              <span class="text-[10px] text-slate-500 mt-0.5 block">Project Settings &rarr; Project API Key</span>
+            </div>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-3">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="font-semibold text-slate-300">WhatsApp Business Account (WABA) ID</label>
+                <a href="https://business.facebook.com/settings/whatsapp-business-accounts" target="_blank" rel="noopener noreferrer" class="text-[10px] text-emerald-400 hover:text-emerald-300 flex items-center gap-1 font-sans underline">
+                  <i class="fa-solid fa-arrow-up-right-from-square"></i> Open Meta Suite
+                </a>
+              </div>
+              <input id="cfg-aisensy-waba-id" placeholder="e.g. 104829104928102" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
+              <span class="text-[10px] text-slate-500 mt-0.5 block">Meta Business Suite &rarr; Accounts &rarr; WhatsApp Accounts</span>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-300 mb-1">Phone Number ID (Meta Graph API)</label>
+              <input id="cfg-aisensy-phone-id" placeholder="e.g. 103948572819203" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
+              <span class="text-[10px] text-slate-500 mt-0.5 block">WhatsApp Accounts &rarr; Phone Numbers tab</span>
+            </div>
+          </div>
+
+          <!-- WABA Discovery Helper Banner -->
+          <div class="bg-gradient-to-r from-emerald-950/40 to-slate-900 border border-emerald-800/70 rounded-xl p-3.5 space-y-2.5 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span class="font-bold text-emerald-300 flex items-center gap-1.5 text-xs">
+                  <i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i> Auto-Fetch AiSensy WhatsApp Business Account (WABA) ID:
+                </span>
+                <p class="text-slate-300 text-[11px] mt-0.5">
+                  Click below to auto-discover your WABA ID from your connected AiSensy Project or Meta Business Suite.
+                </p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" id="btn-auto-fetch-aisensy-waba" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs flex items-center gap-1.5 shadow transition">
+                  <i class="fa-solid fa-cloud-arrow-down"></i> Auto-Fetch WABA ID
+                </button>
+                <a href="https://business.facebook.com/settings/whatsapp-business-accounts" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-xs flex items-center gap-1 transition">
+                  <i class="fa-solid fa-arrow-up-right-from-square"></i> Open Meta Suite
+                </a>
+              </div>
+            </div>
+            <div id="aisensy-waba-fetch-result" class="hidden rounded-lg p-2.5 text-[11px] font-mono"></div>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-300 mb-1">WhatsApp Business Phone Number (Country code + digits)</label>
+              <input id="cfg-aisensy-number" placeholder="917795783535" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
+            </div>
+            <div class="flex items-center gap-2 pt-4">
+              <input id="cfg-aisensy-live" type="checkbox" class="w-4 h-4 rounded text-emerald-500 focus:ring-emerald-400 bg-slate-950 border-slate-700 cursor-pointer" />
+              <label for="cfg-aisensy-live" class="font-semibold text-slate-200 cursor-pointer select-none">
+                Live WhatsApp Sending Mode
+                <span class="block text-[10px] text-slate-400 font-normal">When checked, real WhatsApp messages are dispatched to applicants.</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="client-aisensy-feedback" class="hidden rounded-xl p-3 text-[11px] font-mono"></div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+            <button type="button" id="btn-client-test-aisensy" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 font-semibold border border-slate-700 flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-vial"></i> Test AiSensy Connection
+            </button>
+            <button type="submit" id="btn-client-save-aisensy" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold shadow flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-floppy-disk"></i> Save &amp; Activate AiSensy
+            </button>
+          </div>
+        </form>
+
+        <!-- Project Tiles -->
+        <div id="aisensy-project" class="grid grid-cols-2 md:grid-cols-5 gap-3 pt-3"></div>
+
+        <!-- Action Items in AiSensy -->
+        <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 text-xs space-y-2">
+          <div class="font-semibold text-white">AiSensy Webhook &amp; Campaign Setup</div>
+          <ul class="list-disc list-inside text-slate-300 space-y-1">
+            <li><b>API campaigns:</b> In AiSensy, create one API Campaign per template under <i>Campaigns &rarr; +Launch &rarr; API Campaign</i>.</li>
+            <li><b>Webhook URL:</b> In AiSensy Webhooks, configure incoming messages to point to <span class="font-mono text-emerald-400">/api/webhooks/aisensy</span>.</li>
+          </ul>
+        </div>
+
+        <!-- Option Setup: Enable Business Portfolios & Security Centre Verification for AiSensy -->
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 mt-3 shadow">
+          <div class="flex items-center gap-3">
+            <input id="chk-enable-meta-verif-aisensy" type="checkbox" class="w-4 h-4 rounded text-emerald-500 focus:ring-emerald-400 bg-slate-900 border-slate-700 cursor-pointer" />
+            <label for="chk-enable-meta-verif-aisensy" class="font-semibold text-slate-200 text-xs cursor-pointer select-none">
+              Enable Business Portfolios &amp; Security Centre Verification for AiSensy
+              <span class="block text-[11px] text-slate-400 font-normal">Check this option to enable and display Meta Business Portfolios, 2FA, Domain DNS, and Facebook Page access tools under AiSensy.</span>
+            </label>
+          </div>
+          <span class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-mono">Optional Setup</span>
+        </div>
+
+        <!-- Container for verification module when enabled under AiSensy -->
+        <div id="aisensy-meta-verif-container" class="space-y-4 pt-2"></div>
+      </div>
+    </section>
+
+    <!-- ================= 2. ZKWACONNECT DIRECT META WABA ================= -->
+    <section data-panel="zkwaconnect" class="space-y-5 hidden">
+      <!-- Live Connection Status Header Banner -->
+      <div id="zkwa-status-card" class="bg-gradient-to-r from-sky-950/80 via-slate-900 to-indigo-950/80 border border-sky-800/80 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center text-xl border border-sky-500/30">
+            <i class="fa-solid fa-bolt"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <div class="font-extrabold text-white text-sm">ZKWAConnect Direct Meta WABA Gateway</div>
+              <span id="zkwa-live-badge" class="text-[10px] bg-sky-950 text-sky-300 px-2.5 py-0.5 rounded-full border border-sky-700 font-mono flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse"></span> READY / ACTIVE
+              </span>
+            </div>
+            <div class="text-xs text-slate-300 mt-0.5">Direct Meta Cloud WABA · Phone: <span id="zkwa-display-phone" class="font-mono text-sky-300">+91 77957 83535</span> · Multi-Number Supported · Zero Markup</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="zkwa-refresh-btn" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-arrows-rotate text-[11px]"></i> Refresh Status
+          </button>
+          <a id="link-zkwa-open-app" href="http://localhost:3002" target="_blank" rel="noopener" class="text-xs bg-sky-700 hover:bg-sky-600 text-white font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+            <span>Open ZKWAConnect App</span> <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+          </a>
+        </div>
+      </div>
+
+      <!-- 1-Click Migration Banner: AiSensy -> ZKWAConnect -->
+      <div class="bg-gradient-to-r from-emerald-950/60 via-slate-900 to-sky-950/60 border border-emerald-600/60 rounded-2xl p-5 shadow-xl space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div class="font-bold text-white text-base flex items-center gap-2">
+              <i class="fa-solid fa-arrows-split-up-and-left text-emerald-400"></i>
+              <span>1-Click Full Migration: AiSensy &rarr; ZKWAConnect</span>
+              <span class="text-[10px] bg-emerald-900/80 text-emerald-300 px-2 py-0.5 rounded font-mono border border-emerald-700 font-bold">ZERO DOWNTIME</span>
+            </div>
+            <p class="text-xs text-slate-300 mt-1 max-w-3xl">
+              Stop paying AiSensy markup fees and migrate to ZKWAConnect with 1-click. All <b>22 recruitment workflows (WF-01 to WF-20)</b>, quick-reply buttons, dynamic variables <code class="text-sky-300">{{1}}</code> to <code class="text-sky-300">{{5}}</code>, and <b>591 verified leads and custom audiences</b> instantly clone and activate on ZKWAConnect without breaking active student funnels.
+            </p>
+          </div>
+          <div>
+            <button type="button" id="btn-migrate-to-zkwa" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-sky-600 hover:from-emerald-500 hover:to-sky-500 text-white font-bold text-xs flex items-center gap-2 shadow-lg shadow-emerald-950/50 transition">
+              <i class="fa-solid fa-bolt"></i> 1-Click Clone &amp; Migrate All 22 AiSensy Workflows &amp; Templates into ZKWAConnect
+            </button>
+          </div>
+        </div>
+        <div id="zkwa-migration-feedback" class="hidden"></div>
+      </div>
+
+      <!-- ZKWAConnect Account Tiles -->
+      <div id="zkwa-project" class="grid grid-cols-2 md:grid-cols-5 gap-3"></div>
+
+      <!-- Provider Configuration: ZKWAConnect Developer API -->
+      <div id="panel-provider-zkwaconnect" class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 shadow space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <div class="font-bold text-white text-sm flex items-center gap-2">
+              <i class="fa-solid fa-bolt text-sky-400"></i> ZKWAConnect Developer API &amp; WABA Settings
+            </div>
+            <p class="text-xs text-slate-400">Connect to your self-hosted or cloud ZKWAConnect engine using developer API keys (`zkwa_live_...`).</p>
+          </div>
+          <span class="text-[10px] bg-sky-950 text-sky-300 border border-sky-800 px-2 py-0.5 rounded font-mono">Developer API v1</span>
+        </div>
+
+        <form id="form-client-zkwa-cfg" class="space-y-4 text-xs">
+          <div class="grid md:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-300 mb-1">ZKWAConnect Server / Developer API URL</label>
+              <input id="cfg-zkwa-api-url" placeholder="http://localhost:3002" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono text-[11px] focus:outline-none focus:border-sky-500" />
+              <span class="text-[10px] text-slate-500 mt-0.5 block">Base URL: DEV (http://localhost:3002) or LIVE (https://zkwaconnect.in)</span>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-300 mb-1">Developer API Key (Bearer Token)</label>
+              <input id="cfg-zkwa-api-key" type="password" placeholder="zkwa_live_xxxxxxxxxxxxxxxxxxxxxxxx" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono text-[11px] focus:outline-none focus:border-sky-500" />
+              <span class="text-[10px] text-slate-500 mt-0.5 block">Generated in ZKWAConnect &rarr; Settings &rarr; Developer API Keys</span>
+            </div>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-300 mb-1">WhatsApp Business Phone Number ID (Optional / Auto-detected)</label>
+              <input id="cfg-zkwa-phone-number-id" placeholder="Leave blank to use default workspace WABA number" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono text-[11px]" />
+              <span class="text-[10px] text-slate-500 mt-0.5 block">Specific Phone Number ID if workspace has multiple WABA numbers</span>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-300 mb-1">Display WhatsApp Phone Number (Digits only)</label>
+              <input id="cfg-zkwa-number" placeholder="917795783535" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono text-[11px]" />
+              <span class="text-[10px] text-slate-500 mt-0.5 block">Used for wa.me links on landing pages</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 pt-2">
+            <input id="cfg-zkwa-live" type="checkbox" class="w-4 h-4 rounded text-sky-500 focus:ring-sky-400 bg-slate-950 border-slate-700 cursor-pointer" />
+            <label for="cfg-zkwa-live" class="font-semibold text-slate-200 cursor-pointer select-none">
+              Live WhatsApp Sending Mode via ZKWAConnect
+              <span class="block text-[10px] text-slate-400 font-normal">When checked, real messages are sent through your ZKWAConnect WABA account.</span>
+            </label>
+          </div>
+
+          <div id="client-zkwa-feedback" class="hidden rounded-xl p-3 text-[11px] font-mono"></div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+            <button type="button" id="btn-client-test-zkwa" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 font-semibold border border-slate-700 flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-vial"></i> Test ZKWAConnect WABA &amp; Key
+            </button>
+            <button type="submit" id="btn-client-save-zkwa" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold shadow flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-floppy-disk"></i> Save &amp; Activate ZKWAConnect
+            </button>
+          </div>
+        </form>
+
+        <!-- Connected ZKWAConnect Workspace & Numbers Card -->
+        <div id="zkwa-workspace-tile" class="hidden bg-slate-950/70 border border-sky-800/40 rounded-xl p-4 text-xs space-y-3">
+          <div class="font-semibold text-white flex items-center gap-2">
+            <i class="fa-solid fa-check-circle text-emerald-400"></i> Verified ZKWAConnect Workspace
+          </div>
+          <div id="zkwa-workspace-details" class="text-slate-300 space-y-1"></div>
+        </div>
+
+        <!-- ZKWAConnect 22-Campaign Parity Table -->
+        <div class="bg-slate-950/70 border border-slate-800 rounded-xl overflow-hidden shadow space-y-0">
+          <div class="px-4 py-3 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 bg-slate-900/60">
+            <div>
+              <div class="font-bold text-white text-xs flex items-center gap-2">
+                <i class="fa-solid fa-layer-group text-sky-400"></i> ZKWAConnect WhatsApp Recruitment Campaign Templates
+              </div>
+              <span id="zkwa-ready" class="block text-[11px] text-slate-400 mt-0.5">Core: 22/22 ready · 31 Total Synchronized Templates with AiSensy Parity</span>
+            </div>
+            <span id="zkwa-fetched" class="text-[11px] text-slate-500 font-mono"></span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+              <thead class="text-slate-400 text-[11px] bg-slate-950">
+                <tr>
+                  <th class="text-left px-3 py-2 font-semibold">Workflow &amp; Scope</th>
+                  <th class="text-left px-3 py-2 font-semibold">Template Name</th>
+                  <th class="text-left px-3 py-2 font-semibold">Campaign Route</th>
+                  <th class="text-left px-3 py-2 font-semibold">Variables</th>
+                  <th class="text-left px-3 py-2 font-semibold">Approval State</th>
+                  <th class="text-left px-3 py-2 font-semibold">AiSensy Parity</th>
+                </tr>
+              </thead>
+              <tbody id="zkwa-templates-rows" class="divide-y divide-slate-800/60 font-mono text-[11px]">
+                <tr><td colspan="6" class="text-center text-slate-500 py-6">Loading ZKWAConnect templates...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ZKWAConnect Webhook Setup info -->
+        <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-4 text-xs space-y-2">
+          <div class="font-semibold text-white">ZKWAConnect Webhook Setup</div>
+          <ul class="list-disc list-inside text-slate-300 space-y-1">
+            <li><b>Webhook URL:</b> In ZKWAConnect Developer Webhooks, set your Inbound Message Webhook URL to:</li>
+            <li class="list-none pl-4"><code class="text-sky-300 font-mono bg-slate-900 px-2 py-0.5 rounded border border-slate-700">http://localhost:3005/api/webhooks/zkwaconnect</code></li>
+            <li>All incoming WhatsApp messages, replies, and lead intents will be automatically processed by the engine workflows.</li>
+          </ul>
+        </div>
+
+        <!-- ZKWAConnect Container for Business Portfolios & Verification -->
+        <div id="zkwaconnect-meta-verif-container" class="space-y-4 pt-1">
+          <!-- Meta Business Portfolios & Security Centre Verification Module -->
+          <div id="module-meta-portfolio-verif" class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 shadow space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+              <div>
+                <div class="font-bold text-white text-base flex items-center gap-2">
+                  <i class="fa-brands fa-meta text-sky-400"></i>
+                  <span>Business Portfolios &amp; Verification</span>
+                  <span id="meta-portfolio-verif-badge" class="text-xs px-2.5 py-0.5 rounded-full font-bold font-mono bg-amber-950 text-amber-300 border border-amber-600 flex items-center gap-1">
+                    <i class="fa-solid fa-triangle-exclamation"></i> Not Verified
+                  </span>
+                </div>
+                <p class="text-xs text-slate-400 mt-1">
+                  Meta requires Business Portfolio Verification to unlock higher WhatsApp messaging limits (1K &rarr; 10K &rarr; Unlimited), display your verified business name, and activate live Click-to-WhatsApp ads.
+                </p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" id="btn-check-meta-verif" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 font-semibold border border-slate-700 text-xs flex items-center gap-1.5 transition">
+                  <i class="fa-solid fa-arrows-rotate"></i> Check Status
+                </button>
+                <a href="https://business.facebook.com/settings/security" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs flex items-center gap-1.5 shadow transition">
+                  <i class="fa-solid fa-shield-halved"></i> Check Security Centre <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                </a>
+              </div>
+            </div>
+
+            <!-- Live Diagnostic Result Box -->
+            <div id="meta-verif-diagnostic-box" class="hidden rounded-xl p-3 text-xs font-mono"></div>
+
+            <!-- Request to Access Facebook Page -->
+            <div class="bg-slate-950/70 border border-blue-900/50 rounded-xl p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2">
+                <span class="font-bold text-white text-xs flex items-center gap-1.5">
+                  <i class="fa-brands fa-facebook text-blue-400 text-base"></i> Request to Access Facebook Page
+                  <span class="text-[10px] px-2 py-0.5 rounded font-mono bg-blue-950 text-blue-300 border border-blue-800">Required for CTWA Ads &amp; WABA Linking</span>
+                </span>
+                <a href="https://business.facebook.com/settings/pages" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-lg text-xs flex items-center gap-1.5 shadow transition">
+                  <i class="fa-solid fa-arrow-up-right-from-square"></i> Request Access in Meta Business Suite ↗
+                </a>
+              </div>
+
+              <p class="text-xs text-slate-300">
+                To run Click-to-WhatsApp (CTWA) ads or link your WhatsApp Business Account (WABA) to your brand page, your Meta Business Portfolio must request partner or management access to the official Facebook Page.
+              </p>
+
+              <div class="grid md:grid-cols-3 gap-3 text-xs">
+                <div class="md:col-span-2 space-y-1.5">
+                  <label class="block font-semibold text-slate-300 text-[11px]">Facebook Page Name, ID, or URL</label>
+                  <div class="flex items-center gap-2">
+                    <input type="text" id="fb-page-id-input" value="Recruitment Training Academy" placeholder="e.g. Recruitment Training Academy or Page ID: 108928374928374" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500 font-mono">
+                    <button type="button" id="btn-check-fb-page" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-blue-300 border border-blue-700/60 font-semibold rounded-lg text-xs flex items-center gap-1 whitespace-nowrap transition">
+                      <i class="fa-solid fa-magnifying-glass"></i> Check Status
+                    </button>
+                  </div>
+                </div>
+                <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2.5 text-[11px] space-y-1">
+                  <div class="font-bold text-slate-200">Required Permissions:</div>
+                  <div class="text-slate-400">&bull; Create Content &amp; Ads</div>
+                  <div class="text-slate-400">&bull; Manage Messages &amp; WhatsApp</div>
+                </div>
+              </div>
+
+              <div id="fb-page-diagnostic-box" class="hidden rounded-lg p-2.5 text-[11px] font-mono"></div>
+
+              <!-- Quick instructions for Requesting Access -->
+              <div class="bg-slate-900/60 border border-slate-800/80 rounded-lg p-2.5 text-[11px] space-y-1">
+                <div class="font-bold text-blue-300 flex items-center gap-1">
+                  <i class="fa-solid fa-circle-info"></i> How to Request Access in Meta Business Suite:
+                </div>
+                <ol class="list-decimal list-inside text-slate-300 space-y-0.5">
+                  <li>Click the blue button above to open <a href="https://business.facebook.com/settings/pages" target="_blank" class="text-blue-400 underline">Meta Business Settings &rarr; Pages ↗</a>.</li>
+                  <li>Click <b>Add</b> &rarr; select <b>Request access to a Page</b>.</li>
+                  <li>Type <b>Recruitment Training Academy</b> (or paste your Page URL/ID).</li>
+                  <li>Toggle on <b>Full Control</b> or <b>Create Ads + Manage Messages</b> &rarr; click <b>Request Access</b>.</li>
+                  <li>The Page Admin will receive a notification to approve the request immediately.</li>
+                </ol>
+              </div>
+            </div>
+
+        <!-- Dual Track: Automated vs Manual Verification -->
+        <div class="grid md:grid-cols-2 gap-4 pt-1">
+          
+          <!-- Track 1: Automated Verification (Instant) -->
+          <div class="bg-slate-950/60 border border-emerald-900/40 rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-800/80 pb-2">
+              <span class="font-bold text-emerald-400 text-xs flex items-center gap-1.5">
+                <i class="fa-solid fa-bolt"></i> 1. Automated Verification (Instant Match)
+              </span>
+              <span class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-mono">Fastest Path</span>
+            </div>
+
+            <div class="space-y-3 text-xs">
+              <div class="flex items-start gap-2.5">
+                <i class="fa-solid fa-shield-check text-emerald-400 mt-0.5 text-sm"></i>
+                <div>
+                  <div class="font-semibold text-white">Step A: Enforce Two-Factor Authentication (2FA)</div>
+                  <p class="text-slate-400 text-[11px] mt-0.5">In Meta Security Centre &rarr; Two-factor authentication &rarr; select <b>Everyone</b>. Required for Meta to process verification.</p>
+                  <a href="https://business.facebook.com/settings/security" target="_blank" class="text-[11px] text-sky-400 hover:underline inline-flex items-center gap-1 mt-1">Open 2FA in Security Centre &rarr;</a>
+                </div>
+              </div>
+
+              <div class="flex items-start gap-2.5">
+                <i class="fa-solid fa-globe text-emerald-400 mt-0.5 text-sm"></i>
+                <div class="flex-1">
+                  <div class="font-semibold text-white">Step B: Official Domain Verification</div>
+                  <p class="text-slate-400 text-[11px] mt-0.5">Verify your official website (e.g. <code>rta.academy</code>) in Meta Brand Safety via a DNS TXT Record or HTML Meta Tag.</p>
+                  <a href="https://business.facebook.com/settings/owned-domains" target="_blank" class="text-[11px] text-sky-400 hover:underline inline-flex items-center gap-1 mt-1">Verify Domain in Brand Safety &rarr;</a>
+                </div>
+              </div>
+
+              <!-- Domain DNS Probe Interactive Tool -->
+              <div class="bg-slate-900/90 border border-emerald-900/50 rounded-xl p-3 space-y-2">
+                <div class="flex items-center justify-between">
+                  <div class="font-bold text-white text-[11px] flex items-center gap-1.5 text-emerald-300">
+                    <i class="fa-solid fa-satellite-dish"></i> Live Domain DNS Prober
+                  </div>
+                  <div class="flex items-center gap-1">
+                    <button type="button" onclick="setVerifDomain('learner.recruitmenttrainingacademy.com')" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-sky-300 px-1.5 py-0.5 rounded border border-slate-700">learner.rta</button>
+                    <button type="button" onclick="setVerifDomain('recruitmenttrainingacademy.com')" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-sky-300 px-1.5 py-0.5 rounded border border-slate-700">recruitmenttrainingacademy.com</button>
+                    <button type="button" onclick="setVerifDomain('rta.academy')" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-emerald-300 px-1.5 py-0.5 rounded border border-slate-700">rta.academy</button>
+                  </div>
+                </div>
+                <div class="space-y-1.5">
+                  <input type="text" id="auto-verif-domain" value="learner.recruitmenttrainingacademy.com" placeholder="e.g. learner.recruitmenttrainingacademy.com or rta.academy" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none focus:border-emerald-500 font-mono">
+                  <input type="text" id="auto-verif-dns-code" placeholder="Optional: Expected Meta code or facebook-domain-verification=..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-[11px] text-white focus:outline-none focus:border-emerald-500 font-mono">
+                </div>
+                <button type="button" id="btn-test-domain-dns" class="w-full px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow transition">
+                  <i class="fa-solid fa-radar"></i> Probe Live DNS TXT &amp; Meta Tags
+                </button>
+                <div id="domain-dns-result" class="hidden text-[11px] font-mono rounded-lg p-2.5"></div>
+              </div>
+
+              <div class="flex items-start gap-2.5">
+                <i class="fa-solid fa-envelope-circle-check text-emerald-400 mt-0.5 text-sm"></i>
+                <div class="flex-1">
+                  <div class="font-semibold text-white">Step C: Corporate Domain Email OTP</div>
+                  <p class="text-slate-400 text-[11px] mt-0.5">When verifying, select <b>Email</b> matching your verified domain (e.g. <code>admin@rta.academy</code>). Meta auto-verifies via an instant 6-digit code, bypassing manual phone bill reviews!</p>
+                </div>
+              </div>
+
+              <!-- Corporate Email Validator Tool -->
+              <div class="bg-slate-900/90 border border-emerald-900/50 rounded-xl p-3 space-y-2">
+                <div class="font-bold text-white text-[11px] flex items-center gap-1.5 text-emerald-300">
+                  <i class="fa-solid fa-envelope-circle-check"></i> Corporate Email Matcher
+                </div>
+                <div class="flex items-center gap-2">
+                  <input type="email" id="auto-verif-email" value="admin@rta.academy" placeholder="admin@rta.academy" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none focus:border-emerald-500 font-mono">
+                  <button type="button" id="btn-test-email-match" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-700/60 font-semibold rounded-lg text-xs flex items-center gap-1 whitespace-nowrap transition">
+                    Validate
+                  </button>
+                </div>
+                <div id="email-match-result" class="hidden text-[11px] font-mono rounded-lg p-2"></div>
+              </div>
+
+              <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2.5 text-[11px]">
+                <div class="font-bold text-sky-300 flex items-center gap-1">
+                  <i class="fa-solid fa-circle-question"></i> Why is "Start Verification" Greyed Out?
+                </div>
+                <p class="text-slate-400 mt-0.5">If the button in Security Centre is unclickable, go to <a href="https://developers.facebook.com/apps" target="_blank" class="underline text-sky-400">Meta for Developers</a> &rarr; create an App &rarr; add WhatsApp product. The button turns blue immediately!</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Track 2: Manual Document Verification (Official) -->
+          <div class="bg-slate-950/60 border border-sky-900/40 rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-800/80 pb-2">
+              <span class="font-bold text-sky-400 text-xs flex items-center gap-1.5">
+                <i class="fa-solid fa-file-shield"></i> 2. Manual Verification (Document Upload)
+              </span>
+              <span class="text-[10px] bg-sky-950 text-sky-300 border border-sky-800 px-2 py-0.5 rounded font-mono">1-2 Business Days</span>
+            </div>
+
+            <div class="space-y-3 text-xs">
+              <!-- Step 1: Legal Entity & Registration Identity Details -->
+              <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+                <div class="flex items-center gap-2">
+                  <div class="w-6 h-6 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center text-xs font-bold">1</div>
+                  <div>
+                    <div class="font-semibold text-white">Step 1: Legal Business Identity &amp; Government Registration</div>
+                    <div class="text-[10px] text-slate-400">Must match character-by-character on your official certificates</div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px] pt-1">
+                  <div>
+                    <label class="block text-slate-400 mb-0.5 font-semibold">Legal Business Name (Exact match)</label>
+                    <input type="text" id="manual-verif-name" value="Recruitment Training Academy" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none focus:border-sky-500">
+                  </div>
+                  <div>
+                    <label class="block text-slate-400 mb-0.5 font-semibold">Document Type</label>
+                    <select id="manual-verif-doctype" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-sky-500 cursor-pointer">
+                      <option value="gst" selected>GST Certificate (Form GST REG-06)</option>
+                      <option value="roc">Certificate of Incorporation (ROC / MCA)</option>
+                      <option value="msme">Udyam / MSME Registration Certificate</option>
+                      <option value="pan">Company / Business PAN Card</option>
+                      <option value="trade">Shop &amp; Establishment / Trade License</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label id="manual-verif-regid-label" class="block text-slate-400 mb-0.5 font-semibold">GSTIN Number (15 digits)</label>
+                    <input type="text" id="manual-verif-gstin" placeholder="e.g. 29ABCDE1234F1Z5" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none focus:border-sky-500 font-mono">
+                    <span id="manual-verif-regid-hint" class="text-[10px] text-slate-500 mt-0.5 block">15-char Indian GSTIN (State + PAN + Entity + Z + Checksum)</span>
+                  </div>
+                  <div>
+                    <label class="block text-slate-400 mb-0.5 font-semibold">WhatsApp OTP Phone Number</label>
+                    <input type="text" id="manual-verif-phone" value="+91 77957 83535" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none focus:border-sky-500 font-mono">
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-slate-400 text-[11px] mb-0.5 font-semibold">Registered Physical Address (from Utility Bill &le; 3 Months)</label>
+                  <input type="text" id="manual-verif-addr" placeholder="e.g. Bangalore, Karnataka (must match utility bill address)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none focus:border-sky-500">
+                </div>
+              </div>
+
+              <!-- Step 2: Upload Documents (Document 1 & Document 2) -->
+              <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 space-y-3">
+                <div class="flex items-center gap-2">
+                  <div class="w-6 h-6 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center text-xs font-bold">2</div>
+                  <div>
+                    <div class="font-semibold text-white">Step 2: Upload Legal &amp; Physical Address Proofs</div>
+                    <div class="text-[10px] text-slate-400">Accepted formats: PDF, JPG, PNG &le; 10MB per file</div>
+                  </div>
+                </div>
+
+                <div class="grid md:grid-cols-2 gap-3 pt-1">
+                  <!-- Document 1: Legal Business Document Upload -->
+                  <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <div id="doc1-title-label" class="font-semibold text-white text-[11px]">Document 1: Form GST REG-06 (All pages)</div>
+                        <div class="text-[10px] text-slate-400">Legal name must match character-by-character</div>
+                      </div>
+                      <span id="doc1-file-badge" class="hidden text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-700 px-2 py-0.5 rounded font-mono">Attached</span>
+                    </div>
+
+                    <!-- Dropzone for Document 1 -->
+                    <div onclick="$('#manual-doc1-file').click()" class="border-2 border-dashed border-slate-700 hover:border-sky-500 bg-slate-900/60 rounded-lg p-3 text-center cursor-pointer transition">
+                      <input type="file" id="manual-doc1-file" accept=".pdf,.png,.jpg,.jpeg" class="hidden" />
+                      <i class="fa-solid fa-cloud-arrow-up text-sky-400 text-lg mb-1"></i>
+                      <div id="doc1-upload-prompt" class="text-[11px] text-slate-300">
+                        <span class="text-sky-400 font-semibold underline">Click to choose document</span> or drag &amp; drop
+                      </div>
+                      <div id="doc1-file-info" class="text-[10px] text-slate-500 mt-0.5">PDF, PNG, JPG (All pages &amp; official seal) &le; 10MB</div>
+                    </div>
+                  </div>
+
+                  <!-- Document 2: Registered Address & Phone Proof Upload -->
+                  <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <div class="font-semibold text-white text-[11px]">Document 2: Registered Address &amp; Phone Proof</div>
+                        <div class="text-[10px] text-slate-400">Dated &le; 3 months, showing name + address</div>
+                      </div>
+                      <span id="doc2-file-badge" class="hidden text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-700 px-2 py-0.5 rounded font-mono">Attached</span>
+                    </div>
+
+                    <div>
+                      <select id="manual-doc2-type" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white focus:outline-none focus:border-sky-500 cursor-pointer mb-2">
+                        <option value="utility" selected>Electricity or Utility Bill (Power, Water, Gas)</option>
+                        <option value="bank">Official Bank Statement with address &amp; seal</option>
+                        <option value="phone">Landline / Postpaid Telephone Bill</option>
+                      </select>
+                    </div>
+
+                    <!-- Dropzone for Document 2 -->
+                    <div onclick="$('#manual-doc2-file').click()" class="border-2 border-dashed border-slate-700 hover:border-sky-500 bg-slate-900/60 rounded-lg p-3 text-center cursor-pointer transition">
+                      <input type="file" id="manual-doc2-file" accept=".pdf,.png,.jpg,.jpeg" class="hidden" />
+                      <i class="fa-solid fa-file-invoice text-sky-400 text-lg mb-1"></i>
+                      <div id="doc2-upload-prompt" class="text-[11px] text-slate-300">
+                        <span class="text-sky-400 font-semibold underline">Click to choose bill / statement</span> or drag &amp; drop
+                      </div>
+                      <div id="doc2-file-info" class="text-[10px] text-slate-500 mt-0.5">PDF, PNG, JPG (Dated &le; 3 months) &le; 10MB</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Pre-Flight Action Controls -->
+                <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-800">
+                  <button type="button" id="btn-validate-manual-docs" class="flex-1 px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow transition">
+                    <i class="fa-solid fa-file-circle-check"></i> Run Pre-Flight Validation Check
+                  </button>
+                  <button type="button" id="btn-upload-server-docs" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 font-semibold border border-slate-700 text-xs flex items-center justify-center gap-1.5 transition">
+                    <i class="fa-solid fa-hard-drive"></i> Save Proofs to Server Storage
+                  </button>
+                </div>
+
+                <!-- Pre-Flight Live Report Box -->
+                <div id="manual-docs-result" class="hidden text-[11px] font-mono rounded-lg p-2.5"></div>
+              </div>
+
+              <!-- Step 3: Final Step: Receive Verification Code & Meta Submission -->
+              <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 space-y-2">
+                <div class="flex items-center gap-2">
+                  <div class="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs font-bold">3</div>
+                  <div class="font-semibold text-white">Step 3: Final Step &mdash; Receive Verification Code &amp; Submit</div>
+                </div>
+                <p class="text-slate-300 text-[11px] pl-8">
+                  Choose SMS or Automated Voice Call to <b class="text-white">+91 77957 83535</b>. Enter the 6-digit confirmation code in Meta Security Centre to complete submission.
+                </p>
+                <div class="pt-1 pl-8 flex flex-wrap items-center gap-2">
+                  <a href="https://business.facebook.com/settings/security" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs inline-flex items-center gap-1.5 shadow transition">
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i> Open Meta Security Centre to Upload &amp; Submit ↗
+                  </a>
+                  <a href="https://business.facebook.com/settings/info" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-lg text-xs inline-flex items-center gap-1 transition">
+                    <i class="fa-solid fa-circle-info"></i> View Meta Business Info ↗
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Direct Meta Links Quick Grid -->
+        <div class="bg-slate-950/40 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <span class="text-slate-400 text-[11px]">Quick Shortcuts to Meta Admin Panels:</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <a href="https://business.facebook.com/settings/security" target="_blank" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 rounded text-[11px] flex items-center gap-1">
+              <i class="fa-solid fa-shield-halved"></i> Security Centre ↗
+            </a>
+            <a href="https://business.facebook.com/settings/info" target="_blank" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded text-[11px] flex items-center gap-1">
+              <i class="fa-solid fa-circle-info"></i> Business Info ↗
+            </a>
+            <a href="https://business.facebook.com/settings/owned-domains" target="_blank" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded text-[11px] flex items-center gap-1">
+              <i class="fa-solid fa-globe"></i> Domains ↗
+            </a>
+            <a href="https://business.facebook.com/settings/whatsapp-business-accounts" target="_blank" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 rounded text-[11px] flex items-center gap-1">
+              <i class="fa-brands fa-whatsapp"></i> WhatsApp Accounts ↗
+            </a>
+            <a href="https://business.facebook.com/settings/pages" target="_blank" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-blue-300 border border-slate-700 rounded text-[11px] flex items-center gap-1">
+              <i class="fa-brands fa-facebook"></i> Facebook Pages ↗
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+    <!-- Templates -->
+    <section data-panel="templates" class="space-y-4 hidden">
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="tpl-refresh" class="text-sm bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg">Refresh from AiSensy</button>
+        <button id="tpl-create-core" class="text-sm bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg">Create missing Core templates</button>
+        <button id="tpl-create-all" class="text-sm bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg">Create all missing</button>
+        <span id="tpl-fetched" class="text-xs text-slate-500"></span>
+      </div>
+      <p class="text-xs text-slate-400">"Create" submits the engine's draft wording to AiSensy, which sends it to Meta for approval (status PENDING, usually minutes to a few hours). Templates that already exist are never overwritten. To change which template a step uses, go to the Editor tab.</p>
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl overflow-x-auto">
+        <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="font-semibold text-white text-sm">Template for each step</div>
+          <div id="aisensy-ready" class="text-xs text-slate-400"></div>
+        </div>
+        <table class="w-full text-sm">
+          <thead class="text-slate-400 text-xs"><tr><th>WF</th><th>Template</th><th>API campaign name</th><th>Variables</th><th>Status</th><th></th></tr></thead>
+          <tbody id="aisensy-needed"></tbody>
+        </table>
+      </div>
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl overflow-x-auto">
+        <div class="px-4 py-3 font-semibold text-white text-sm">All templates in your AiSensy account <span id="tpl-count" class="text-slate-400 font-normal"></span></div>
+        <table class="w-full text-sm">
+          <thead class="text-slate-400 text-xs"><tr><th>Name</th><th>Status</th><th>Category</th><th>Variables</th><th>Buttons</th><th>Used by</th><th></th></tr></thead>
+          <tbody id="aisensy-templates"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Webinars -->
+    <section data-panel="webinars" class="space-y-4 hidden">
+      <!-- Automated Zoom Webhook Notice & Custom Meeting URL -->
+      <div class="bg-blue-950/40 border border-blue-800/60 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center text-sm font-bold">
+            <i class="fa-solid fa-video"></i>
+          </div>
+          <div>
+            <div class="font-bold text-white flex items-center gap-2">
+              Automated Zoom Attendance Webhook Active
+              <span class="bg-blue-900/80 text-blue-300 text-[10px] px-2 py-0.5 rounded border border-blue-700 font-mono">/api/webhooks/zoom</span>
+            </div>
+            <div class="text-slate-400 text-[11px] mt-0.5">
+              Zoom automatically marks participants as <b>ATTENDED</b> in real time. Default meeting: <a href="https://us02web.zoom.us/j/89441202818" target="_blank" class="text-blue-300 underline font-mono">#89441202818</a>
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-quick-zoom-link" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow transition flex items-center gap-1.5">
+            <i class="fa-solid fa-link"></i> Apply Zoom Link to All Sessions
+          </button>
+        </div>
+      </div>
+      <p class="text-xs text-slate-400">Sessions are created automatically from each stream's schedule. After a webinar: paste attendee numbers or let Zoom Webhook record attendance automatically.</p>
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="text-slate-400 text-xs"><tr><th>Stream</th><th>When (IST)</th><th>Status</th><th>Registered</th><th>Attended</th><th>Join link</th><th>Actions</th></tr></thead>
+          <tbody id="sessions-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Leads -->
+    <section data-panel="leads" class="space-y-4 hidden">
+      <div class="flex flex-wrap gap-2 text-sm">
+        <input id="lead-q" placeholder="Search name or phone" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5" />
+        <select id="lead-stream" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5">
+          <option value="">All streams</option><option>FRESHER</option><option>EXPERIENCED</option><option>SENIOR</option>
+        </select>
+        <select id="lead-status" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5">
+          <option value="">All statuses</option><option>NEW</option><option>QUALIFYING</option><option>QUALIFIED</option><option>REGISTERED</option>
+          <option>ATTENDED_NOT_ENROLLED</option><option>NO_SHOW</option><option>ENROLLED</option>
+        </select>
+        <button id="lead-search" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg">Search</button>
+      </div>
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="text-slate-400 text-xs"><tr><th>Name</th><th>Phone</th><th>Stream</th><th>Status</th><th>Source</th><th>Flags</th><th>Updated</th></tr></thead>
+          <tbody id="leads-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Contacts & Audience Catalog -->
+    <section data-panel="contacts" class="space-y-4 hidden">
+      <!-- Header Banner / Stats -->
+      <div class="bg-gradient-to-r from-slate-900 via-slate-900/90 to-emerald-950/40 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 class="text-base font-semibold text-white flex items-center gap-2">
+            <i class="fa-solid fa-address-book text-emerald-400"></i>
+            Contacts &amp; Custom Audience Catalog
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Manage your verified contact lists, import CSVs, sync with AiSensy CRM leads, and export directly into Meta Custom Audiences.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <div class="bg-slate-800/80 border border-slate-700/80 rounded-lg px-3 py-1.5 flex items-center gap-2">
+            <span class="text-slate-400">Total Contacts:</span>
+            <span id="contact-stat-total" class="font-bold text-white font-mono">0</span>
+          </div>
+          <div class="bg-emerald-950/60 border border-emerald-800/80 rounded-lg px-3 py-1.5 flex items-center gap-2">
+            <i class="fa-brands fa-whatsapp text-emerald-400 text-xs"></i>
+            <span class="text-emerald-300">AiSensy Synced:</span>
+            <span id="contact-stat-aisensy" class="font-bold text-emerald-300 font-mono">0</span>
+          </div>
+          <div class="bg-purple-950/60 border border-purple-800/80 rounded-lg px-3 py-1.5 flex items-center gap-2">
+            <i class="fa-brands fa-meta text-purple-400 text-xs"></i>
+            <span class="text-purple-300">Audience Ready:</span>
+            <span id="contact-stat-audience" class="font-bold text-purple-300">Active</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Toolbar -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900/70 border border-slate-800 rounded-xl p-3">
+        <!-- Left: Primary Workflow Actions -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- 1-Click Sync 591 AiSensy Contacts -->
+          <button id="btn-sync-591" class="bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-3.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 shadow transition" title="Automatically populate 591 verified leads from AiSensy into database & register in audience catalog">
+            <i class="fa-brands fa-whatsapp text-white"></i>
+            <span>Sync 591 AiSensy Contacts</span>
+          </button>
+
+          <!-- Push to Custom Audience Catalog -->
+          <button id="btn-push-audience-catalog" class="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-medium px-3.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 shadow transition" title="Package current contacts directly into Custom Audience Catalog for Meta CTWA campaigns">
+            <i class="fa-solid fa-users-gear text-white"></i>
+            <span>Import to Custom Audience Catalog</span>
+          </button>
+
+          <!-- CSV Import (File Picker) -->
+          <label class="bg-blue-600 hover:bg-blue-500 text-white font-medium px-3.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 cursor-pointer shadow transition">
+            <i class="fa-solid fa-file-arrow-up"></i>
+            <span>Import CSV</span>
+            <input type="file" id="contact-csv-input" accept=".csv,text/csv" class="hidden" />
+          </label>
+
+          <!-- Export CSV Dropdown -->
+          <div class="relative inline-block">
+            <button id="btn-export-dropdown" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-file-arrow-down text-slate-400"></i>
+              <span>Export Contacts</span>
+              <i class="fa-solid fa-chevron-down text-[10px] ml-0.5"></i>
+            </button>
+            <div id="export-dropdown-menu" class="hidden absolute left-0 mt-1 w-52 bg-slate-900 border border-slate-700 rounded-lg shadow-xl z-20 py-1 text-xs">
+              <a href="#" id="btn-export-all-csv" class="px-3 py-2 text-slate-300 hover:bg-slate-800 hover:text-white flex items-center gap-2">
+                <i class="fa-solid fa-table text-emerald-400"></i> Full Contacts CSV
+              </a>
+              <a href="#" id="btn-export-meta-csv" class="px-3 py-2 text-slate-300 hover:bg-slate-800 hover:text-white flex items-center gap-2">
+                <i class="fa-brands fa-meta text-purple-400"></i> Meta Custom Audience CSV
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Status info or quick reload -->
+        <div class="flex items-center gap-2">
+          <button id="btn-reload-contacts" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1.5 rounded-lg border border-slate-700 flex items-center gap-1">
+            <i class="fa-solid fa-rotate-right"></i> Refresh
+          </button>
+        </div>
+      </div>
+
+      <!-- Filters & Search Bar -->
+      <div class="flex flex-wrap items-center gap-2 text-xs bg-slate-900/40 p-2 rounded-lg border border-slate-800/80">
+        <div class="relative flex-1 min-w-[200px]">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-500 text-xs"></i>
+          <input id="contact-q" placeholder="Search phone, name, email..." class="w-full bg-slate-900 border border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-white placeholder-slate-500 text-xs focus:outline-none focus:border-emerald-500" />
+        </div>
+        <select id="contact-stream" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs">
+          <option value="">All Streams</option>
+          <option value="FRESHER">Fresher</option>
+          <option value="EXPERIENCED">Experienced</option>
+          <option value="SENIOR">Senior</option>
+        </select>
+        <select id="contact-status" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs">
+          <option value="">All Statuses</option>
+          <option value="NEW">NEW</option>
+          <option value="QUALIFIED">QUALIFIED</option>
+          <option value="REGISTERED">REGISTERED</option>
+          <option value="ATTENDED_NOT_ENROLLED">ATTENDED</option>
+          <option value="ENROLLED">ENROLLED</option>
+        </select>
+        <select id="contact-source" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white text-xs">
+          <option value="">All Sources</option>
+          <option value="AISENSY_VERIFIED">AiSensy Verified</option>
+          <option value="AISENSY_IMPORT">AiSensy Import</option>
+          <option value="META_CTWA">Meta CTWA</option>
+          <option value="CSV_IMPORT">CSV Import</option>
+        </select>
+        <button id="contact-filter-btn" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg text-xs">Filter</button>
+        <button id="contact-filter-reset" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1.5 rounded-lg text-xs">Reset</button>
+      </div>
+
+      <!-- Contacts Table -->
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl overflow-x-auto shadow-sm">
+        <table class="w-full text-sm text-left">
+          <thead class="text-slate-400 text-xs uppercase bg-slate-950/50 border-b border-slate-800">
+            <tr>
+              <th class="py-2.5 px-3">Phone Number</th>
+              <th class="py-2.5 px-3">Full Name</th>
+              <th class="py-2.5 px-3">Email Address</th>
+              <th class="py-2.5 px-3">Stream</th>
+              <th class="py-2.5 px-3">Status</th>
+              <th class="py-2.5 px-3">Lead Source</th>
+              <th class="py-2.5 px-3">Updated</th>
+              <th class="py-2.5 px-3 text-right">Direct Action</th>
+            </tr>
+          </thead>
+          <tbody id="contacts-table-body" class="divide-y divide-slate-800/60 font-sans text-xs">
+            <tr><td colspan="8" class="text-center py-6 text-slate-500">Loading contacts...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination / Count Footer -->
+      <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400 px-1">
+        <div id="contact-pagination-info">Showing 0 of 0 contacts</div>
+        <div class="flex items-center gap-1">
+          <button id="contact-prev-page" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 rounded-lg border border-slate-700 disabled:opacity-40 disabled:cursor-not-allowed">Previous</button>
+          <span id="contact-current-page" class="px-2 font-mono text-white">Page 1 of 1</span>
+          <button id="contact-next-page" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 rounded-lg border border-slate-700 disabled:opacity-40 disabled:cursor-not-allowed">Next</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Handoffs -->
+    <section data-panel="handoffs" class="space-y-4 hidden">
+      <p class="text-xs text-slate-400">Leads who asked for a counsellor (WF-19) or enrolled students who messaged support (WF-11). Reply to them from the AiSensy inbox, then mark them resolved.</p>
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="text-slate-400 text-xs"><tr><th>Name</th><th>Phone</th><th>Stream</th><th>Status</th><th>Last message</th><th></th></tr></thead>
+          <tbody id="handoffs-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Messages -->
+    <section data-panel="messages" class="space-y-4 hidden">
+      <div class="flex flex-wrap gap-2 text-sm">
+        <select id="msg-status" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5">
+          <option value="">All</option><option>PENDING</option><option>SENT</option><option>FAILED</option><option>SKIPPED</option><option>CANCELLED</option>
+        </select>
+        <button id="msg-refresh" class="bg-slate-800 hover:bg-slate-700 px-3 py-1.5 rounded-lg">Refresh</button>
+        <button id="dispatch-now" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg">Send due now</button>
+      </div>
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="text-slate-400 text-xs"><tr><th>Scheduled</th><th>WF</th><th>Campaign</th><th>Lead</th><th>Status</th><th>Info</th></tr></thead>
+          <tbody id="messages-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Payments & Direct UPI -->
+    <section data-panel="payments" class="space-y-6 hidden">
+      <div class="grid md:grid-cols-3 gap-4">
+        <!-- Direct UPI Card -->
+        <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white flex items-center gap-2"><i class="fa-solid fa-qrcode text-emerald-400"></i> Direct UPI (0% Fee)</span>
+            <span class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-bold">GPay / PhonePe / Paytm</span>
+          </div>
+          <div class="text-xs text-slate-400 space-y-1">
+            <div><span class="text-slate-500">UPI VPA:</span> <code id="upi-display-id" class="text-emerald-300 font-mono font-bold">recruitmenttrainingacademy@icici</code></div>
+            <div><span class="text-slate-500">Payee:</span> <span id="upi-display-name" class="text-slate-200">Recruitment Training Academy</span></div>
+            <div><span class="text-slate-500">Amount:</span> <span class="text-amber-300 font-bold">₹4,999</span></div>
+          </div>
+          <div class="pt-2 flex items-center gap-2">
+            <button id="btn-test-upi-link" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs px-3 py-1.5 rounded-lg transition font-medium flex items-center gap-1.5">
+              <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Test UPI Link
+            </button>
+            <button id="btn-show-upi-qr" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-3 py-1.5 rounded-lg border border-slate-700 transition">
+              View QR Code
+            </button>
+          </div>
+        </div>
+
+        <!-- Razorpay Webhook Card -->
+        <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white flex items-center gap-2"><i class="fa-solid fa-credit-card text-sky-400"></i> Razorpay Webhook</span>
+            <span class="text-[10px] bg-sky-950 text-sky-300 border border-sky-800 px-2 py-0.5 rounded font-bold">HMAC SHA-256</span>
+          </div>
+          <p class="text-xs text-slate-400">Set this webhook URL in Razorpay Dashboard &rarr; Settings &rarr; Webhooks:</p>
+          <div class="bg-slate-950 p-2 rounded border border-slate-800 text-[11px] font-mono text-sky-300 break-all select-all">
+            http://localhost:3005/api/webhooks/razorpay
+          </div>
+          <div class="text-[11px] text-slate-400">Secret: <span id="razorpay-status-label" class="font-mono text-slate-300">Set via Gateways or .env</span></div>
+        </div>
+
+        <!-- Zoom Webhook Card -->
+        <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-white flex items-center gap-2"><i class="fa-solid fa-video text-blue-400"></i> Zoom Auto-Attendance</span>
+            <span class="text-[10px] bg-blue-950 text-blue-300 border border-blue-800 px-2 py-0.5 rounded font-bold">Active</span>
+          </div>
+          <p class="text-xs text-slate-400">Add event subscription in Zoom Marketplace for <code>meeting.participant_joined</code>:</p>
+          <div class="bg-slate-950 p-2 rounded border border-slate-800 text-[11px] font-mono text-blue-300 break-all select-all">
+            http://localhost:3005/api/webhooks/zoom
+          </div>
+          <div class="text-[11px] text-slate-400">Default URL: <a href="https://us02web.zoom.us/j/89441202818" target="_blank" class="text-blue-400 underline">Meeting #89441202818</a></div>
+        </div>
+      </div>
+
+      <!-- Pending UPI Payments Queue -->
+      <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="font-bold text-white text-base flex items-center gap-2">
+              <i class="fa-solid fa-clock-rotate-left text-amber-400"></i> Direct UPI Payments Queue
+            </h3>
+            <p class="text-xs text-slate-400 mt-0.5">Students who paid via GPay, PhonePe, or Paytm and submitted their 12-digit UTR.</p>
+          </div>
+          <button id="btn-refresh-upi" class="bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 px-3 py-1.5 rounded-lg border border-slate-700 transition">
+            <i class="fa-solid fa-arrows-rotate mr-1"></i> Refresh Queue
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead class="text-slate-400 text-xs">
+              <tr>
+                <th>Submitted</th>
+                <th>Student / Phone</th>
+                <th>App</th>
+                <th>UTR / Txn Ref</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="upi-pending-body">
+              <tr><td colspan="7" class="text-center text-slate-500 py-6">Loading UPI submissions...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tools -->
+    <section data-panel="tools" class="grid md:grid-cols-3 gap-4 hidden">
+      <form id="sim-form" class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-3 text-sm">
+        <div class="font-semibold text-white">Simulate a WhatsApp message</div>
+        <p class="text-xs text-slate-400">Runs through the same workflow as a real AiSensy webhook.</p>
+        <p id="sim-live-warning" class="hidden text-xs text-amber-300">AiSensy is LIVE: real WhatsApp messages will be sent to this number. Use your own number.</p>
+        <input name="phone" required placeholder="Phone, e.g. 91XXXXXXXXXX" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
+        <input name="name" placeholder="Name (optional)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
+        <textarea name="text" rows="3" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5">Hi, I am interested in joining the HR Fresher Webinar. Please register me!</textarea>
+        <button class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg">Send</button>
+        <pre id="sim-result" class="text-xs text-slate-400 whitespace-pre-wrap"></pre>
+      </form>
+      <form id="enroll-form" class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-3 text-sm">
+        <div class="font-semibold text-white">Record an enrollment (WF-14)</div>
+        <p class="text-xs text-slate-400">For payments not sent by the payment webhook. Starts onboarding (WF-15 to WF-17).</p>
+        <input name="phone" placeholder="Phone" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
+        <input name="name" placeholder="Name" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
+        <input name="amount" placeholder="Amount (INR)" value="4999" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
+        <input name="payment_ref" placeholder="Payment reference" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
+        <button class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg">Enroll</button>
+      </form>
+      <form id="meta-form" class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-3 text-sm">
+        <div class="font-semibold text-white">Meta CTWA campaign setup</div>
+        <p class="text-xs text-slate-400">Creates a paused campaign with 3 ad sets (Freshers, Experienced TA, Senior). Add creatives in Ads Manager, then copy the ad set IDs into .env.</p>
+        <input name="campaignName" value="RTA_CTWA_Webinar_Funnel" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
+        <input name="dailyBudget" placeholder="Daily budget per ad set (INR)" value="500" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
+        <button class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg">Create (paused)</button>
+        <pre id="meta-result" class="text-xs text-slate-400 whitespace-pre-wrap"></pre>
+      </form>
+    </section>
+  </main>
+
+  <!-- Lead detail drawer -->
+  <div id="drawer" class="fixed inset-0 z-50 hidden">
+    <div data-close class="absolute inset-0 bg-black/60"></div>
+    <aside class="absolute right-0 top-0 h-full w-full max-w-xl bg-slate-950 border-l border-slate-800 overflow-y-auto p-5 text-sm" id="drawer-body"></aside>
+  </div>
+
+  <!-- Template preview -->
+  <div id="tpl-dialog" class="fixed inset-0 z-50 hidden">
+    <div data-close class="absolute inset-0 bg-black/60"></div>
+    <div class="absolute left-1/2 top-16 -translate-x-1/2 w-[calc(100%-2rem)] max-w-lg max-h-[80vh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-xl p-5 text-sm" id="tpl-body"></div>
+  </div>
+
+  <!-- Attendance dialog -->
+  <div id="att-dialog" class="fixed inset-0 z-50 hidden">
+    <div data-close class="absolute inset-0 bg-black/60"></div>
+    <div class="absolute left-1/2 top-24 -translate-x-1/2 w-[calc(100%-2rem)] max-w-md bg-slate-900 border border-slate-700 rounded-xl p-5 space-y-3 text-sm">
+      <div class="font-semibold text-white">Upload attendance</div>
+      <p class="text-xs text-slate-400">Paste attendee phone numbers from your Zoom/Meet report, one per line or comma-separated.</p>
+      <textarea id="att-phones" rows="8" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2"></textarea>
+      <div class="flex gap-2 justify-end">
+        <button data-close class="bg-slate-800 px-3 py-1.5 rounded-lg">Cancel</button>
+        <button id="att-save" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg">Save attendance</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Workflow preview dialog -->
+  <div id="wf-dialog" class="fixed inset-0 z-50 hidden">
+    <div data-close class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
+    <div class="absolute left-1/2 top-10 -translate-x-1/2 w-[calc(100%-2rem)] max-w-2xl max-h-[85vh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-2xl p-6 text-sm shadow-2xl space-y-4 custom-scrollbar" id="wf-dialog-body"></div>
+  </div>
+
+  <!-- Demo Campaign Test Dialog (Run to 1-2 WhatsApp Numbers) -->
+  <div id="ads-demo-dialog" class="fixed inset-0 z-50 hidden">
+    <div data-close class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
+    <div class="absolute left-1/2 top-8 -translate-x-1/2 w-[calc(100%-2rem)] max-w-2xl max-h-[90vh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-2xl p-6 text-sm shadow-2xl space-y-4 custom-scrollbar" id="ads-demo-body"></div>
+  </div>
+
+  <!-- Edit Custom & Lookalike Audience Dialog -->
+  <div id="ads-aud-edit-dialog" class="fixed inset-0 z-50 hidden">
+    <div data-close class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
+    <div class="absolute left-1/2 top-10 -translate-x-1/2 w-[calc(100%-2rem)] max-w-xl max-h-[90vh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-2xl p-6 text-sm shadow-2xl space-y-4 custom-scrollbar" id="ads-aud-edit-body"></div>
+  </div>
+
+  <!-- Create / Edit Campaign Ad Dialog -->
+  <div id="ads-camp-edit-dialog" class="fixed inset-0 z-50 hidden">
+    <div data-close class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
+    <div class="absolute left-1/2 top-4 sm:top-8 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-3xl max-h-[92vh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-2xl p-5 sm:p-6 text-sm shadow-2xl space-y-4 custom-scrollbar" id="ads-camp-edit-body"></div>
+  </div>
+
+  <!-- Masterclass Creative Poster Designer Dialog -->
+  <div id="ads-poster-dialog" class="fixed inset-0 z-50 hidden">
+    <div data-close class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
+    <div class="absolute left-1/2 top-4 sm:top-8 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-4xl max-h-[92vh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-2xl p-5 sm:p-6 text-sm shadow-2xl space-y-4 custom-scrollbar" id="ads-poster-dialog-body"></div>
+  </div>
+
+  <!-- Full Icebreakers & Workflow Mappings Matrix Dialog -->
+  <div id="ads-mappings-dialog" class="fixed inset-0 z-50 hidden">
+    <div data-close class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
+    <div class="absolute left-1/2 top-4 sm:top-8 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-4xl max-h-[92vh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-2xl p-5 sm:p-6 text-sm shadow-2xl space-y-4 custom-scrollbar" id="ads-mappings-dialog-body"></div>
+  </div>
+
+  <!-- Meta Ad Placement Live Feed Preview Dialog (Instagram & Facebook) -->
+  <div id="ads-placement-preview-dialog" class="fixed inset-0 z-50 hidden">
+    <div data-close class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
+    <div class="absolute left-1/2 top-4 sm:top-8 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-4xl max-h-[92vh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-2xl p-5 sm:p-6 text-sm shadow-2xl space-y-4 custom-scrollbar" id="ads-placement-preview-body"></div>
+  </div>
+
+  <script src="/editor.js"></script>
+  <script src="/ads.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>
