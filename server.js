@@ -93,6 +93,11 @@ for (const page of ['/login', '/login.html', '/auth']) {
   app.get(page, sendVersionedHtml('login.html'));
 }
 
+// 6. Project Gap Analysis & Engineering Roadmap Hub (v0.7.0)
+for (const page of ['/roadmap', '/roadmap.html', '/gap-analysis']) {
+  app.get(page, sendVersionedHtml('roadmap.html'));
+}
+
 // no-cache: browsers re-check dashboard files on every load, so updates show up after a refresh.
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));

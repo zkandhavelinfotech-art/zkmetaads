@@ -96,6 +96,12 @@
             <span class="hidden md:inline">Super Admin</span>
           </a>
 
+          <!-- Project Gap Analysis & Roadmap Matrix Link -->
+          <a href="/roadmap.html" target="_blank" class="text-xs bg-blue-950/80 hover:bg-blue-900 border border-blue-800/80 text-sky-300 hover:text-white px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-semibold transition shadow-sm" title="Open Full Interactive Gap Analysis & Roadmap Matrix">
+            <i class="fa-solid fa-list-check text-sky-400 text-xs"></i>
+            <span class="hidden md:inline">Gap Analysis &amp; Roadmap</span>
+          </a>
+
           <!-- Admin Token Settings Popover -->
           <div class="relative inline-block">
             <button id="btn-token-dropdown" type="button" class="text-xs bg-[#0b1217] hover:bg-[#131d24] border border-[#162129] text-slate-300 px-2.5 py-1.5 rounded-lg flex items-center gap-1.5 transition" title="Admin Token Credentials">
@@ -212,6 +218,11 @@
             <button data-tab="tools" class="tab-btn" title="Simulators, diagnostics & database downloads">
               <i class="fa-solid fa-sliders text-slate-400"></i>
               <span>Tools</span>
+            </button>
+            <button data-tab="roadmap" class="tab-btn text-sky-300 font-semibold" title="Project Gap Analysis & Engineering Roadmap Matrix">
+              <i class="fa-solid fa-list-check text-sky-400"></i>
+              <span>Roadmap</span>
+              <span class="ml-0.5 text-[9px] bg-blue-950 text-blue-300 px-1.5 py-0.2 rounded-full border border-blue-800 font-mono">v0.7.0</span>
             </button>
           </div>
         </nav>
@@ -1553,6 +1564,33 @@
         <button class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg">Create (paused)</button>
         <pre id="meta-result" class="text-xs text-slate-400 whitespace-pre-wrap"></pre>
       </form>
+    </section>
+
+    <!-- Gap Analysis & Roadmap Matrix Panel (Roadmap v0.7.0) -->
+    <section data-panel="roadmap" class="space-y-4 hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900/80 border border-slate-800 rounded-xl p-3 shadow-md">
+        <div class="flex items-center gap-2.5">
+          <div class="w-7 h-7 rounded-lg bg-blue-500/20 text-sky-400 flex items-center justify-center text-xs border border-blue-500/30">
+            <i class="fa-solid fa-list-check"></i>
+          </div>
+          <div>
+            <div class="font-bold text-white text-xs flex items-center gap-2">
+              Project Gap Analysis &amp; Delivery Roadmap
+              <span class="text-[9px] bg-blue-950 text-blue-300 px-2 py-0.5 rounded font-mono border border-blue-800 font-bold">RELEASE v0.7.0 ACTIVE</span>
+            </div>
+            <div class="text-[11px] text-slate-400">Real-time status of all 6 core subsystems across RTA Funnel Engine</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="/roadmap.html" target="_blank" class="text-xs bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-800/80 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition font-semibold">
+            <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
+            <span>Open Dedicated Roadmap Hub</span>
+          </a>
+        </div>
+      </div>
+      <div class="rounded-2xl overflow-hidden border border-slate-800 shadow-2xl bg-slate-950">
+        <iframe src="/roadmap.html" class="w-full h-[82vh] border-0" title="Project Gap Analysis & Engineering Roadmap"></iframe>
+      </div>
     </section>
   </main>
 
