@@ -2030,6 +2030,19 @@ async function loadContacts(page = 1) {
       if ($('#contact-stat-aisensy')) $('#contact-stat-aisensy').textContent = (data.summary.aisensy || 0).toLocaleString();
     }
 
+    // Update CAPI & Live Audience Engine stats (v0.7.0)
+    try {
+      const gw = await api('/api/admin/gateways');
+      if (gw?.meta) {
+        if ($('#capi-card-pixel')) $('#capi-card-pixel').textContent = gw.meta.pixelId || (gw.meta.hasPixel ? 'Pixel Configured' : 'Set META_PIXEL_ID');
+        if ($('#capi-card-act')) $('#capi-card-act').textContent = gw.meta.adAccountId || 'act_1637592700812268';
+      }
+      const capiEvents = await api('/api/admin/gateways/capi-events?limit=10').catch(() => []);
+      if ($('#capi-card-events') && Array.isArray(capiEvents)) {
+        $('#capi-card-events').textContent = `${capiEvents.length} Recent Events`;
+      }
+    } catch (e) {}
+
     // Render table rows
     if (!contacts.length) {
       tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-slate-500">
@@ -2139,6 +2152,84 @@ if (btnPushAudience) {
     } finally {
       btnPushAudience.disabled = false;
       btnPushAudience.innerHTML = oldHtml;
+    }
+  };
+}
+
+// 1-Click Direct Meta Custom Audience Sync via Graph API (Roadmap v0.7.0)
+const btnSyncMetaGraphAudience = $('#btn-sync-meta-graph-audience');
+const capiFeedback = $('#capi-sync-feedback');
+if (btnSyncMetaGraphAudience) {
+  btnSyncMetaGraphAudience.onclick = async () => {
+    btnSyncMetaGraphAudience.disabled = true;
+    const oldHtml = btnSyncMetaGraphAudience.innerHTML;
+    btnSyncMetaGraphAudience.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-sky-300"></i> Hashing & Syncing to Meta...';
+    if (capiFeedback) capiFeedback.classList.add('hidden');
+    try {
+      const res = await api('/api/admin/gateways/sync-custom-audience', {
+        method: 'POST',
+        body: {
+          audienceName: 'AiSensy & Engine Verified Leads (591 Contacts)',
+          description: 'Auto-hashed SHA-256 audience from active contacts catalog for live Lookalike targeting',
+        },
+      });
+      toast(`Meta Custom Audience Synced: ${res.metrics?.validHashed || 0} leads hashed & pushed!`);
+      if (capiFeedback) {
+        capiFeedback.className = 'rounded-lg p-3 text-[11px] font-mono bg-blue-950/80 border border-blue-700/60 text-blue-200 block space-y-1';
+        capiFeedback.innerHTML = `
+          <div class="font-bold text-white flex items-center justify-between">
+            <span class="flex items-center gap-1.5"><i class="fa-brands fa-meta text-sky-400"></i> Meta Graph Sync Success</span>
+            <span class="text-[10px] bg-blue-900 px-2 py-0.5 rounded text-sky-300">${res.metrics?.simulated ? 'SIMULATED MODE' : 'LIVE GRAPH API'}</span>
+          </div>
+          <div>Audience Name: <strong class="text-white">${esc(res.audience?.name)}</strong> (ID: <code>${esc(res.audience?.id)}</code>)</div>
+          <div>Hashed Contacts: <strong class="text-emerald-300">${res.metrics?.validHashed}</strong> / ${res.metrics?.totalContacts} total (${res.metrics?.batches} batch payload)</div>
+          <div class="text-[10px] text-slate-400">Schema: SHA-256(phone), SHA-256(first_name), SHA-256(email) &bull; Ready for Meta Lookalike Audience generation</div>
+        `;
+      }
+      if (typeof adsLoadAudiences === 'function') {
+        await adsLoadAudiences(true);
+      }
+      await loadContacts(contactsPage);
+    } catch (err) {
+      toast(`Meta Audience sync failed: ${err.message}`, false);
+      if (capiFeedback) {
+        capiFeedback.className = 'rounded-lg p-3 text-[11px] font-mono bg-red-950/80 border border-red-700/60 text-red-200 block';
+        capiFeedback.textContent = `Sync Error: ${err.message}`;
+      }
+    } finally {
+      btnSyncMetaGraphAudience.disabled = false;
+      btnSyncMetaGraphAudience.innerHTML = oldHtml;
+    }
+  };
+}
+
+// Meta Conversions API (CAPI) Test Ping Button (Roadmap v0.7.0)
+const btnTestCapiPing = $('#btn-test-capi-ping');
+if (btnTestCapiPing) {
+  btnTestCapiPing.onclick = async () => {
+    btnTestCapiPing.disabled = true;
+    const oldHtml = btnTestCapiPing.innerHTML;
+    btnTestCapiPing.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Pinging...';
+    try {
+      const res = await api('/api/admin/gateways/test-capi', { method: 'POST' });
+      toast(`CAPI Event Dispatched: ${res.status || 'OK'}`);
+      if (capiFeedback) {
+        capiFeedback.className = 'rounded-lg p-3 text-[11px] font-mono bg-slate-950 border border-emerald-700/60 text-emerald-200 block space-y-1';
+        capiFeedback.innerHTML = `
+          <div class="font-bold text-white flex items-center justify-between">
+            <span class="flex items-center gap-1.5"><i class="fa-solid fa-satellite-dish text-emerald-400"></i> Server-Side CAPI Ping</span>
+            <span class="text-[10px] bg-emerald-950 border border-emerald-800 px-2 py-0.5 rounded text-emerald-300">${res.status}</span>
+          </div>
+          <div>Pixel / Dataset ID: <code>${esc(res.pixelId || 'N/A')}</code> &bull; Event: <strong>${esc(res.eventName || 'Lead')}</strong></div>
+          <div>Payload: Phone SHA-256: <code>${esc((res.payload?.userData?.ph || [''])[0]?.slice(0, 16))}...</code> &bull; Email SHA-256: <code>${esc((res.payload?.userData?.em || [''])[0]?.slice(0, 16))}...</code></div>
+        `;
+      }
+      await loadContacts(contactsPage);
+    } catch (err) {
+      toast(`CAPI Test Ping failed: ${err.message}`, false);
+    } finally {
+      btnTestCapiPing.disabled = false;
+      btnTestCapiPing.innerHTML = oldHtml;
     }
   };
 }

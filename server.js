@@ -6,6 +6,7 @@ const path = require('path');
 const db = require('./db');
 const config = require('./config');
 const meta = require('./lib/meta');
+const capi = require('./lib/capi');
 const aisensy = require('./lib/aisensy');
 const zkwaconnect = require('./lib/zkwaconnect');
 const gateways = require('./lib/gateways');
@@ -1362,6 +1363,24 @@ admin.post('/gateways', handle((req) => gateways.saveSettings(req.body || {})));
 admin.post('/gateways/test-aisensy', handle((req) => gateways.testAiSensy(req.body || {})));
 admin.post('/gateways/test-zkwaconnect', handle((req) => gateways.testZkwaConnect(req.body || {})));
 admin.post('/gateways/test-meta', handle((req) => gateways.testMeta(req.body || {})));
+admin.post('/gateways/test-capi', handle((req) => capi.testCapiConnection(req.body || {})));
+admin.get('/gateways/capi-events', handle((req) => capi.listRecentEvents({ tenantId: req.tenantId || 'rta', limit: req.query.limit || 50 })));
+admin.get('/gateways/meta-audiences', handle(() => meta.listCustomAudiences()));
+admin.post('/gateways/sync-custom-audience', handle(async (req) => {
+  const tenantId = req.tenantId || 'rta';
+  const body = req.body || {};
+  let contactsList = body.contacts;
+  if (!contactsList || !contactsList.length) {
+    const listRes = await contacts.listContacts({ tenantId, limit: 10000 });
+    contactsList = listRes.contacts || [];
+  }
+  return meta.syncContactsToCustomAudience({
+    audienceId: body.audienceId,
+    audienceName: body.audienceName,
+    contacts: contactsList,
+    tenantId,
+  });
+}));
 admin.get('/gateways/meta/wabas', handle((req) => meta.fetchConnectedWabas(req.query || {})));
 admin.get('/gateways/meta/verification', handle((req) => gateways.checkMetaVerification(req.query || {})));
 admin.post('/gateways/meta/check-domain', handle((req) => gateways.checkDomainDns(req.body || {})));
@@ -1444,6 +1463,24 @@ superadmin.post('/gateways', handle((req) => gateways.saveSettings(req.body || {
 superadmin.post('/gateways/test-aisensy', handle((req) => gateways.testAiSensy(req.body || {})));
 superadmin.post('/gateways/test-zkwaconnect', handle((req) => gateways.testZkwaConnect(req.body || {})));
 superadmin.post('/gateways/test-meta', handle((req) => gateways.testMeta(req.body || {})));
+superadmin.post('/gateways/test-capi', handle((req) => capi.testCapiConnection(req.body || {})));
+superadmin.get('/gateways/capi-events', handle((req) => capi.listRecentEvents({ tenantId: req.tenantId || 'rta', limit: req.query.limit || 50 })));
+superadmin.get('/gateways/meta-audiences', handle(() => meta.listCustomAudiences()));
+superadmin.post('/gateways/sync-custom-audience', handle(async (req) => {
+  const tenantId = req.tenantId || 'rta';
+  const body = req.body || {};
+  let contactsList = body.contacts;
+  if (!contactsList || !contactsList.length) {
+    const listRes = await contacts.listContacts({ tenantId, limit: 10000 });
+    contactsList = listRes.contacts || [];
+  }
+  return meta.syncContactsToCustomAudience({
+    audienceId: body.audienceId,
+    audienceName: body.audienceName,
+    contacts: contactsList,
+    tenantId,
+  });
+}));
 superadmin.get('/gateways/meta/wabas', handle((req) => meta.fetchConnectedWabas(req.query || {})));
 superadmin.get('/gateways/meta/verification', handle((req) => gateways.checkMetaVerification(req.query || {})));
 superadmin.post('/gateways/meta/check-domain', handle((req) => gateways.checkDomainDns(req.body || {})));

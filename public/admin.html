@@ -1260,6 +1260,12 @@
             <span>Sync 591 AiSensy Contacts</span>
           </button>
 
+          <!-- 1-Click Direct Meta Custom Audience Sync (Roadmap v0.7.0) -->
+          <button id="btn-sync-meta-graph-audience" class="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold px-3.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 shadow-md shadow-blue-950/60 transition" title="Directly hash & push all verified leads into Meta Graph API Custom Audience for live Lookalike targeting">
+            <i class="fa-brands fa-meta text-sky-200"></i>
+            <span>1-Click Sync to Meta Audience</span>
+          </button>
+
           <!-- Push to Custom Audience Catalog -->
           <button id="btn-push-audience-catalog" class="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-medium px-3.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 shadow transition" title="Package current contacts directly into Custom Audience Catalog for Meta CTWA campaigns">
             <i class="fa-solid fa-users-gear text-white"></i>
@@ -1296,6 +1302,48 @@
           <button id="btn-reload-contacts" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1.5 rounded-lg border border-slate-700 flex items-center gap-1">
             <i class="fa-solid fa-rotate-right"></i> Refresh
           </button>
+        </div>
+      </div>
+
+      <!-- Meta Conversions API (CAPI) & Live Audience Engine Card (Roadmap v0.7.0) -->
+      <div id="meta-capi-live-card" class="bg-slate-900/80 border border-blue-900/60 rounded-xl p-4 shadow space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-2.5">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center text-sm border border-blue-500/30">
+              <i class="fa-brands fa-meta"></i>
+            </div>
+            <div>
+              <div class="font-bold text-white text-xs flex items-center gap-2">
+                Meta Conversions API (CAPI) &amp; Live Audience Engine
+                <span id="meta-capi-status-badge" class="text-[9px] bg-blue-950 text-blue-300 px-2 py-0.5 rounded font-mono border border-blue-800 font-bold">READY (v0.7.0)</span>
+              </div>
+              <div class="text-[11px] text-slate-400">Server-Side Pixel Tracking (Lead, CompleteRegistration, Purchase) &amp; Direct Audience Graph Sync</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-test-capi-ping" class="text-xs bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-800 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-satellite-dish"></i> Test CAPI Ping
+            </button>
+          </div>
+        </div>
+        <div id="capi-sync-feedback" class="hidden rounded-lg p-2.5 text-[11px] font-mono"></div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800">
+            <div class="text-[10px] text-slate-400">Target Pixel / Dataset ID</div>
+            <div id="capi-card-pixel" class="font-mono text-white text-[11px] font-semibold mt-0.5 truncate">Not configured</div>
+          </div>
+          <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800">
+            <div class="text-[10px] text-slate-400">Active Ad Account</div>
+            <div id="capi-card-act" class="font-mono text-sky-300 text-[11px] font-semibold mt-0.5 truncate">act_1637592700812268</div>
+          </div>
+          <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800">
+            <div class="text-[10px] text-slate-400">Recent Server Events</div>
+            <div id="capi-card-events" class="font-mono text-emerald-400 text-[11px] font-bold mt-0.5">0 Tracked</div>
+          </div>
+          <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800">
+            <div class="text-[10px] text-slate-400">Audience Hash Schema</div>
+            <div class="font-mono text-purple-300 text-[11px] font-semibold mt-0.5">SHA-256 (Phone, FN, Email)</div>
+          </div>
         </div>
       </div>
 
