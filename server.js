@@ -25,8 +25,11 @@ const payments = require('./lib/payments');
 const auth = require('./lib/auth');
 const tenants = require('./lib/tenants');
 const lms = require('./lib/lms');
+const gsheets = require('./lib/gsheets');
+const audio = require('./lib/audio');
+const catalog = require('./lib/catalog');
 
-const VERSION = '0.7.0';
+const VERSION = '0.8.0';
 const getAdminToken = () => process.env.ADMIN_TOKEN || '';
 const AISENSY_WEBHOOK_SECRET = process.env.AISENSY_WEBHOOK_SECRET || '';
 const PAYMENT_WEBHOOK_SECRET = process.env.PAYMENT_WEBHOOK_SECRET || '';
@@ -98,6 +101,28 @@ for (const page of ['/login', '/login.html', '/auth']) {
 for (const page of ['/roadmap', '/roadmap.html', '/gap-analysis']) {
   app.get(page, sendVersionedHtml('roadmap.html'));
 }
+
+// 7. Visual Workflow Builder Canvas (v0.8.0 Pillar 2)
+for (const page of ['/workflow-builder', '/workflow-builder.html', '/builder']) {
+  app.get(page, sendVersionedHtml('workflow-builder.html'));
+}
+
+// Pillar 1: Inbound Webhook from Google Sheets
+app.post('/api/webhooks/gsheets', async (req, res) => {
+  const result = await gsheets.handleInboundWebhook(req.body || {});
+  res.json(result);
+});
+
+// Pillar 4: Meta Commerce Manager XML & JSON Product Feeds
+app.get('/api/catalog/products.xml', (req, res) => {
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  res.type('application/xml').send(catalog.generateMetaCatalogXml({ baseUrl }));
+});
+
+app.get('/api/catalog/products.json', (req, res) => {
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  res.json(catalog.generateMetaCatalogJson({ baseUrl }));
+});
 
 // no-cache: browsers re-check dashboard files on every load, so updates show up after a refresh.
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
@@ -735,6 +760,24 @@ admin.post('/creatives/generate-vertical', handle((req) => {
   const svg = creatives.generateVerticalSVG(req.body || {});
   return { success: true, svg };
 }));
+
+// =============================================================================
+// Roadmap v0.8.0 4 Pillars (Pillar 1: GSheets, Pillar 3: Audio, Pillar 4: Catalog)
+// =============================================================================
+// Pillar 1: Google Sheets Live 2-Way Sync
+admin.get('/gsheets/status', handle(() => gsheets.getSettings()));
+admin.post('/gsheets/save', handle((req) => gsheets.saveSettings(req.body || {})));
+admin.post('/gsheets/sync-all', handle((req) => gsheets.syncAllToSheet({ tenantId: req.tenantId || 'rta' })));
+admin.get('/gsheets/last-sync', handle(() => gsheets.getLastSync()));
+
+// Pillar 3: Automated Counsellor Voice Note Dispatcher
+admin.get('/audio/config', handle(() => audio.getSettings()));
+admin.post('/audio/config', handle((req) => audio.saveSettings(req.body || {})));
+admin.post('/audio/test-dispatch', handle((req) => audio.dispatchVoiceNote({ ...req.body, tenantId: req.tenantId || 'rta' })));
+admin.get('/audio/logs', handle(() => audio.getRecentLogs()));
+
+// Pillar 4: Native Meta Product Catalog Integration
+admin.post('/catalog/sync-meta', handle((req) => catalog.syncCatalogToMeta(req.body || {})));
 
 // Custom / lookalike audiences for the ad plan dropdown: the AiSensy list saved here, plus the Meta
 // ad account's audiences when a Meta token is set (merged by audience ID).
@@ -1490,6 +1533,15 @@ superadmin.post('/creatives/generate-vertical', handle((req) => {
   const svg = creatives.generateVerticalSVG(req.body || {});
   return { success: true, svg };
 }));
+superadmin.get('/gsheets/status', handle(() => gsheets.getSettings()));
+superadmin.post('/gsheets/save', handle((req) => gsheets.saveSettings(req.body || {})));
+superadmin.post('/gsheets/sync-all', handle((req) => gsheets.syncAllToSheet({ tenantId: req.tenantId || 'rta' })));
+superadmin.get('/gsheets/last-sync', handle(() => gsheets.getLastSync()));
+superadmin.get('/audio/config', handle(() => audio.getSettings()));
+superadmin.post('/audio/config', handle((req) => audio.saveSettings(req.body || {})));
+superadmin.post('/audio/test-dispatch', handle((req) => audio.dispatchVoiceNote({ ...req.body, tenantId: req.tenantId || 'rta' })));
+superadmin.get('/audio/logs', handle(() => audio.getRecentLogs()));
+superadmin.post('/catalog/sync-meta', handle((req) => catalog.syncCatalogToMeta(req.body || {})));
 superadmin.post('/gateways/test-aisensy', handle((req) => gateways.testAiSensy(req.body || {})));
 superadmin.post('/gateways/test-zkwaconnect', handle((req) => gateways.testZkwaConnect(req.body || {})));
 superadmin.post('/gateways/test-meta', handle((req) => gateways.testMeta(req.body || {})));

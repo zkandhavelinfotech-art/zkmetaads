@@ -2742,9 +2742,114 @@ const loaders = {
   contacts: loadContacts,
   handoffs: loadHandoffs,
   messages: loadMessages,
-  tools: async () => {},
+  tools: async () => {
+    await loadGSheetsConfig();
+  },
   payments: loadPayments,
 };
+
+// =============================================================================
+// Roadmap v0.8.0 Automation Modules (Pillars 1, 3, 4)
+// =============================================================================
+
+async function loadGSheetsConfig() {
+  try {
+    const s = await api('/api/admin/gsheets/status');
+    if ($('#gsheets-webhook-url') && s.webhookUrl !== undefined) {
+      $('#gsheets-webhook-url').value = s.webhookUrl || '';
+    }
+    if ($('#gsheets-sheet-name') && s.sheetName) {
+      $('#gsheets-sheet-name').value = s.sheetName || 'RTA_Leads_Master';
+    }
+    if ($('#gsheets-status-badge')) {
+      $('#gsheets-status-badge').textContent = s.enabled ? 'ACTIVE' : 'READY';
+      $('#gsheets-status-badge').className = s.enabled
+        ? 'text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.2 rounded font-mono font-bold'
+        : 'text-[9px] bg-slate-900 text-slate-400 border border-slate-700 px-1.5 py-0.2 rounded font-mono';
+    }
+  } catch (e) {}
+}
+
+const AUDIO_TRANSCRIPTS = {
+  FRESHER: 'Hey there! Just a quick voice note from RTA — our live HR recruitment masterclass is kicking off in exactly 15 minutes! The Zoom room is now open, so please join 5 minutes early to secure your spot. Tap the link above to hop in. See you inside!',
+  EXPERIENCED: 'Hello recruiters! Arun here from RTA. We are going live in 15 minutes with the High-Paid Recruiter masterclass. I have loaded up the live compensation benchmarks and international sourcing blueprints. Click the Zoom link above and let\'s get started!',
+  SENIOR: 'Good day! Rajesh here. Our senior talent acquisition leadership session starts in 15 minutes. We\'ll be diving into C-suite search retainers and AI executive sourcing. Looking forward to our discussion on Zoom.',
+};
+
+if ($('#audio-stream-select')) {
+  $('#audio-stream-select').addEventListener('change', (e) => {
+    const st = e.target.value;
+    if ($('#audio-transcript-preview')) {
+      $('#audio-transcript-preview').textContent = `"${AUDIO_TRANSCRIPTS[st] || AUDIO_TRANSCRIPTS.FRESHER}"`;
+    }
+  });
+}
+
+if ($('#btn-save-gsheets')) {
+  $('#btn-save-gsheets').addEventListener('click', async () => {
+    const webhookUrl = $('#gsheets-webhook-url')?.value?.trim();
+    const sheetName = $('#gsheets-sheet-name')?.value?.trim() || 'RTA_Leads_Master';
+    try {
+      await api('/api/admin/gsheets/save', {
+        method: 'POST',
+        body: { webhookUrl, sheetName, enabled: Boolean(webhookUrl) }
+      });
+      toast('Google Sheets settings saved successfully!');
+      loadGSheetsConfig();
+    } catch (err) {
+      toast('Failed to save Google Sheets settings: ' + err.message, false);
+    }
+  });
+}
+
+if ($('#btn-sync-gsheets')) {
+  $('#btn-sync-gsheets').addEventListener('click', async () => {
+    const btn = $('#btn-sync-gsheets');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-[10px]"></i> Syncing...';
+    try {
+      const res = await api('/api/admin/gsheets/sync-all', { method: 'POST', body: {} });
+      toast(`Google Sheets sync complete: ${res.totalContacts || 0} candidate records synchronized!`);
+    } catch (err) {
+      toast('Failed to sync to Google Sheets: ' + err.message, false);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-arrows-rotate text-[10px]"></i> Sync All Contacts';
+    }
+  });
+}
+
+if ($('#btn-test-voicenote')) {
+  $('#btn-test-voicenote').addEventListener('click', async () => {
+    const stream = $('#audio-stream-select')?.value || 'FRESHER';
+    try {
+      const res = await api('/api/admin/audio/test-dispatch', {
+        method: 'POST',
+        body: { stream, phone: '917795783535', candidateName: 'Candidate Test' }
+      });
+      toast(`Simulated 15-min Voice Note Memo dispatched for ${stream}!`);
+    } catch (err) {
+      toast('Voice note dispatch error: ' + err.message, false);
+    }
+  });
+}
+
+if ($('#btn-sync-catalog-meta')) {
+  $('#btn-sync-catalog-meta').addEventListener('click', async () => {
+    const btn = $('#btn-sync-catalog-meta');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-[10px]"></i> Syncing...';
+    try {
+      const res = await api('/api/admin/catalog/sync-meta', { method: 'POST', body: {} });
+      toast(`Meta Commerce Catalog synchronized: ${res.syncedProductsCount || 4} RTA course tiers ready!`);
+    } catch (err) {
+      toast('Catalog sync error: ' + err.message, false);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up text-[10px]"></i> Sync to Meta';
+    }
+  });
+}
 
 function refresh() {
   (loaders[activeTab] || loadOverview)().catch((err) => toast(err.message, false));

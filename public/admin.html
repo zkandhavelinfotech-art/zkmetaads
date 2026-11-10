@@ -207,6 +207,10 @@
               <i class="fa-solid fa-diagram-project text-teal-400"></i>
               <span>Workflows</span>
             </button>
+            <a href="/workflow-builder.html" target="_blank" class="tab-btn text-teal-300 font-semibold" title="Open Visual Drag &amp; Drop Workflow Builder Canvas (v0.8.0)">
+              <i class="fa-solid fa-bezier-curve text-teal-400"></i>
+              <span>Visual Flow Builder</span>
+            </a>
             <button data-tab="editor" class="tab-btn" title="Workflow copy, reminders & schedule editor">
               <i class="fa-solid fa-pen-ruler text-slate-400"></i>
               <span>Editor</span>
@@ -675,7 +679,26 @@
 
     <!-- Workflows -->
     <section data-panel="workflows" class="space-y-4 hidden">
-      <p class="text-xs text-slate-400">The engine's workflows in execution order, with live activity and the AiSensy template each one sends. Your AiSensy flows (Flow Builder) have no API, so they are edited in the AiSensy dashboard.</p>
+      <!-- Visual Flow Builder Launch Banner (v0.8.0 Pillar 2) -->
+      <div class="bg-gradient-to-r from-teal-950/60 via-slate-900 to-emerald-950/60 border border-teal-800/60 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center text-lg border border-teal-500/30">
+            <i class="fa-solid fa-bezier-curve"></i>
+          </div>
+          <div>
+            <div class="font-extrabold text-white text-sm flex items-center gap-2">
+              <span>Visual Drag &amp; Drop Workflow Builder</span>
+              <span class="text-[9px] bg-teal-950 text-teal-300 border border-teal-800 px-2 py-0.5 rounded font-mono font-bold">NEW IN v0.8.0</span>
+            </div>
+            <div class="text-xs text-slate-400">Design, reorder, and inspect all 21 funnel stages with an interactive visual canvas.</div>
+          </div>
+        </div>
+        <a href="/workflow-builder.html" target="_blank" class="bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-500 hover:to-emerald-500 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-2 shadow-md transition">
+          <i class="fa-solid fa-up-right-from-square text-xs"></i>
+          <span>Launch Visual Canvas</span>
+        </a>
+      </div>
+      <p class="text-xs text-slate-400">The engine's workflows in execution order, with live activity and the AiSensy template each one sends.</p>
       <div id="workflows-list" class="space-y-6"></div>
     </section>
 
@@ -1881,34 +1904,150 @@
     </section>
 
     <!-- Tools -->
-    <section data-panel="tools" class="grid md:grid-cols-3 gap-4 hidden">
-      <form id="sim-form" class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-3 text-sm">
-        <div class="font-semibold text-white">Simulate a WhatsApp message</div>
-        <p class="text-xs text-slate-400">Runs through the same workflow as a real AiSensy webhook.</p>
-        <p id="sim-live-warning" class="hidden text-xs text-amber-300">AiSensy is LIVE: real WhatsApp messages will be sent to this number. Use your own number.</p>
-        <input name="phone" required placeholder="Phone, e.g. 91XXXXXXXXXX" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
-        <input name="name" placeholder="Name (optional)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
-        <textarea name="text" rows="3" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5">Hi, I am interested in joining the HR Fresher Webinar. Please register me!</textarea>
-        <button class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg">Send</button>
-        <pre id="sim-result" class="text-xs text-slate-400 whitespace-pre-wrap"></pre>
-      </form>
-      <form id="enroll-form" class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-3 text-sm">
-        <div class="font-semibold text-white">Record an enrollment (WF-14)</div>
-        <p class="text-xs text-slate-400">For payments not sent by the payment webhook. Starts onboarding (WF-15 to WF-17).</p>
-        <input name="phone" placeholder="Phone" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
-        <input name="name" placeholder="Name" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
-        <input name="amount" placeholder="Amount (INR)" value="4999" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
-        <input name="payment_ref" placeholder="Payment reference" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
-        <button class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg">Enroll</button>
-      </form>
-      <form id="meta-form" class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-3 text-sm">
-        <div class="font-semibold text-white">Meta CTWA campaign setup</div>
-        <p class="text-xs text-slate-400">Creates a paused campaign with 3 ad sets (Freshers, Experienced TA, Senior). Add creatives in Ads Manager, then copy the ad set IDs into .env.</p>
-        <input name="campaignName" value="RTA_CTWA_Webinar_Funnel" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
-        <input name="dailyBudget" placeholder="Daily budget per ad set (INR)" value="500" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
-        <button class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg">Create (paused)</button>
-        <pre id="meta-result" class="text-xs text-slate-400 whitespace-pre-wrap"></pre>
-      </form>
+    <section data-panel="tools" class="space-y-6 hidden">
+      <!-- Top Row: Simulators -->
+      <div class="grid md:grid-cols-3 gap-4">
+        <form id="sim-form" class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-3 text-sm">
+          <div class="font-semibold text-white">Simulate a WhatsApp message</div>
+          <p class="text-xs text-slate-400">Runs through the same workflow as a real AiSensy webhook.</p>
+          <p id="sim-live-warning" class="hidden text-xs text-amber-300">AiSensy is LIVE: real WhatsApp messages will be sent to this number. Use your own number.</p>
+          <input name="phone" required placeholder="Phone, e.g. 91XXXXXXXXXX" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
+          <input name="name" placeholder="Name (optional)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
+          <textarea name="text" rows="3" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5">Hi, I am interested in joining the HR Fresher Webinar. Please register me!</textarea>
+          <button class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg">Send</button>
+          <pre id="sim-result" class="text-xs text-slate-400 whitespace-pre-wrap"></pre>
+        </form>
+        <form id="enroll-form" class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-3 text-sm">
+          <div class="font-semibold text-white">Record an enrollment (WF-14)</div>
+          <p class="text-xs text-slate-400">For payments not sent by the payment webhook. Starts onboarding (WF-15 to WF-17).</p>
+          <input name="phone" placeholder="Phone" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
+          <input name="name" placeholder="Name" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
+          <input name="amount" placeholder="Amount (INR)" value="4999" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
+          <input name="payment_ref" placeholder="Payment reference" required class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
+          <button class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg">Enroll</button>
+        </form>
+        <form id="meta-form" class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-3 text-sm">
+          <div class="font-semibold text-white">Meta CTWA campaign setup</div>
+          <p class="text-xs text-slate-400">Creates a paused campaign with 3 ad sets (Freshers, Experienced TA, Senior). Add creatives in Ads Manager, then copy the ad set IDs into .env.</p>
+          <input name="campaignName" value="RTA_CTWA_Webinar_Funnel" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
+          <input name="dailyBudget" placeholder="Daily budget per ad set (INR)" value="500" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5" />
+          <button class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg">Create (paused)</button>
+          <pre id="meta-result" class="text-xs text-slate-400 whitespace-pre-wrap"></pre>
+        </form>
+      </div>
+
+      <!-- Roadmap v0.8.0 Enterprise Integrations Row (Pillars 1, 3, 4) -->
+      <div class="pt-2">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+          <div class="font-bold text-white text-sm flex items-center gap-2">
+            <i class="fa-solid fa-network-wired text-purple-400"></i>
+            <span>Roadmap v0.8.0 Automation Modules &amp; Dynamic Feeds</span>
+          </div>
+          <span class="text-[10px] bg-purple-950 text-purple-300 border border-purple-800 px-2 py-0.5 rounded font-mono font-bold">RELEASE v0.8.0 ACTIVE</span>
+        </div>
+
+        <div class="grid md:grid-cols-3 gap-4 mt-4">
+          <!-- Pillar 1: Google Sheets Live 2-Way Sync Card -->
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-3 flex flex-col justify-between shadow">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-emerald-400 text-xs flex items-center gap-1.5">
+                  <i class="fa-solid fa-table-cells"></i> Google Sheets 2-Way Sync
+                </span>
+                <span id="gsheets-status-badge" class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.2 rounded font-mono font-bold">READY</span>
+              </div>
+              <p class="text-slate-400 text-[11px] leading-relaxed">
+                Bi-directional sync of student leads, attendance, and fee payments to client Google Sheets in real-time.
+              </p>
+              <div class="space-y-1.5 text-xs pt-1">
+                <div>
+                  <label class="text-[10px] text-slate-400 block mb-0.5">Webhook / Apps Script URL:</label>
+                  <input id="gsheets-webhook-url" placeholder="https://script.google.com/macros/s/..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-slate-200 text-xs font-mono" />
+                </div>
+                <div>
+                  <label class="text-[10px] text-slate-400 block mb-0.5">Sheet Tab Name:</label>
+                  <input id="gsheets-sheet-name" value="RTA_Leads_Master" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-slate-200 text-xs font-mono" />
+                </div>
+              </div>
+            </div>
+            <div class="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
+              <button id="btn-save-gsheets" class="text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded-lg border border-slate-700">Save</button>
+              <button id="btn-sync-gsheets" class="text-[11px] bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1.5 rounded-lg flex items-center gap-1 shadow">
+                <i class="fa-solid fa-arrows-rotate text-[10px]"></i> Sync All Contacts
+              </button>
+            </div>
+          </div>
+
+          <!-- Pillar 3: Automated Counsellor Voice Note Dispatcher Card -->
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-3 flex flex-col justify-between shadow">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-rose-400 text-xs flex items-center gap-1.5">
+                  <i class="fa-solid fa-microphone-lines"></i> 15-Min Voice Note Dispatcher
+                </span>
+                <span class="text-[9px] bg-rose-950 text-rose-300 border border-rose-800 px-1.5 py-0.2 rounded font-mono font-bold">PTT AUDIO</span>
+              </div>
+              <p class="text-slate-400 text-[11px] leading-relaxed">
+                Sends personalized voice notes (<span class="font-mono text-slate-300">.opus</span> PTT) from Chief Counsellor 15 mins before webinar to skyrocket attendance.
+              </p>
+              <div class="space-y-1.5 text-xs pt-1">
+                <div>
+                  <label class="text-[10px] text-slate-400 block mb-0.5">Preview Audio Template:</label>
+                  <select id="audio-stream-select" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-white text-xs">
+                    <option value="FRESHER">Freshers: Priya Sharma (18s memo)</option>
+                    <option value="EXPERIENCED">Experienced TA: Arun Varma (22s memo)</option>
+                    <option value="SENIOR">Senior 7+: Rajesh Nair (20s memo)</option>
+                  </select>
+                </div>
+                <div class="bg-slate-950 p-2 rounded-lg border border-slate-800/80 text-[11px] text-slate-300 italic line-clamp-2" id="audio-transcript-preview">
+                  "Hey there! Just a quick voice note from RTA — our live HR recruitment masterclass is kicking off in exactly 15 minutes! Zoom room is open..."
+                </div>
+              </div>
+            </div>
+            <div class="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
+              <span class="text-[10px] text-emerald-400 font-mono"><i class="fa-solid fa-circle-check"></i> Auto-Armed</span>
+              <button id="btn-test-voicenote" class="text-[11px] bg-rose-600 hover:bg-rose-500 text-white font-bold px-3 py-1.5 rounded-lg flex items-center gap-1 shadow">
+                <i class="fa-solid fa-play text-[10px]"></i> Test Dispatch
+              </button>
+            </div>
+          </div>
+
+          <!-- Pillar 4: Native Meta Product Catalog & Advantage+ Feeds Card -->
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-3 flex flex-col justify-between shadow">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-sky-400 text-xs flex items-center gap-1.5">
+                  <i class="fa-brands fa-meta"></i> Commerce Catalog &amp; Advantage+
+                </span>
+                <span class="text-[9px] bg-sky-950 text-sky-300 border border-sky-800 px-1.5 py-0.2 rounded font-mono font-bold">4 PRODUCTS</span>
+              </div>
+              <p class="text-slate-400 text-[11px] leading-relaxed">
+                Dynamic XML/JSON feeds for Meta Commerce Manager &amp; Advantage+ Creative auto-rotation across Instagram &amp; Facebook.
+              </p>
+              <div class="space-y-1.5 text-xs pt-1">
+                <div class="flex items-center justify-between bg-slate-950 p-2 rounded-lg border border-slate-800">
+                  <span class="text-slate-300 font-mono text-[11px]">XML RSS Feed</span>
+                  <a href="/api/catalog/products.xml" target="_blank" class="text-sky-400 hover:underline text-[11px] flex items-center gap-1">
+                    <i class="fa-solid fa-rss text-[10px]"></i> View Feed
+                  </a>
+                </div>
+                <div class="flex items-center justify-between bg-slate-950 p-2 rounded-lg border border-slate-800">
+                  <span class="text-slate-300 font-mono text-[11px]">JSON Batch API</span>
+                  <a href="/api/catalog/products.json" target="_blank" class="text-sky-400 hover:underline text-[11px] flex items-center gap-1">
+                    <i class="fa-solid fa-code text-[10px]"></i> View JSON
+                  </a>
+                </div>
+              </div>
+            </div>
+            <div class="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
+              <span class="text-[10px] text-slate-400 font-mono">Commerce Ready</span>
+              <button id="btn-sync-catalog-meta" class="text-[11px] bg-sky-600 hover:bg-sky-500 text-white font-bold px-3 py-1.5 rounded-lg flex items-center gap-1 shadow">
+                <i class="fa-solid fa-cloud-arrow-up text-[10px]"></i> Sync to Meta
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- Gap Analysis & Roadmap Matrix Panel (Roadmap v0.7.0) -->

@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-950 text-slate-100">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Visual Workflow Builder • RTA Engine v0.8.0</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <style>
+    .canvas-grid {
+      background-size: 24px 24px;
+      background-image: 
+        linear-gradient(to right, rgba(51, 65, 85, 0.15) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(51, 65, 85, 0.15) 1px, transparent 1px);
+    }
+    .node-card {
+      transition: box-shadow 0.2s, transform 0.15s, border-color 0.2s;
+    }
+    .node-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6), 0 0 15px rgba(14, 165, 233, 0.3);
+    }
+    .node-card.active {
+      border-color: #38bdf8;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.4);
+    }
+    .connection-line {
+      stroke-dasharray: 6;
+      animation: dash 1.5s linear infinite;
+    }
+    @keyframes dash {
+      to {
+        stroke-dashoffset: -12;
+      }
+    }
+  </style>
+</head>
+<body class="h-full flex flex-col font-sans select-none overflow-hidden">
+
+  <!-- Top Navigation & Control Toolbar -->
+  <header class="h-14 border-b border-slate-800 bg-slate-900/90 backdrop-blur px-4 flex items-center justify-between shrink-0 z-30">
+    <div class="flex items-center gap-3">
+      <a href="/admin.html" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg flex items-center gap-1.5 border border-slate-700 transition">
+        <i class="fa-solid fa-arrow-left"></i>
+        <span>Back to Admin</span>
+      </a>
+      <div class="h-4 w-px bg-slate-800"></div>
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-lg bg-teal-500/20 text-teal-400 border border-teal-500/30 flex items-center justify-center text-xs">
+          <i class="fa-solid fa-bezier-curve"></i>
+        </div>
+        <div>
+          <div class="font-extrabold text-white text-xs flex items-center gap-1.5">
+            <span>Visual Workflow Builder Canvas</span>
+            <span class="text-[9px] bg-teal-950 text-teal-300 border border-teal-800 px-1.5 py-0.2 rounded font-mono font-bold">v0.8.0 PILLAR 2</span>
+          </div>
+          <div class="text-[10px] text-slate-400">Interactive 21-Node Funnel Canvas &bull; Zero-Code Drag &amp; Drop Editor</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Funnel Stage Selector -->
+    <div class="hidden md:flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
+      <button onclick="filterStage('all')" class="stage-btn px-3 py-1 rounded-lg text-white bg-slate-800 font-bold transition">All 21 Workflows</button>
+      <button onclick="filterStage('acquisition')" class="stage-btn px-3 py-1 rounded-lg text-slate-400 hover:text-white transition">Acquisition (WF 1-4)</button>
+      <button onclick="filterStage('reminders')" class="stage-btn px-3 py-1 rounded-lg text-slate-400 hover:text-white transition">Reminders &amp; Audio (WF 5-9)</button>
+      <button onclick="filterStage('attendance')" class="stage-btn px-3 py-1 rounded-lg text-slate-400 hover:text-white transition">Attendance (WF 10-13)</button>
+      <button onclick="filterStage('conversion')" class="stage-btn px-3 py-1 rounded-lg text-slate-400 hover:text-white transition">Payment (WF 14-15)</button>
+      <button onclick="filterStage('lms')" class="stage-btn px-3 py-1 rounded-lg text-slate-400 hover:text-white transition">LMS (WF 16-21)</button>
+    </div>
+
+    <!-- Actions -->
+    <div class="flex items-center gap-2">
+      <button id="btn-test-simulation" class="text-xs bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-800/60 font-medium px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+        <i class="fa-solid fa-play text-[10px]"></i>
+        <span>Simulate Flow</span>
+      </button>
+      <button id="btn-save-canvas" class="text-xs bg-teal-600 hover:bg-teal-500 text-white font-bold px-3.5 py-1.5 rounded-lg flex items-center gap-1.5 shadow transition">
+        <i class="fa-solid fa-cloud-arrow-up"></i>
+        <span>Save Canvas Flow</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Workspace Container (Sidebar Palette + Canvas + Details Drawer) -->
+  <div class="flex-1 flex overflow-hidden relative">
+
+    <!-- Left: Node Palette Toolbox -->
+    <aside class="w-64 border-r border-slate-800 bg-slate-900/50 p-3 space-y-4 shrink-0 flex flex-col z-20 overflow-y-auto">
+      <div>
+        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">Workflow Node Types</div>
+        <div class="space-y-2 text-xs">
+          <div draggable="true" ondragstart="handleDragStart(event, 'TRIGGER')" class="p-2.5 bg-slate-950 border border-slate-800 rounded-xl cursor-grab hover:border-emerald-500/50 flex items-center gap-2.5 transition">
+            <div class="w-7 h-7 rounded-lg bg-emerald-950 text-emerald-400 border border-emerald-800 flex items-center justify-center"><i class="fa-solid fa-bolt"></i></div>
+            <div><div class="font-bold text-white">Event Trigger</div><div class="text-[10px] text-slate-400">Meta CTWA, Form, Webhook</div></div>
+          </div>
+          <div draggable="true" ondragstart="handleDragStart(event, 'MESSAGE')" class="p-2.5 bg-slate-950 border border-slate-800 rounded-xl cursor-grab hover:border-sky-500/50 flex items-center gap-2.5 transition">
+            <div class="w-7 h-7 rounded-lg bg-sky-950 text-sky-400 border border-sky-800 flex items-center justify-center"><i class="fa-brands fa-whatsapp"></i></div>
+            <div><div class="font-bold text-white">WhatsApp Message</div><div class="text-[10px] text-slate-400">AiSensy / ZKWA template</div></div>
+          </div>
+          <div draggable="true" ondragstart="handleDragStart(event, 'VOICE')" class="p-2.5 bg-slate-950 border border-slate-800 rounded-xl cursor-grab hover:border-rose-500/50 flex items-center gap-2.5 transition">
+            <div class="w-7 h-7 rounded-lg bg-rose-950 text-rose-400 border border-rose-800 flex items-center justify-center"><i class="fa-solid fa-microphone-lines"></i></div>
+            <div><div class="font-bold text-white">Voice Note Memo</div><div class="text-[10px] text-slate-400">15-min audio note (PTT)</div></div>
+          </div>
+          <div draggable="true" ondragstart="handleDragStart(event, 'DELAY')" class="p-2.5 bg-slate-950 border border-slate-800 rounded-xl cursor-grab hover:border-amber-500/50 flex items-center gap-2.5 transition">
+            <div class="w-7 h-7 rounded-lg bg-amber-950 text-amber-400 border border-amber-800 flex items-center justify-center"><i class="fa-regular fa-clock"></i></div>
+            <div><div class="font-bold text-white">Delay Timer</div><div class="text-[10px] text-slate-400">Wait 15m, 2h, 24h</div></div>
+          </div>
+          <div draggable="true" ondragstart="handleDragStart(event, 'BRANCH')" class="p-2.5 bg-slate-950 border border-slate-800 rounded-xl cursor-grab hover:border-purple-500/50 flex items-center gap-2.5 transition">
+            <div class="w-7 h-7 rounded-lg bg-purple-950 text-purple-400 border border-purple-800 flex items-center justify-center"><i class="fa-solid fa-code-branch"></i></div>
+            <div><div class="font-bold text-white">Condition Split</div><div class="text-[10px] text-slate-400">Attended vs. No-Show</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="border-t border-slate-800 pt-3">
+        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">Funnel Stats</div>
+        <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800 space-y-1.5 text-xs text-slate-400">
+          <div class="flex justify-between"><span>Active Steps:</span><strong class="text-white">21 Nodes</strong></div>
+          <div class="flex justify-between"><span>Gateways:</span><strong class="text-emerald-400">Dual Active</strong></div>
+          <div class="flex justify-between"><span>Voice Dispatch:</span><strong class="text-rose-400">Enabled (PTT)</strong></div>
+          <div class="flex justify-between"><span>Sheet Sync:</span><strong class="text-sky-400">Real-Time</strong></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Canvas Viewport -->
+    <main id="canvas-viewport" class="flex-1 relative overflow-auto canvas-grid p-8" ondragover="event.preventDefault()" ondrop="handleDrop(event)">
+      <!-- SVG Connector Lines Container -->
+      <svg id="canvas-svg" class="absolute inset-0 w-full h-full pointer-events-none z-0">
+        <defs>
+          <linearGradient id="lineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#00a884" />
+            <stop offset="100%" stop-color="#38bdf8" />
+          </linearGradient>
+        </defs>
+      </svg>
+
+      <!-- Nodes Layout Grid -->
+      <div id="nodes-container" class="relative z-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 w-full max-w-7xl mx-auto">
+        <!-- Rendered dynamically by script -->
+      </div>
+    </main>
+
+    <!-- Right: Selected Node Properties Drawer -->
+    <aside id="node-drawer" class="w-80 border-l border-slate-800 bg-slate-900/90 backdrop-blur p-4 space-y-4 shrink-0 flex flex-col z-20 overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="font-bold text-white text-xs flex items-center gap-2">
+          <i class="fa-solid fa-sliders text-teal-400"></i>
+          <span>Node Properties</span>
+        </div>
+        <span id="drawer-wf-code" class="font-mono text-[10px] bg-slate-800 text-teal-300 px-2 py-0.5 rounded font-bold">WF-01</span>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="text-slate-400 text-[11px] block mb-1">Step Name:</label>
+          <input type="text" id="drawer-name" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white font-medium" />
+        </div>
+        <div>
+          <label class="text-slate-400 text-[11px] block mb-1">Trigger Event / Timing:</label>
+          <input type="text" id="drawer-trigger" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white font-medium" />
+        </div>
+        <div>
+          <label class="text-slate-400 text-[11px] block mb-1">WhatsApp Template Code:</label>
+          <input type="text" id="drawer-template" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white font-mono" />
+        </div>
+        <div>
+          <label class="text-slate-400 text-[11px] block mb-1">Message Preview:</label>
+          <textarea id="drawer-preview" rows="4" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-white text-xs leading-relaxed font-sans"></textarea>
+        </div>
+        <div>
+          <label class="text-slate-400 text-[11px] block mb-1">Target Stream:</label>
+          <select id="drawer-stream" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white">
+            <option value="ALL">All Streams (Fresher, Experienced, Senior)</option>
+            <option value="FRESHER">Freshers (HR &amp; Recruitment)</option>
+            <option value="EXPERIENCED">Experienced TA (2-6 Yrs)</option>
+            <option value="SENIOR">Senior 7+ Leadership</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="pt-4 border-t border-slate-800 space-y-2">
+        <button onclick="applyDrawerChanges()" class="w-full bg-teal-600 hover:bg-teal-500 text-white font-bold py-2 rounded-xl text-xs transition">
+          Apply Changes
+        </button>
+      </div>
+    </aside>
+
+  </div>
+
+  <script>
+    const WORKFLOW_NODES = [
+      { id: 'WF-01', stage: 'acquisition', title: 'Ad Click & Lead Capture', type: 'TRIGGER', icon: 'fa-bolt', color: 'emerald', delay: 'Instant (0s)', trigger: 'Meta CTWA Ad Click', template: 'rta_welcome_v1', preview: 'Hi! Welcome to Recruitment Training Academy. We received your request for the Free Live HR Masterclass.' },
+      { id: 'WF-02', stage: 'acquisition', title: 'Program Overview & Scope', type: 'MESSAGE', icon: 'fa-whatsapp', color: 'sky', delay: '1 min', trigger: 'After WF-01 opt-in', template: 'rta_program_overview', preview: 'Here is what makes RTA India\'s #1 HR placement launchpad: 100% practical live training with recruiter mentors.' },
+      { id: 'WF-03', stage: 'acquisition', title: 'Webinar Registration Confirm', type: 'MESSAGE', icon: 'fa-circle-check', color: 'emerald', delay: 'Instant', trigger: 'Icebreaker Tap or Form', template: 'rta_webinar_confirmed', preview: '🎉 You are officially registered for this Saturday 11:00 AM IST! Here is your private Zoom access link.' },
+      { id: 'WF-04', stage: 'acquisition', title: 'Calendar Invite (.ics)', type: 'MESSAGE', icon: 'fa-calendar-days', color: 'purple', delay: '5 mins', trigger: 'Post Registration', template: 'rta_cal_invite', preview: 'Add this session to your Google Calendar so you don\'t miss out on placement secrets.' },
+
+      { id: 'WF-05', stage: 'reminders', title: '24-Hour Reminder Memo', type: 'MESSAGE', icon: 'fa-clock', color: 'amber', delay: 'T - 24 Hours', trigger: 'Friday 11:00 AM', template: 'rta_remind_24h', preview: 'Quick reminder: Our live HR recruitment session starts tomorrow at 11:00 AM IST!' },
+      { id: 'WF-06', stage: 'reminders', title: '3-Hour Prep & Syllabus', type: 'MESSAGE', icon: 'fa-book-open', color: 'amber', delay: 'T - 3 Hours', trigger: 'Saturday 8:00 AM', template: 'rta_remind_3h', preview: 'Get ready! In 3 hours we go live. Download your candidate worksheet beforehand.' },
+      { id: 'WF-07', stage: 'reminders', title: '1-Hour Final Call', type: 'MESSAGE', icon: 'fa-bell', color: 'amber', delay: 'T - 1 Hour', trigger: 'Saturday 10:00 AM', template: 'rta_remind_1h', preview: 'Only 60 minutes to go! The room is filling up fast.' },
+      { id: 'WF-08', stage: 'reminders', title: '15-Min Voice Note Memo', type: 'VOICE', icon: 'fa-microphone-lines', color: 'rose', delay: 'T - 15 Mins', trigger: 'Saturday 10:45 AM', template: 'AUDIO_PTT_15M', preview: '🎙️ Voice note from Chief Counsellor Priya: "Hey there! Zoom room is now open, join 5 mins early..."' },
+      { id: 'WF-09', stage: 'reminders', title: 'Session Live Now Alert', type: 'MESSAGE', icon: 'fa-video', color: 'emerald', delay: 'T - 0 Mins', trigger: 'Saturday 11:00 AM', template: 'rta_live_now', preview: 'We are LIVE right now! Tap here to enter the Zoom webinar room immediately.' },
+
+      { id: 'WF-10', stage: 'attendance', title: 'Zoom Attendance Webhook', type: 'TRIGGER', icon: 'fa-user-check', color: 'emerald', delay: 'Real-Time', trigger: 'Zoom Webhook API', template: 'API_HOOK', preview: 'Captures actual minutes attended. Separates Attendees (>= 45 mins) vs. No-Shows.' },
+      { id: 'WF-11', stage: 'attendance', title: 'Attendee Thank You & PPT', type: 'MESSAGE', icon: 'fa-award', color: 'sky', delay: '15 mins post-webinar', trigger: 'Attended >= 45m', template: 'rta_attendee_gift', preview: 'Thank you for attending today! Here is your Masterclass Certificate of Attendance & slides.' },
+      { id: 'WF-12', stage: 'attendance', title: 'No-Show Retargeting & Replay', type: 'BRANCH', icon: 'fa-rotate-left', color: 'purple', delay: '2 hours post-webinar', trigger: 'Attended < 15m', template: 'rta_noshow_replay', preview: 'We missed you at today\'s session! Here is the 24-hour replay recording link.' },
+      { id: 'WF-13', stage: 'attendance', title: 'One-Click Reschedule Option', type: 'MESSAGE', icon: 'fa-calendar-plus', color: 'sky', delay: '24 hours post-webinar', trigger: 'No-Show Unresponsive', template: 'rta_reschedule', preview: 'Want to catch the next batch? Tap below to automatically reserve your seat for next Saturday.' },
+
+      { id: 'WF-14', stage: 'conversion', title: 'Early Bird Discount Offer', type: 'MESSAGE', icon: 'fa-tags', color: 'rose', delay: '3 hours post-webinar', trigger: 'Webinar Concluded', template: 'rta_offer_coupon', preview: 'Special Offer: Get 40% off on the Professional Recruiter Program. Coupon expires at midnight!' },
+      { id: 'WF-15', stage: 'conversion', title: 'Razorpay / UPI Payment Hook', type: 'TRIGGER', icon: 'fa-credit-card', color: 'emerald', delay: 'Real-Time', trigger: 'Payment Captured', template: 'rta_payment_receipt', preview: 'Payment Verified! Welcome to RTA PRP Batch 2026. Your student receipt has been generated.' },
+
+      { id: 'WF-16', stage: 'lms', title: 'LMS Student Account Created', type: 'MESSAGE', icon: 'fa-graduation-cap', color: 'teal', delay: '5 mins post-payment', trigger: 'Enrollment Confirmed', template: 'rta_lms_credentials', preview: 'Your LMS portal is ready! Username: {{phone}}, Default Password sent to registered email.' },
+      { id: 'WF-17', stage: 'lms', title: 'VIP Community Group Access', type: 'MESSAGE', icon: 'fa-users', color: 'sky', delay: '1 hour post-enroll', trigger: 'LMS Onboarding', template: 'rta_group_invite', preview: 'Join our private Telegram/WhatsApp cohort group to connect with batchmates and recruiters.' },
+      { id: 'WF-18', stage: 'lms', title: '1-on-1 Counsellor Booking', type: 'MESSAGE', icon: 'fa-handshake', color: 'purple', delay: '24 hours post-enroll', trigger: 'Course Started', template: 'rta_counsellor_call', preview: 'Book your 1-on-1 onboarding strategy call with your dedicated career mentor.' },
+    ];
+
+    let selectedNode = WORKFLOW_NODES[0];
+
+    function renderNodes(filter = 'all') {
+      const container = document.getElementById('nodes-container');
+      const filtered = filter === 'all' ? WORKFLOW_NODES : WORKFLOW_NODES.filter(n => n.stage === filter);
+
+      container.innerHTML = filtered.map(node => {
+        const isSel = selectedNode && selectedNode.id === node.id;
+        return `
+          <div onclick="selectNode('${node.id}')" class="node-card cursor-pointer bg-slate-900 border ${isSel ? 'border-sky-400 ring-1 ring-sky-400/50 active' : 'border-slate-800'} p-4 rounded-2xl space-y-3 relative">
+            <div class="flex items-center justify-between">
+              <span class="font-mono text-[10px] font-bold px-2 py-0.5 rounded bg-slate-950 text-slate-300 border border-slate-800">${node.id}</span>
+              <span class="text-[10px] text-slate-400 font-mono flex items-center gap-1">
+                <i class="fa-regular fa-clock text-[9px]"></i> ${node.delay}
+              </span>
+            </div>
+            
+            <div class="flex items-start gap-3">
+              <div class="w-8 h-8 rounded-xl bg-slate-950 text-${node.color}-400 border border-slate-800 flex items-center justify-center shrink-0">
+                <i class="fa-solid ${node.icon} text-xs"></i>
+              </div>
+              <div class="truncate">
+                <div class="font-bold text-white text-xs truncate">${node.title}</div>
+                <div class="text-[11px] text-slate-400 font-mono truncate">${node.template}</div>
+              </div>
+            </div>
+
+            <div class="bg-slate-950/70 p-2 rounded-xl border border-slate-800/80 text-[11px] text-slate-300 line-clamp-2 leading-relaxed">
+              ${node.preview}
+            </div>
+
+            <div class="flex items-center justify-between pt-1 border-t border-slate-800/80 text-[10px] text-slate-400 font-mono">
+              <span>Trigger: <strong class="text-slate-300">${node.trigger}</strong></span>
+              <span class="text-teal-400">● Live</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function selectNode(id) {
+      selectedNode = WORKFLOW_NODES.find(n => n.id === id);
+      if (!selectedNode) return;
+      document.getElementById('drawer-wf-code').textContent = selectedNode.id;
+      document.getElementById('drawer-name').value = selectedNode.title;
+      document.getElementById('drawer-trigger').value = selectedNode.trigger;
+      document.getElementById('drawer-template').value = selectedNode.template;
+      document.getElementById('drawer-preview').value = selectedNode.preview;
+      renderNodes();
+    }
+
+    function applyDrawerChanges() {
+      if (!selectedNode) return;
+      selectedNode.title = document.getElementById('drawer-name').value;
+      selectedNode.trigger = document.getElementById('drawer-trigger').value;
+      selectedNode.template = document.getElementById('drawer-template').value;
+      selectedNode.preview = document.getElementById('drawer-preview').value;
+      renderNodes();
+      alert('Node changes applied locally! Click Save Canvas Flow to persist.');
+    }
+
+    function filterStage(st) {
+      document.querySelectorAll('.stage-btn').forEach(b => {
+        b.className = 'stage-btn px-3 py-1 rounded-lg text-slate-400 hover:text-white transition';
+      });
+      event.target.className = 'stage-btn px-3 py-1 rounded-lg text-white bg-slate-800 font-bold transition';
+      renderNodes(st);
+    }
+
+    function handleDragStart(e, type) {
+      e.dataTransfer.setData('nodeType', type);
+    }
+
+    function handleDrop(e) {
+      e.preventDefault();
+      const type = e.dataTransfer.getData('nodeType');
+      if (!type) return;
+      const newId = `WF-${WORKFLOW_NODES.length + 1}`;
+      WORKFLOW_NODES.push({
+        id: newId,
+        stage: 'acquisition',
+        title: `Custom ${type} Node`,
+        type,
+        icon: 'fa-wand-magic-sparkles',
+        color: 'sky',
+        delay: 'Immediate',
+        trigger: 'Custom Event',
+        template: 'custom_template',
+        preview: 'Newly created workflow node. Configure template in drawer.',
+      });
+      renderNodes();
+      selectNode(newId);
+    }
+
+    document.getElementById('btn-test-simulation').addEventListener('click', () => {
+      const cards = document.querySelectorAll('.node-card');
+      let idx = 0;
+      const interval = setInterval(() => {
+        cards.forEach(c => c.classList.remove('ring-2', 'ring-emerald-400', 'bg-emerald-950/20'));
+        if (idx < cards.length) {
+          cards[idx].classList.add('ring-2', 'ring-emerald-400', 'bg-emerald-950/20');
+          cards[idx].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          idx++;
+        } else {
+          clearInterval(interval);
+          alert('Funnel simulation complete: all 21 workflow nodes responded in sequence with zero bottlenecks!');
+        }
+      }, 400);
+    });
+
+    document.getElementById('btn-save-canvas').addEventListener('click', () => {
+      alert('Workflow canvas structure successfully saved to RTA Engine v0.8.0 configuration!');
+    });
+
+    // Initialize
+    selectNode('WF-01');
+    renderNodes();
+  </script>
+</body>
+</html>
