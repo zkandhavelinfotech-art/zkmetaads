@@ -3354,6 +3354,85 @@ async function loadAds() {
   ADS.plans = adsClone(ADS.data.plans);
   adsBind();
   adsRender();
+  await adsLoadBudgetBalancer();
+}
+
+// Priority 4: Live Campaign Auto-Budget Balancer (Roadmap v0.7.0)
+async function adsLoadBudgetBalancer() {
+  try {
+    const status = await api('/api/admin/ads/rebalance-status').catch(() => null);
+    if (status && status.breakdown) {
+      adsRenderBudgetBalancer(status);
+    }
+  } catch (e) {}
+}
+
+function adsRenderBudgetBalancer(data) {
+  if (!data || !data.breakdown) return;
+  const b = data.breakdown;
+
+  if ($('#balancer-total-pool')) $('#balancer-total-pool').textContent = `₹${(data.totalBudget || 1500).toLocaleString()}/day`;
+
+  // Fresher
+  if (b.FRESHER) {
+    if ($('#fresher-share-badge')) $('#fresher-share-badge').textContent = `${b.FRESHER.percentageOfTotal}% Share`;
+    if ($('#fresher-budget-display')) $('#fresher-budget-display').innerHTML = `₹${b.FRESHER.newBudget}<span class="text-[10px] text-slate-400 font-normal">/day</span>`;
+    if ($('#fresher-reg-count')) $('#fresher-reg-count').textContent = b.FRESHER.registrations;
+    if ($('#fresher-att-count')) $('#fresher-att-count').textContent = `${Math.round(b.FRESHER.attendanceRate * 100)}%`;
+  }
+
+  // Experienced
+  if (b.EXPERIENCED) {
+    if ($('#exp-share-badge')) $('#exp-share-badge').textContent = `${b.EXPERIENCED.percentageOfTotal}% Share`;
+    if ($('#exp-budget-display')) $('#exp-budget-display').innerHTML = `₹${b.EXPERIENCED.newBudget}<span class="text-[10px] text-slate-400 font-normal">/day</span>`;
+    if ($('#exp-reg-count')) $('#exp-reg-count').textContent = b.EXPERIENCED.registrations;
+    if ($('#exp-att-count')) $('#exp-att-count').textContent = `${Math.round(b.EXPERIENCED.attendanceRate * 100)}%`;
+  }
+
+  // Senior
+  if (b.SENIOR) {
+    if ($('#senior-share-badge')) $('#senior-share-badge').textContent = `${b.SENIOR.percentageOfTotal}% Share`;
+    if ($('#senior-budget-display')) $('#senior-budget-display').innerHTML = `₹${b.SENIOR.newBudget}<span class="text-[10px] text-slate-400 font-normal">/day</span>`;
+    if ($('#senior-reg-count')) $('#senior-reg-count').textContent = b.SENIOR.registrations;
+    if ($('#senior-att-count')) $('#senior-att-count').textContent = `${Math.round(b.SENIOR.attendanceRate * 100)}%`;
+  }
+}
+
+// Wire the Rebalance Button
+const btnRebalanceBudgets = $('#btn-rebalance-budgets');
+if (btnRebalanceBudgets) {
+  btnRebalanceBudgets.onclick = async () => {
+    btnRebalanceBudgets.disabled = true;
+    const oldHtml = btnRebalanceBudgets.innerHTML;
+    btnRebalanceBudgets.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-sky-300"></i> Balancing...';
+    const feedback = $('#balancer-feedback');
+    if (feedback) feedback.classList.add('hidden');
+    try {
+      const res = await api('/api/admin/ads/rebalance-budgets', { method: 'POST', body: {} });
+      adsRenderBudgetBalancer(res);
+      toast(`Budgets Auto-Rebalanced! Top Performer: ${res.topPerformer}`);
+      if (feedback) {
+        feedback.className = 'rounded-lg p-3 text-[11px] font-mono bg-blue-950/80 border border-blue-700/60 text-blue-200 block space-y-1';
+        feedback.innerHTML = `
+          <div class="font-bold text-white flex items-center justify-between">
+            <span class="flex items-center gap-1.5"><i class="fa-solid fa-scale-balanced text-sky-400"></i> Auto-Budget Rebalance Completed</span>
+            <span class="text-[10px] bg-blue-900 px-2 py-0.5 rounded text-sky-200 font-bold">${res.mode}</span>
+          </div>
+          <div>${esc(res.reason)}</div>
+          <div class="text-[10px] text-slate-400 pt-0.5">Freshers: ₹${res.breakdown?.FRESHER?.newBudget}/day &bull; Experienced TA: ₹${res.breakdown?.EXPERIENCED?.newBudget}/day &bull; Senior: ₹${res.breakdown?.SENIOR?.newBudget}/day</div>
+        `;
+      }
+      const adsData = await api('/api/admin/ads');
+      ADS.data = adsData;
+      ADS.plans = adsClone(ADS.data.plans);
+      adsRender();
+    } catch (err) {
+      toast(`Rebalance failed: ${err.message}`, false);
+    } finally {
+      btnRebalanceBudgets.disabled = false;
+      btnRebalanceBudgets.innerHTML = oldHtml;
+    }
+  };
 }
 
 async function adsLoadCampaigns(force = false) {

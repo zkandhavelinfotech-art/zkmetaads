@@ -324,6 +324,93 @@
         </div>
       </div>
 
+      <!-- Priority 4: Live Campaign Auto-Budget Balancer Card (Roadmap v0.7.0) -->
+      <div id="campaign-budget-balancer-card" class="bg-gradient-to-r from-slate-900 via-[#0b141d] to-slate-900 border border-blue-900/60 rounded-2xl p-4 shadow-xl space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center text-sm shadow">
+              <i class="fa-solid fa-scale-balanced"></i>
+            </div>
+            <div>
+              <div class="font-extrabold text-white text-xs flex items-center gap-2">
+                <span>Live Campaign Auto-Budget Balancer</span>
+                <span id="budget-balancer-badge" class="text-[9px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded font-mono border border-emerald-800 font-bold">ACTIVE &bull; 24H CADENCE</span>
+              </div>
+              <div class="text-[11px] text-slate-400">Dynamic ad set budget allocation based on live Cost-Per-Webinar-Registration and attendance conversion</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1.5 bg-slate-950 px-2.5 py-1 rounded-lg border border-slate-800 text-xs">
+              <span class="text-slate-400 text-[11px]">Total Pool:</span>
+              <strong id="balancer-total-pool" class="text-white font-mono">₹1,500/day</strong>
+            </div>
+            <button id="btn-rebalance-budgets" class="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold px-3.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 shadow-md shadow-blue-950/60 transition" title="Recalculate conversion efficiency and shift daily ad set budget to winning streams">
+              <i class="fa-solid fa-arrows-rotate text-sky-200"></i>
+              <span>Rebalance Budgets Now</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3-Stream Live Allocation Bar & Cards -->
+        <div id="balancer-streams-grid" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <!-- FRESHER Stream Allocation Card -->
+          <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sky-300 flex items-center gap-1.5">
+                <i class="fa-solid fa-user-graduate"></i> HR Freshers &amp; Students
+              </span>
+              <span id="fresher-share-badge" class="font-mono text-[10px] bg-sky-950 text-sky-300 border border-sky-800 px-1.5 py-0.2 rounded font-bold">58% Share</span>
+            </div>
+            <div class="flex items-baseline justify-between pt-1">
+              <div class="text-slate-400 text-[11px]">Daily Budget:</div>
+              <div id="fresher-budget-display" class="font-mono text-base font-extrabold text-white">₹870<span class="text-[10px] text-slate-400 font-normal">/day</span></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-400 pt-0.5 border-t border-slate-800/80">
+              <span>Registrations: <strong id="fresher-reg-count" class="text-slate-200">42</strong></span>
+              <span>Attended: <strong id="fresher-att-count" class="text-emerald-400">67%</strong></span>
+            </div>
+          </div>
+
+          <!-- EXPERIENCED Stream Allocation Card -->
+          <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-amber-300 flex items-center gap-1.5">
+                <i class="fa-solid fa-briefcase"></i> Experienced TA (2-6 Yrs)
+              </span>
+              <span id="exp-share-badge" class="font-mono text-[10px] bg-amber-950 text-amber-300 border border-amber-800 px-1.5 py-0.2 rounded font-bold">29% Share</span>
+            </div>
+            <div class="flex items-baseline justify-between pt-1">
+              <div class="text-slate-400 text-[11px]">Daily Budget:</div>
+              <div id="exp-budget-display" class="font-mono text-base font-extrabold text-white">₹430<span class="text-[10px] text-slate-400 font-normal">/day</span></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-400 pt-0.5 border-t border-slate-800/80">
+              <span>Registrations: <strong id="exp-reg-count" class="text-slate-200">18</strong></span>
+              <span>Attended: <strong id="exp-att-count" class="text-emerald-400">67%</strong></span>
+            </div>
+          </div>
+
+          <!-- SENIOR Stream Allocation Card -->
+          <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-purple-300 flex items-center gap-1.5">
+                <i class="fa-solid fa-crown"></i> Senior 7+ Leadership
+              </span>
+              <span id="senior-share-badge" class="font-mono text-[10px] bg-purple-950 text-purple-300 border border-purple-800 px-1.5 py-0.2 rounded font-bold">13% Share</span>
+            </div>
+            <div class="flex items-baseline justify-between pt-1">
+              <div class="text-slate-400 text-[11px]">Daily Budget:</div>
+              <div id="senior-budget-display" class="font-mono text-base font-extrabold text-white">₹200<span class="text-[10px] text-slate-400 font-normal">/day</span></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-400 pt-0.5 border-t border-slate-800/80">
+              <span>Registrations: <strong id="senior-reg-count" class="text-slate-200">6</strong></span>
+              <span>Attended: <strong id="senior-att-count" class="text-emerald-400">67%</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <div id="balancer-feedback" class="hidden rounded-lg p-2.5 text-[11px] font-mono"></div>
+      </div>
+
       <!-- Sub-Tabs: Wizard vs List vs Audiences vs Detailed Plan -->
       <div class="bg-[#111b21] border border-[#2a3942] p-2 rounded-xl flex flex-wrap items-center justify-between gap-3 shadow">
         <div class="flex items-center gap-1.5" id="ads-sub-tabs">

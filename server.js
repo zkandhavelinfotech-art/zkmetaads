@@ -723,6 +723,10 @@ admin.put(
   })
 );
 
+// Priority 4: Live Campaign Auto-Budget Balancer (Roadmap v0.7.0)
+admin.post('/ads/rebalance-budgets', handle((req) => ads.rebalanceBudgets({ ...req.body, tenantId: req.tenantId || 'rta' })));
+admin.get('/ads/rebalance-status', handle(() => ads.getLastRebalance()));
+
 // Custom / lookalike audiences for the ad plan dropdown: the AiSensy list saved here, plus the Meta
 // ad account's audiences when a Meta token is set (merged by audience ID).
 const savedAudiences = async () => {
@@ -1469,6 +1473,8 @@ superadmin.use(auth.requireSuperAdmin);
 superadmin.get('/overview', handle(() => saas.getSuperadminOverview()));
 superadmin.get('/gateways', handle(() => gateways.getSettings()));
 superadmin.post('/gateways', handle((req) => gateways.saveSettings(req.body || {})));
+superadmin.post('/ads/rebalance-budgets', handle((req) => ads.rebalanceBudgets({ ...req.body, tenantId: req.tenantId || 'rta' })));
+superadmin.get('/ads/rebalance-status', handle(() => ads.getLastRebalance()));
 superadmin.post('/gateways/test-aisensy', handle((req) => gateways.testAiSensy(req.body || {})));
 superadmin.post('/gateways/test-zkwaconnect', handle((req) => gateways.testZkwaConnect(req.body || {})));
 superadmin.post('/gateways/test-meta', handle((req) => gateways.testMeta(req.body || {})));
