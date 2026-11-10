@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" width="1080" height="1920">
+  <defs>
+    <!-- Background Gradients -->
+    <linearGradient id="bgGradVertical" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#05131e"/>
+      <stop offset="50%" stop-color="#0b263b"/>
+      <stop offset="100%" stop-color="#02080d"/>
+    </linearGradient>
+
+    <!-- Metallic Gold Accent -->
+    <linearGradient id="goldGradV" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f6d365"/>
+      <stop offset="100%" stop-color="#fda085"/>
+    </linearGradient>
+
+    <!-- Cyan Glow -->
+    <linearGradient id="cyanGradV" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00f2fe"/>
+      <stop offset="100%" stop-color="#4facfe"/>
+    </linearGradient>
+
+    <!-- WhatsApp Green Button Gradient -->
+    <linearGradient id="waGradV" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00a884"/>
+      <stop offset="100%" stop-color="#25d366"/>
+    </linearGradient>
+
+    <filter id="glowV" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="12" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- Background Canvas -->
+  <rect width="1080" height="1920" fill="url(#bgGradVertical)" />
+
+  <!-- Ambient Decorative Light Flares (Outside Safe Zone) -->
+  <circle cx="950" cy="300" r="280" fill="#00f2fe" opacity="0.12" filter="url(#glowV)" />
+  <circle cx="100" cy="1650" r="320" fill="#00a884" opacity="0.10" filter="url(#glowV)" />
+  <circle cx="540" cy="960" r="450" fill="#1e3a5f" opacity="0.08" />
+
+  <!-- Safe Zone Framing Border (Decorative) -->
+  <rect x="50" y="80" width="980" height="1760" rx="36" fill="none" stroke="#1d4057" stroke-width="2" opacity="0.4" />
+
+  <!-- ========================================================================= -->
+  <!-- TOP SAFE ZONE: Brand & Category Header (Y: 260px)                          -->
+  <!-- ========================================================================= -->
+  <g transform="translate(90, 270)">
+    <!-- RTA Icon Badge -->
+    <rect x="0" y="0" width="60" height="60" rx="16" fill="#00a884" />
+    <text x="30" y="39" font-family="system-ui, -apple-system, sans-serif" font-size="26" font-weight="900" fill="#ffffff" text-anchor="middle">RTA</text>
+
+    <!-- Brand Text -->
+    <text x="76" y="28" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="900" fill="#ffffff" letter-spacing="1">RECRUITMENT TRAINING ACADEMY</text>
+    <text x="76" y="52" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" fill="#94a3b8" letter-spacing="1.5">INDIA'S #1 HR CAREER LAUNCHPAD</text>
+
+    <!-- Top Badge Pill -->
+    <rect x="620" y="6" width="280" height="46" rx="23" fill="url(#goldGradV)" filter="url(#glowV)" />
+    <text x="760" y="36" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="900" fill="#09141f" text-anchor="middle" letter-spacing="0.8">★ FREE LIVE MASTERCLASS</text>
+  </g>
+
+  <!-- ========================================================================= -->
+  <!-- MAIN HEADLINE & VALUE PROPOSITION (Y: 420px - 720px)                       -->
+  <!-- ========================================================================= -->
+  <g transform="translate(90, 420)">
+    <!-- Tagline -->
+    <rect x="0" y="0" width="340" height="38" rx="8" fill="#0c2538" stroke="#1d4057" stroke-width="1.2" />
+    <text x="170" y="25" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="800" fill="#00f2fe" text-anchor="middle" letter-spacing="2.5">
+      START YOUR CAREER IN
+    </text>
+
+    <!-- Giant Stream Title -->
+    <text x="0" y="115" font-family="system-ui, -apple-system, sans-serif" font-size="74" font-weight="900" fill="#ffffff" letter-spacing="1">
+      HR &amp; RECRUITMENT
+    </text>
+
+    <!-- Accent Underline -->
+    <rect x="0" y="145" width="260" height="6" fill="#00a884" rx="3" />
+
+    <!-- Subheadline / Target Audience -->
+    <text x="0" y="200" font-family="system-ui, -apple-system, sans-serif" font-size="24" font-weight="600" fill="#94a3b8">
+      For Students, Fresh Graduates &amp; Early Seekers
+    </text>
+  </g>
+
+  <!-- ========================================================================= -->
+  <!-- HIGH-IMPACT KEY TAKEAWAYS CARD (Y: 710px - 1140px)                         -->
+  <!-- ========================================================================= -->
+  <g transform="translate(90, 710)">
+    <!-- Section Header -->
+    <text x="0" y="24" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="800" fill="#38bdf8" letter-spacing="1.5">
+      WHAT YOU WILL LEARN IN THIS LIVE MASTERCLASS:
+    </text>
+
+    <!-- 4 Bullet items -->
+    <g transform="translate(0, 45)">
+      
+    <!-- Bullet Item 1 -->
+    <g transform="translate(0, 0)">
+      <rect width="900" height="74" rx="20" fill="#0d2434" stroke="#1d4057" stroke-width="1.5" />
+      <circle cx="45" cy="37" r="18" fill="#005c4b" />
+      <text x="45" y="44" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="900" fill="#25d366" text-anchor="middle">✓</text>
+      <text x="82" y="44" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" fill="#ffffff">Direct Recruiter Roadmap &amp; Top Interview Strategies</text>
+    </g>
+
+    <!-- Bullet Item 2 -->
+    <g transform="translate(0, 95)">
+      <rect width="900" height="74" rx="20" fill="#0d2434" stroke="#1d4057" stroke-width="1.5" />
+      <circle cx="45" cy="37" r="18" fill="#005c4b" />
+      <text x="45" y="44" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="900" fill="#25d366" text-anchor="middle">✓</text>
+      <text x="82" y="44" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" fill="#ffffff">Learn Sourcing on LinkedIn &amp; Naukri + Job Portal Secrets</text>
+    </g>
+
+    <!-- Bullet Item 3 -->
+    <g transform="translate(0, 190)">
+      <rect width="900" height="74" rx="20" fill="#0d2434" stroke="#1d4057" stroke-width="1.5" />
+      <circle cx="45" cy="37" r="18" fill="#005c4b" />
+      <text x="45" y="44" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="900" fill="#25d366" text-anchor="middle">✓</text>
+      <text x="82" y="44" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" fill="#ffffff">Professional Recruiter Program (PRP) Placement Details</text>
+    </g>
+
+    <!-- Bullet Item 4 -->
+    <g transform="translate(0, 285)">
+      <rect width="900" height="74" rx="20" fill="#0d2434" stroke="#1d4057" stroke-width="1.5" />
+      <circle cx="45" cy="37" r="18" fill="#005c4b" />
+      <text x="45" y="44" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="900" fill="#25d366" text-anchor="middle">✓</text>
+      <text x="82" y="44" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" fill="#ffffff">100% Practical Case Studies &amp; Live Offer Negotiations</text>
+    </g>
+    </g>
+  </g>
+
+  <!-- ========================================================================= -->
+  <!-- DATE & WEBINAR SCHEDULE BANNER (Y: 1210px)                                 -->
+  <!-- ========================================================================= -->
+  <g transform="translate(90, 1210)">
+    <rect width="900" height="74" rx="20" fill="#0d2434" stroke="#25d366" stroke-width="2" stroke-dasharray="8,6" />
+    <text x="450" y="46" font-family="system-ui, -apple-system, sans-serif" font-size="21" font-weight="800" fill="#f8fafc" text-anchor="middle" letter-spacing="0.5">
+      📅 THIS SATURDAY · 11:00 AM IST · 2-HOUR LIVE WEBINAR
+    </text>
+  </g>
+
+  <!-- ========================================================================= -->
+  <!-- SOCIAL PROOF & RATING STRIP (Y: 1315px)                                    -->
+  <!-- ========================================================================= -->
+  <g transform="translate(90, 1315)">
+    <rect width="900" height="56" rx="16" fill="#071724" stroke="#173549" stroke-width="1.2" />
+    <text x="450" y="36" font-family="system-ui, -apple-system, sans-serif" font-size="17" font-weight="700" fill="#94a3b8" text-anchor="middle">
+      ⭐ <tspan fill="#fbbf24" font-weight="900">4.9/5 RATING</tspan> &bull; OVER <tspan fill="#ffffff" font-weight="900">25,000+ RECRUITERS</tspan> TRAINED NATIONWIDE
+    </text>
+  </g>
+
+  <!-- ========================================================================= -->
+  <!-- HIGH-CONVERTING WHATSAPP TAP-TO-CHAT BUTTON (Y: 1400px - 1500px)           -->
+  <!-- ========================================================================= -->
+  <g transform="translate(90, 1400)">
+    <rect width="900" height="92" rx="24" fill="url(#waGradV)" filter="url(#glowV)" />
+
+    <!-- WhatsApp White Circular Emblem -->
+    <circle cx="60" cy="46" r="28" fill="#ffffff" />
+    <path d="M60 28 C50.1 28 42 36.1 42 46 C42 49.3 42.9 52.4 44.5 55.1 L42.7 61.7 L49.6 59.9 C52.1 61.3 55.1 62 60 62 C69.9 62 78 53.9 78 46 C78 36.1 69.9 28 60 28 Z" fill="#00a884"/>
+
+    <!-- Call to Action Text -->
+    <text x="110" y="55" font-family="system-ui, -apple-system, sans-serif" font-size="28" font-weight="900" fill="#ffffff" letter-spacing="0.5">
+      Send WhatsApp Message: <tspan fill="#fef08a" text-decoration="underline">HR_FRESHER</tspan>
+    </text>
+  </g>
+
+  <!-- Safe Zone Visual Guide Bar (for Reels/Stories bottom UI) -->
+  <g transform="translate(90, 1515)">
+    <text x="450" y="24" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="600" fill="#64748b" text-anchor="middle">
+      👆 Tap Send to instantly receive Free Webinar Zoom link &amp; Syllabus on WhatsApp
+    </text>
+  </g>
+</svg>

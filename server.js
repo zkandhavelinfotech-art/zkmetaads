@@ -16,6 +16,7 @@ const reports = require('./lib/reports');
 const contacts = require('./lib/contacts');
 const settings = require('./lib/settings');
 const ads = require('./lib/ads');
+const creatives = require('./lib/creatives');
 const preview = require('./lib/preview');
 const { DRAFTS: drafts, templatePayload } = require('./lib/drafts');
 const { formatIST, formatISTDate, formatISTClock } = require('./lib/schedule');
@@ -25,7 +26,7 @@ const auth = require('./lib/auth');
 const tenants = require('./lib/tenants');
 const lms = require('./lib/lms');
 
-const VERSION = '0.6.0';
+const VERSION = '0.7.0';
 const getAdminToken = () => process.env.ADMIN_TOKEN || '';
 const AISENSY_WEBHOOK_SECRET = process.env.AISENSY_WEBHOOK_SECRET || '';
 const PAYMENT_WEBHOOK_SECRET = process.env.PAYMENT_WEBHOOK_SECRET || '';
@@ -726,6 +727,14 @@ admin.put(
 // Priority 4: Live Campaign Auto-Budget Balancer (Roadmap v0.7.0)
 admin.post('/ads/rebalance-budgets', handle((req) => ads.rebalanceBudgets({ ...req.body, tenantId: req.tenantId || 'rta' })));
 admin.get('/ads/rebalance-status', handle(() => ads.getLastRebalance()));
+
+// Priority 5: Reels & Stories Creative Optimizer (Roadmap v0.7.0)
+admin.get('/creatives/catalog', handle(() => creatives.getCatalog()));
+admin.post('/creatives/check-placement', handle((req) => creatives.validateCreativePlacement(req.body || {})));
+admin.post('/creatives/generate-vertical', handle((req) => {
+  const svg = creatives.generateVerticalSVG(req.body || {});
+  return { success: true, svg };
+}));
 
 // Custom / lookalike audiences for the ad plan dropdown: the AiSensy list saved here, plus the Meta
 // ad account's audiences when a Meta token is set (merged by audience ID).
@@ -1475,6 +1484,12 @@ superadmin.get('/gateways', handle(() => gateways.getSettings()));
 superadmin.post('/gateways', handle((req) => gateways.saveSettings(req.body || {})));
 superadmin.post('/ads/rebalance-budgets', handle((req) => ads.rebalanceBudgets({ ...req.body, tenantId: req.tenantId || 'rta' })));
 superadmin.get('/ads/rebalance-status', handle(() => ads.getLastRebalance()));
+superadmin.get('/creatives/catalog', handle(() => creatives.getCatalog()));
+superadmin.post('/creatives/check-placement', handle((req) => creatives.validateCreativePlacement(req.body || {})));
+superadmin.post('/creatives/generate-vertical', handle((req) => {
+  const svg = creatives.generateVerticalSVG(req.body || {});
+  return { success: true, svg };
+}));
 superadmin.post('/gateways/test-aisensy', handle((req) => gateways.testAiSensy(req.body || {})));
 superadmin.post('/gateways/test-zkwaconnect', handle((req) => gateways.testZkwaConnect(req.body || {})));
 superadmin.post('/gateways/test-meta', handle((req) => gateways.testMeta(req.body || {})));

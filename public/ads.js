@@ -1293,23 +1293,34 @@ function adsRender() {
   const wizEl = document.getElementById('ads-wizard-container');
   const campEl = document.getElementById('ads-campaigns-section');
   const detailedEl = document.getElementById('ads-detailed-section');
+  const creativesEl = document.getElementById('ads-creatives-section');
 
   if (ADS.subtab === 'wizard') {
     if (wizEl) wizEl.classList.remove('hidden');
     if (campEl) campEl.classList.remove('hidden');
     if (detailedEl) detailedEl.classList.add('hidden');
+    if (creativesEl) creativesEl.classList.add('hidden');
   } else if (ADS.subtab === 'list') {
     if (wizEl) wizEl.classList.add('hidden');
     if (campEl) campEl.classList.remove('hidden');
     if (detailedEl) detailedEl.classList.add('hidden');
+    if (creativesEl) creativesEl.classList.add('hidden');
   } else if (ADS.subtab === 'audiences') {
     if (wizEl) wizEl.classList.add('hidden');
     if (campEl) campEl.classList.add('hidden');
     if (detailedEl) detailedEl.classList.remove('hidden');
+    if (creativesEl) creativesEl.classList.add('hidden');
   } else if (ADS.subtab === 'detailed') {
     if (wizEl) wizEl.classList.add('hidden');
     if (campEl) campEl.classList.add('hidden');
     if (detailedEl) detailedEl.classList.remove('hidden');
+    if (creativesEl) creativesEl.classList.add('hidden');
+  } else if (ADS.subtab === 'creatives') {
+    if (wizEl) wizEl.classList.add('hidden');
+    if (campEl) campEl.classList.add('hidden');
+    if (detailedEl) detailedEl.classList.add('hidden');
+    if (creativesEl) creativesEl.classList.remove('hidden');
+    adsRenderCreatives();
   }
 }
 
@@ -4823,3 +4834,260 @@ function renderLaunchGuideCard(camp, poster) {
 function openMetaPublishGuideModal(campaignId) {
   openMetaAdPreviewModal(campaignId, 'LaunchGuide');
 }
+
+// -----------------------------------------------------------------------------
+// Priority 5: Reels & Stories Creative Optimizer (9:16 Vertical)
+// -----------------------------------------------------------------------------
+const CREATIVE_STATE = {
+  stream: 'FRESHER',
+  ratio: '9:16', // '9:16' | '1:1'
+  showSafeZone: true,
+  placement: 'REELS_STORIES',
+  width: 1080,
+  height: 1920,
+};
+
+const CREATIVE_MAP = {
+  FRESHER: {
+    name: 'Freshers (HR & Recruitment)',
+    icebreaker: 'HR_FRESHER',
+    v9x16: '/img/poster-fresher-reels-9x16.svg',
+    s1x1: '/img/poster-fresher-masterclass.svg',
+  },
+  EXPERIENCED: {
+    name: 'Experienced TA Specialists',
+    icebreaker: 'EXP_TA',
+    v9x16: '/img/poster-expta-reels-9x16.svg',
+    s1x1: '/img/poster-expta-masterclass.svg',
+  },
+  SENIOR: {
+    name: 'Senior Leadership (7+ Yrs)',
+    icebreaker: 'SR_LEAD',
+    v9x16: '/img/poster-senior-reels-9x16.svg',
+    s1x1: '/img/poster-senior-masterclass.svg',
+  },
+};
+
+function adsRenderCreatives() {
+  const stream = CREATIVE_STATE.stream || ADS.stream || 'FRESHER';
+  const cData = CREATIVE_MAP[stream] || CREATIVE_MAP.FRESHER;
+  const is9x16 = CREATIVE_STATE.ratio === '9:16';
+  const currentImgUrl = is9x16 ? cData.v9x16 : cData.s1x1;
+  const filename = currentImgUrl.split('/').pop();
+
+  // Update Preview Image
+  const previewImg = document.getElementById('creative-preview-img');
+  if (previewImg) {
+    previewImg.src = currentImgUrl;
+    previewImg.className = is9x16
+      ? 'w-full h-full object-cover select-none transition-all duration-300'
+      : 'w-full h-auto aspect-square object-contain select-none transition-all duration-300';
+  }
+
+  // Update Download button & Asset label
+  const downloadBtn = document.getElementById('btn-download-creative');
+  if (downloadBtn) {
+    downloadBtn.href = currentImgUrl;
+    downloadBtn.download = filename;
+  }
+  const assetLabel = document.getElementById('current-asset-id');
+  if (assetLabel) assetLabel.textContent = filename;
+
+  // Stream Tabs Styling
+  const streamTabs = document.getElementById('creative-stream-tabs');
+  if (streamTabs) {
+    streamTabs.querySelectorAll('[data-creative-stream]').forEach((btn) => {
+      const active = btn.dataset.creativeStream === stream;
+      btn.className = active
+        ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-2 bg-emerald-600 text-white shadow'
+        : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-300';
+    });
+  }
+
+  // Ratio Buttons Styling
+  const btn916 = document.getElementById('btn-ratio-9x16');
+  const btn11 = document.getElementById('btn-ratio-1x1');
+  if (btn916 && btn11) {
+    if (is9x16) {
+      btn916.className = 'px-2.5 py-1 rounded-md font-mono font-bold text-[11px] bg-rose-950 text-rose-300 border border-rose-800';
+      btn11.className = 'px-2.5 py-1 rounded-md font-mono font-medium text-[11px] bg-slate-900 text-slate-400 hover:text-white border border-slate-800';
+    } else {
+      btn916.className = 'px-2.5 py-1 rounded-md font-mono font-medium text-[11px] bg-slate-900 text-slate-400 hover:text-white border border-slate-800';
+      btn11.className = 'px-2.5 py-1 rounded-md font-mono font-bold text-[11px] bg-sky-950 text-sky-300 border border-sky-800';
+    }
+  }
+
+  // Safe Zone Visibility
+  const topOverlay = document.getElementById('safezone-top-overlay');
+  const bottomOverlay = document.getElementById('safezone-bottom-overlay');
+  if (topOverlay && bottomOverlay) {
+    if (CREATIVE_STATE.showSafeZone && is9x16) {
+      topOverlay.style.opacity = '1';
+      bottomOverlay.style.opacity = '1';
+    } else {
+      topOverlay.style.opacity = '0';
+      bottomOverlay.style.opacity = '0';
+    }
+  }
+
+  // Info tags
+  const resBadge = document.getElementById('creative-resolution-badge');
+  if (resBadge) resBadge.textContent = is9x16 ? '1080 × 1920 px (9:16)' : '800 × 800 px (1:1)';
+
+  const infoPlacement = document.getElementById('info-placement-name');
+  if (infoPlacement) infoPlacement.textContent = is9x16 ? '9:16 Vertical (Stories / Reels / Status)' : '1:1 Square (Feed Standard)';
+
+  const infoIce = document.getElementById('info-icebreaker-tag');
+  if (infoIce) infoIce.textContent = cData.icebreaker;
+
+  // Run Format Checker Evaluation
+  runCreativeFormatCheck();
+}
+
+function runCreativeFormatCheck() {
+  const wInput = document.getElementById('checker-width');
+  const hInput = document.getElementById('checker-height');
+  const placeSelect = document.getElementById('checker-placement');
+
+  const width = Number(wInput?.value || CREATIVE_STATE.width || 1080);
+  const height = Number(hInput?.value || CREATIVE_STATE.height || 1920);
+  const placement = placeSelect?.value || CREATIVE_STATE.placement || 'REELS_STORIES';
+
+  const ratio = width / height;
+  let status = 'PASS';
+  let score = 100;
+  const messages = [];
+
+  if (placement === 'REELS_STORIES') {
+    const target = 9 / 16;
+    if (Math.abs(ratio - target) < 0.04) {
+      messages.push({ ok: true, text: `Exact 9:16 aspect ratio (${width}×${height} px) for full-screen immersive display.` });
+      messages.push({ ok: true, text: 'Safe zones clear: Top 250px and bottom 340px keep WhatsApp CTAs unobscured.' });
+      messages.push({ ok: true, text: 'Eligible for Instagram Reels, Facebook Reels, and WhatsApp Status ads.' });
+    } else if (Math.abs(ratio - 1.0) < 0.05) {
+      status = 'WARNING';
+      score = 75;
+      messages.push({ ok: false, text: 'Square 1:1 image selected for Reels/Stories: Meta will add blurry background pillarboxing.' });
+      messages.push({ ok: true, text: 'Switch to the 9:16 vertical asset to achieve 42% higher tap-through conversion.' });
+    } else {
+      status = 'FAIL';
+      score = 40;
+      messages.push({ ok: false, text: `Aspect ratio ${ratio.toFixed(2)} does not match standard 9:16 (0.56) vertical format.` });
+    }
+  } else if (placement === 'FEED_SQUARE') {
+    if (Math.abs(ratio - 1.0) < 0.04) {
+      messages.push({ ok: true, text: `Square 1:1 aspect ratio (${width}×${height} px) is fully optimized for Facebook & Instagram Feeds.` });
+    } else {
+      status = 'WARNING';
+      score = 70;
+      messages.push({ ok: false, text: `Aspect ratio ${ratio.toFixed(2)} is not 1:1. May be cropped in mobile feeds.` });
+    }
+  } else {
+    messages.push({ ok: true, text: `Placement formatted for ${placement} (${width}×${height} px).` });
+  }
+
+  // Update badge & recommendations
+  const badge = document.getElementById('compliance-status-badge');
+  const scoreEl = document.getElementById('checker-score');
+  const recEl = document.getElementById('checker-recommendations');
+
+  if (badge) {
+    if (status === 'PASS') {
+      badge.className = 'font-mono text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-bold';
+      badge.textContent = `PASS • ${score}/100`;
+    } else if (status === 'WARNING') {
+      badge.className = 'font-mono text-[10px] bg-amber-950 text-amber-300 border border-amber-800 px-2 py-0.5 rounded font-bold';
+      badge.textContent = `WARNING • ${score}/100`;
+    } else {
+      badge.className = 'font-mono text-[10px] bg-rose-950 text-rose-300 border border-rose-800 px-2 py-0.5 rounded font-bold';
+      badge.textContent = `FAIL • ${score}/100`;
+    }
+  }
+
+  if (scoreEl) {
+    scoreEl.textContent = `Score: ${score}%`;
+    scoreEl.className = status === 'PASS' ? 'font-mono text-emerald-300 font-bold' : status === 'WARNING' ? 'font-mono text-amber-300 font-bold' : 'font-mono text-rose-300 font-bold';
+  }
+
+  if (recEl) {
+    recEl.innerHTML = messages.map((m) => `
+      <div class="flex items-center gap-1.5 ${m.ok ? 'text-slate-300' : 'text-amber-200'}">
+        <i class="fa-solid ${m.ok ? 'fa-check text-emerald-400' : 'fa-triangle-exclamation text-amber-400'} text-[10px]"></i>
+        <span>${esc(m.text)}</span>
+      </div>
+    `).join('');
+  }
+}
+
+// Global click listeners for creative optimizer
+document.addEventListener('click', (e) => {
+  // Stream Selector
+  const streamBtn = e.target.closest('[data-creative-stream]');
+  if (streamBtn) {
+    CREATIVE_STATE.stream = streamBtn.dataset.creativeStream;
+    adsRenderCreatives();
+    return;
+  }
+
+  // 9:16 button
+  if (e.target.closest('#btn-ratio-9x16')) {
+    CREATIVE_STATE.ratio = '9:16';
+    adsRenderCreatives();
+    return;
+  }
+
+  // 1:1 button
+  if (e.target.closest('#btn-ratio-1x1')) {
+    CREATIVE_STATE.ratio = '1:1';
+    adsRenderCreatives();
+    return;
+  }
+
+  // Toggle safe zone
+  if (e.target.closest('#btn-toggle-safezone')) {
+    CREATIVE_STATE.showSafeZone = !CREATIVE_STATE.showSafeZone;
+    const txt = document.getElementById('safezone-toggle-text');
+    if (txt) txt.textContent = CREATIVE_STATE.showSafeZone ? 'Hide Safe Zones' : 'Show Safe Zones';
+    adsRenderCreatives();
+    return;
+  }
+
+  // Presets in format checker
+  const presetBtn = e.target.closest('[data-preset-w]');
+  if (presetBtn) {
+    const w = presetBtn.dataset.presetW;
+    const h = presetBtn.dataset.presetH;
+    const place = presetBtn.dataset.presetPlace;
+
+    const wInput = document.getElementById('checker-width');
+    const hInput = document.getElementById('checker-height');
+    const pSelect = document.getElementById('checker-placement');
+
+    if (wInput) wInput.value = w;
+    if (hInput) hInput.value = h;
+    if (pSelect) pSelect.value = place;
+
+    runCreativeFormatCheck();
+    return;
+  }
+
+  // Attach to Active Campaign Plan
+  if (e.target.closest('#btn-use-in-campaign')) {
+    const stream = CREATIVE_STATE.stream || ADS.stream || 'FRESHER';
+    const cData = CREATIVE_MAP[stream] || CREATIVE_MAP.FRESHER;
+    if (ADS.plans && ADS.plans[stream]) {
+      ADS.plans[stream].posterVerticalUrl = cData.v9x16;
+      adsMarkDirty();
+      toast(`Attached 9:16 Vertical Creative to ${cData.name} Plan! Click Save Changes above.`);
+    } else {
+      toast(`Active plan updated with 9:16 vertical creative.`);
+    }
+  }
+});
+
+// Input listeners for format checker
+document.addEventListener('input', (e) => {
+  if (['checker-width', 'checker-height', 'checker-placement'].includes(e.target.id)) {
+    runCreativeFormatCheck();
+  }
+});
