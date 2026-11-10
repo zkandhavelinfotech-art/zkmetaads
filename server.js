@@ -1388,6 +1388,8 @@ admin.post('/gateways/sync-custom-audience', handle(async (req) => {
     tenantId,
   });
 }));
+admin.post('/gateways/generate-lookalike', handle((req) => meta.generateLookalikeBatch(req.body || {})));
+admin.post('/gateways/create-lookalike', handle((req) => meta.createLookalike(req.body || {})));
 admin.get('/gateways/meta/wabas', handle((req) => meta.fetchConnectedWabas(req.query || {})));
 admin.get('/gateways/meta/verification', handle((req) => gateways.checkMetaVerification(req.query || {})));
 admin.post('/gateways/meta/check-domain', handle((req) => gateways.checkDomainDns(req.body || {})));
@@ -1490,6 +1492,8 @@ superadmin.post('/gateways/sync-custom-audience', handle(async (req) => {
     tenantId,
   });
 }));
+superadmin.post('/gateways/generate-lookalike', handle((req) => meta.generateLookalikeBatch(req.body || {})));
+superadmin.post('/gateways/create-lookalike', handle((req) => meta.createLookalike(req.body || {})));
 superadmin.get('/gateways/meta/wabas', handle((req) => meta.fetchConnectedWabas(req.query || {})));
 superadmin.get('/gateways/meta/verification', handle((req) => gateways.checkMetaVerification(req.query || {})));
 superadmin.post('/gateways/meta/check-domain', handle((req) => gateways.checkDomainDns(req.body || {})));

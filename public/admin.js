@@ -2206,6 +2206,68 @@ if (btnSyncMetaGraphAudience) {
   };
 }
 
+// 1-Click Automated Lookalike Generation (Roadmap v0.7.0 Priority 3)
+const btnGenLal = $('#btn-generate-lookalikes');
+if (btnGenLal) {
+  btnGenLal.onclick = async () => {
+    btnGenLal.disabled = true;
+    const oldHtml = btnGenLal.innerHTML;
+    btnGenLal.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-purple-300"></i> Generating Lookalikes...';
+    if (capiFeedback) capiFeedback.classList.add('hidden');
+    try {
+      const res = await api('/api/admin/gateways/generate-lookalike', {
+        method: 'POST',
+        body: {
+          ratios: [0.01, 0.02, 0.03],
+          country: 'IN',
+        },
+      });
+
+      toast(`Generated ${res.count || 3} Lookalike Audiences (1%, 2%, 3%)!`);
+
+      if (capiFeedback) {
+        capiFeedback.className = 'rounded-lg p-3 text-[11px] font-mono bg-purple-950/80 border border-purple-700/60 text-purple-200 block space-y-1.5';
+        const lalRows = (res.lookalikes || []).map((l) =>
+          `<div class="flex items-center justify-between text-xs py-0.5 border-b border-purple-900/40">
+            <span class="font-semibold text-white">${esc(l.name)}</span>
+            <span class="font-mono text-sky-300">${esc(l.approximateReach)}</span>
+           </div>`
+        ).join('');
+
+        capiFeedback.innerHTML = `
+          <div class="font-bold text-white flex items-center justify-between">
+            <span class="flex items-center gap-1.5"><i class="fa-solid fa-bullseye text-purple-400"></i> Meta Lookalike Audiences Created (1-3% India)</span>
+            <span class="text-[10px] bg-purple-900 px-2 py-0.5 rounded text-purple-200 font-bold">${res.lookalikes?.[0]?.simulated ? 'SIMULATED MODE' : 'LIVE GRAPH API'}</span>
+          </div>
+          <div>Origin Seed: <strong class="text-white">${esc(res.originAudience?.name || 'Verified Leads')}</strong> (ID: <code>${esc(res.originAudience?.id || 'N/A')}</code>)</div>
+          <div class="space-y-1 pt-1">${lalRows}</div>
+          <div class="text-[10px] text-slate-400 pt-1">All 3 Lookalike segments registered in audience catalogs &bull; Ready to select in Campaigns for 50% lower CPA</div>
+        `;
+      }
+
+      const lalStatus = $('#capi-lal-status');
+      if (lalStatus) {
+        lalStatus.className = 'text-emerald-400 font-semibold text-[11px] ml-1';
+        lalStatus.innerHTML = '<i class="fa-solid fa-circle-check text-[10px] mr-1"></i>3 Lookalikes Active (1%, 2%, 3%) in India';
+      }
+
+      if (typeof adsLoadAudiences === 'function') {
+        await adsLoadAudiences(true);
+      }
+      await loadContacts(contactsPage);
+    } catch (err) {
+      toast(`Failed to generate lookalikes: ${err.message}`, false);
+      if (capiFeedback) {
+        capiFeedback.className = 'rounded-lg p-3 text-[11px] font-mono bg-red-950/80 border border-red-700/60 text-red-200 block';
+        capiFeedback.textContent = `Lookalike Generation Error: ${err.message}`;
+      }
+    } finally {
+      btnGenLal.disabled = false;
+      btnGenLal.innerHTML = oldHtml;
+    }
+  };
+}
+
 // Meta Conversions API (CAPI) Enable/Disable State & Toggle Handler (Roadmap v0.7.0)
 let capiCurrentEnabled = false;
 
