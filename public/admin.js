@@ -2036,6 +2036,9 @@ async function loadContacts(page = 1) {
       if (gw?.meta) {
         if ($('#capi-card-pixel')) $('#capi-card-pixel').textContent = gw.meta.pixelId || (gw.meta.hasPixel ? 'Pixel Configured' : 'Set META_PIXEL_ID');
         if ($('#capi-card-act')) $('#capi-card-act').textContent = gw.meta.adAccountId || 'act_1637592700812268';
+        if (typeof updateCapiToggleUI === 'function') {
+          updateCapiToggleUI(gw.meta.capiEnabled);
+        }
       }
       const capiEvents = await api('/api/admin/gateways/capi-events?limit=10').catch(() => []);
       if ($('#capi-card-events') && Array.isArray(capiEvents)) {
@@ -2203,6 +2206,66 @@ if (btnSyncMetaGraphAudience) {
   };
 }
 
+// Meta Conversions API (CAPI) Enable/Disable State & Toggle Handler (Roadmap v0.7.0)
+let capiCurrentEnabled = false;
+
+function updateCapiToggleUI(enabled) {
+  capiCurrentEnabled = Boolean(enabled);
+  const btn = $('#btn-toggle-capi');
+  const icon = $('#capi-toggle-icon');
+  const label = $('#capi-toggle-label');
+  const badge = $('#meta-capi-status-badge');
+
+  if (btn && label && icon) {
+    if (capiCurrentEnabled) {
+      btn.className = 'text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-bold transition border bg-emerald-950 text-emerald-300 border-emerald-700/80 hover:bg-emerald-900 shadow-sm shadow-emerald-950/40';
+      icon.className = 'fa-solid fa-power-off text-emerald-400';
+      label.textContent = 'CAPI: ENABLED';
+      btn.title = 'Click to DISABLE Server-Side Meta Conversions API';
+      if (badge) {
+        badge.className = 'text-[9px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded font-mono border border-emerald-800 font-bold';
+        badge.innerHTML = '<i class="fa-solid fa-circle-check text-[9px] mr-1"></i>ACTIVE &bull; ENABLED';
+      }
+    } else {
+      btn.className = 'text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-bold transition border bg-slate-950 text-slate-400 border-slate-700 hover:text-white hover:bg-slate-900 shadow-sm';
+      icon.className = 'fa-solid fa-power-off text-rose-400';
+      label.textContent = 'CAPI: DISABLED';
+      btn.title = 'Click to ENABLE Server-Side Meta Conversions API';
+      if (badge) {
+        badge.className = 'text-[9px] bg-slate-900 text-slate-400 px-2 py-0.5 rounded font-mono border border-slate-700 font-bold';
+        badge.innerHTML = '<i class="fa-solid fa-pause text-[9px] mr-1"></i>PAUSED &bull; DISABLED';
+      }
+    }
+  }
+}
+
+const btnToggleCapi = $('#btn-toggle-capi');
+if (btnToggleCapi) {
+  btnToggleCapi.onclick = async () => {
+    btnToggleCapi.disabled = true;
+    const targetState = !capiCurrentEnabled;
+    try {
+      const res = await api('/api/admin/gateways/capi-toggle', {
+        method: 'POST',
+        body: { enabled: targetState },
+      });
+      updateCapiToggleUI(res.enabled);
+      toast(res.message || `CAPI ${res.enabled ? 'Enabled' : 'Disabled'}`);
+      if (capiFeedback) {
+        capiFeedback.className = res.enabled
+          ? 'rounded-lg p-2.5 text-[11px] font-mono bg-emerald-950/80 border border-emerald-700/60 text-emerald-200 block'
+          : 'rounded-lg p-2.5 text-[11px] font-mono bg-slate-950 border border-slate-800 text-slate-400 block';
+        capiFeedback.textContent = res.message;
+      }
+      await loadContacts(contactsPage);
+    } catch (err) {
+      toast(`Failed to toggle CAPI: ${err.message}`, false);
+    } finally {
+      btnToggleCapi.disabled = false;
+    }
+  };
+}
+
 // Meta Conversions API (CAPI) Test Ping Button (Roadmap v0.7.0)
 const btnTestCapiPing = $('#btn-test-capi-ping');
 if (btnTestCapiPing) {
@@ -2212,13 +2275,28 @@ if (btnTestCapiPing) {
     btnTestCapiPing.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Pinging...';
     try {
       const res = await api('/api/admin/gateways/test-capi', { method: 'POST' });
+      if (res.mode === 'DISABLED') {
+        toast(res.message || 'CAPI is DISABLED. Please enable CAPI toggle first.', false);
+        if (capiFeedback) {
+          capiFeedback.className = 'rounded-lg p-3 text-[11px] font-mono bg-amber-950/80 border border-amber-700/60 text-amber-200 block space-y-1';
+          capiFeedback.innerHTML = `
+            <div class="font-bold text-white flex items-center justify-between">
+              <span class="flex items-center gap-1.5"><i class="fa-solid fa-circle-exclamation text-amber-400"></i> CAPI Currently Disabled</span>
+              <span class="text-[10px] bg-amber-900 border border-amber-800 px-2 py-0.5 rounded text-amber-300">DISABLED</span>
+            </div>
+            <div>${esc(res.message)}</div>
+            <div class="text-[10px] text-slate-300 mt-1">Click the <strong>CAPI: DISABLED</strong> button to turn it ON before firing conversion events.</div>
+          `;
+        }
+        return;
+      }
       toast(`CAPI Event Dispatched: ${res.status || 'OK'}`);
       if (capiFeedback) {
         capiFeedback.className = 'rounded-lg p-3 text-[11px] font-mono bg-slate-950 border border-emerald-700/60 text-emerald-200 block space-y-1';
         capiFeedback.innerHTML = `
           <div class="font-bold text-white flex items-center justify-between">
             <span class="flex items-center gap-1.5"><i class="fa-solid fa-satellite-dish text-emerald-400"></i> Server-Side CAPI Ping</span>
-            <span class="text-[10px] bg-emerald-950 border border-emerald-800 px-2 py-0.5 rounded text-emerald-300">${res.status}</span>
+            <span class="text-[10px] bg-emerald-950 border border-emerald-800 px-2 py-0.5 rounded text-emerald-300">${res.status || 'OK'}</span>
           </div>
           <div>Pixel / Dataset ID: <code>${esc(res.pixelId || 'N/A')}</code> &bull; Event: <strong>${esc(res.eventName || 'Lead')}</strong></div>
           <div>Payload: Phone SHA-256: <code>${esc((res.payload?.userData?.ph || [''])[0]?.slice(0, 16))}...</code> &bull; Email SHA-256: <code>${esc((res.payload?.userData?.em || [''])[0]?.slice(0, 16))}...</code></div>

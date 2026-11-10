@@ -1326,12 +1326,19 @@
             <div>
               <div class="font-bold text-white text-xs flex items-center gap-2">
                 Meta Conversions API (CAPI) &amp; Live Audience Engine
-                <span id="meta-capi-status-badge" class="text-[9px] bg-blue-950 text-blue-300 px-2 py-0.5 rounded font-mono border border-blue-800 font-bold">READY (v0.7.0)</span>
+                <span id="meta-capi-status-badge" class="text-[9px] bg-slate-900 text-slate-400 px-2 py-0.5 rounded font-mono border border-slate-700 font-bold">
+                  <i class="fa-solid fa-pause text-[9px] mr-1"></i>PAUSED &bull; DISABLED
+                </span>
               </div>
               <div class="text-[11px] text-slate-400">Server-Side Pixel Tracking (Lead, CompleteRegistration, Purchase) &amp; Direct Audience Graph Sync</div>
             </div>
           </div>
           <div class="flex items-center gap-2">
+            <!-- CAPI Enable / Disable Toggle Switch (Roadmap v0.7.0) -->
+            <button id="btn-toggle-capi" type="button" class="text-xs px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-bold transition border bg-slate-950 text-slate-400 border-slate-700 hover:text-white hover:bg-slate-900 shadow-sm" title="Enable or Disable Server-Side Meta Conversions API tracking">
+              <i id="capi-toggle-icon" class="fa-solid fa-power-off text-rose-400"></i>
+              <span id="capi-toggle-label">CAPI: DISABLED</span>
+            </button>
             <button id="btn-test-capi-ping" class="text-xs bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-800 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
               <i class="fa-solid fa-satellite-dish"></i> Test CAPI Ping
             </button>
