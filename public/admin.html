@@ -1138,62 +1138,96 @@
             </div>
             <h3 class="text-sm font-bold text-white flex items-center gap-2">
               <i class="fa-solid fa-triangle-exclamation text-amber-400"></i>
-              Fix: "This number is already on a WhatsApp Business account in a business portfolio you don't manage"
+              Fix: "Cannot migrate phone number. This phone number is already in use by another WhatsApp account."
             </h3>
             <p class="text-xs text-slate-300">
-              Meta does not permit a phone number to exist on two Business Solution Providers (BSPs) simultaneously. Because <span class="font-mono text-amber-300" id="conflict-current-phone">+91 77957 83535</span> is currently linked to <b>AiSensy</b>, it must be disconnected / released from AiSensy before onboarding to <b>ZKWAConnect</b>.
+              Meta gives this error when: (1) The number is active on a mobile phone WhatsApp app, OR (2) The number is registered under AiSensy's Business Solution Provider portfolio where direct account migration is blocked.
             </p>
           </div>
-          <button id="btn-decommission-aisensy-quick" class="text-xs bg-rose-600 hover:bg-rose-500 text-white font-bold px-3.5 py-2 rounded-xl shadow-lg transition flex items-center gap-1.5">
-            <i class="fa-solid fa-ban"></i>
-            <span>Decommission AiSensy &amp; Switch to ZKWAConnect</span>
-          </button>
+          <div class="flex items-center gap-2">
+            <button id="btn-purge-aisensy-clean" class="text-xs bg-rose-700 hover:bg-rose-600 text-white font-bold px-3 py-2 rounded-xl shadow-lg transition flex items-center gap-1.5" title="Purge AiSensy and set ZKWAConnect as sole primary">
+              <i class="fa-solid fa-broom"></i>
+              <span>Purge AiSensy from Engine</span>
+            </button>
+            <button id="btn-decommission-aisensy-quick" class="text-xs bg-amber-600 hover:bg-amber-500 text-white font-bold px-3.5 py-2 rounded-xl shadow-lg transition flex items-center gap-1.5">
+              <i class="fa-solid fa-ban"></i>
+              <span>Decommission &amp; Switch</span>
+            </button>
+          </div>
         </div>
 
         <!-- 3-Step Guided Resolution Cards -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-          <!-- Step 1: Turn off 2FA -->
+          <!-- Step 1: Mobile App Check -->
           <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-2">
             <div class="flex items-center gap-2 font-bold text-amber-300">
               <span class="w-5 h-5 rounded-full bg-amber-500/20 text-amber-400 flex items-center justify-center text-[10px] font-mono">1</span>
-              <span>Turn OFF Two-Step PIN</span>
+              <span>If on Phone: Delete Account in App</span>
             </div>
             <p class="text-slate-400 text-[11px] leading-relaxed">
-              Open WhatsApp Manager &rarr; Phone Numbers &rarr; Settings &rarr; <b>Two-Step Verification</b> &rarr; click <b>Turn Off</b>. Meta prohibits deleting or migrating numbers with active PINs.
+              If <span class="font-mono text-amber-300" id="conflict-current-phone">+91 77957 83535</span> is logged into WhatsApp on an Android/iPhone: Open WhatsApp &rarr; <b>Settings &rarr; Account &rarr; Delete my account</b>. (Simply uninstalling does NOT release the number).
             </p>
-            <a href="https://business.facebook.com/wa/manage/phone-numbers/" target="_blank" rel="noopener" class="text-[11px] text-sky-400 hover:text-sky-300 flex items-center gap-1 font-semibold">
-              Open WhatsApp Manager <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
-            </a>
+            <div class="text-[10px] text-amber-400/90 font-medium">
+              &bull; Once deleted on phone, wait 2 mins &rarr; re-add in ZKWAConnect!
+            </div>
           </div>
 
-          <!-- Step 2: Delete from Old WABA -->
+          <!-- Step 2: Delete from AiSensy WABA -->
           <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-2">
             <div class="flex items-center gap-2 font-bold text-rose-300">
               <span class="w-5 h-5 rounded-full bg-rose-500/20 text-rose-400 flex items-center justify-center text-[10px] font-mono">2</span>
-              <span>Delete from AiSensy WABA</span>
+              <span>If on AiSensy: Delete &amp; Add Fresh</span>
             </div>
             <p class="text-slate-400 text-[11px] leading-relaxed">
-              In WhatsApp Manager, click the <b>Trash / Delete</b> icon next to the number. Confirm via the 6-digit SMS OTP sent to the phone. Once deleted, it frees up instantly.
+              Do NOT click "Migrate" in Meta's dialog. Instead, go to WhatsApp Manager &rarr; turn OFF 2FA PIN &rarr; click <b>Trash/Delete</b>. Then in ZKWAConnect, click <b>"Add a phone number"</b>.
             </p>
-            <div class="text-[10px] text-slate-500">
-              AiSensy Project ID: <code class="text-slate-400 font-mono">69d1f9ba1e56fa0df1edfcf6</code>
-            </div>
+            <a href="https://business.facebook.com/wa/manage/phone-numbers/" target="_blank" rel="noopener" class="text-[11px] text-sky-400 hover:text-sky-300 flex items-center gap-1 font-semibold">
+              Open Meta WhatsApp Manager <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
+            </a>
           </div>
 
           <!-- Step 3: Enter New or Clean Number -->
           <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-2">
             <div class="flex items-center gap-2 font-bold text-emerald-300">
               <span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[10px] font-mono">3</span>
-              <span>Or Enter Clean Number</span>
+              <span>Fastest: Enter Clean Business SIM</span>
             </div>
             <p class="text-slate-400 text-[11px] leading-relaxed">
-              Need zero wait time? You can attach any unattached business phone number directly to ZKWAConnect right now.
+              Want zero wait time? Assign any fresh business number right now. The engine instantly updates all 21 landing pages and CTWA ads.
             </p>
             <div class="flex items-center gap-1 pt-0.5">
               <input type="text" id="input-switch-wa-number" placeholder="91XXXXXXXXXX" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white text-[11px] font-mono" />
-              <button id="btn-save-switch-wa-number" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded text-[11px] font-bold transition">Save</button>
+              <button id="btn-save-switch-wa-number" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded text-[11px] font-bold transition">Apply</button>
             </div>
           </div>
+        </div>
+
+        <!-- In-Application Meta Cloud API Deregister Form -->
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 text-xs space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-terminal text-sky-400"></i>
+              Programmatic Meta Phone Number Deregistration Tool
+            </div>
+            <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded font-mono">POST /{phone_number_id}/deregister</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+            <div>
+              <label class="block text-slate-400 text-[10px] mb-1">Meta Phone Number ID</label>
+              <input type="text" id="meta-deregister-phone-id" placeholder="e.g. 104829104928172" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white font-mono text-[11px]" />
+            </div>
+            <div>
+              <label class="block text-slate-400 text-[10px] mb-1">6-Digit 2FA PIN (If Set)</label>
+              <input type="password" id="meta-deregister-pin" placeholder="123456" class="w-full bg-slate-900 border border-slate-700 rounded px-2.5 py-1.5 text-white font-mono text-[11px]" />
+            </div>
+            <div class="flex items-end">
+              <button id="btn-execute-meta-deregister" class="w-full bg-rose-700 hover:bg-rose-600 text-white font-semibold py-1.5 rounded text-xs transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-trash-can"></i>
+                <span>Execute Meta Deregister</span>
+              </button>
+            </div>
+          </div>
+          <div id="meta-deregister-output" class="hidden rounded p-2 text-[11px] font-mono"></div>
         </div>
 
         <div id="decommission-feedback" class="hidden rounded-xl p-3 text-xs font-mono"></div>

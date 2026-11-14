@@ -1782,7 +1782,67 @@ $('#btn-decommission-aisensy-quick')?.addEventListener('click', async () => {
   }
 });
 
-// Update / Switch WhatsApp Business Number
+// Purge AiSensy Completely from Engine
+$('#btn-purge-aisensy-clean')?.addEventListener('click', async () => {
+  if (!confirm('Completely purge AiSensy credentials from engine and lock ZKWAConnect as your exclusive primary WhatsApp gateway?')) {
+    return;
+  }
+  const btn = $('#btn-purge-aisensy-clean');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Purging...';
+  try {
+    const res = await api('/api/gateways/purge-aisensy', { method: 'POST' });
+    toast(res.message);
+    if (typeof selectWhatsAppProvider === 'function') {
+      await selectWhatsAppProvider('zkwaconnect', { persist: true });
+    }
+    await loadZKWAConnect(true);
+  } catch (err) {
+    toast('Purge error: ' + err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-broom"></i><span>Purge AiSensy from Engine</span>';
+  }
+});
+
+// Programmatic Meta Phone Number Deregistration via Meta Graph API
+$('#btn-execute-meta-deregister')?.addEventListener('click', async () => {
+  const phoneId = $('#meta-deregister-phone-id')?.value?.trim();
+  const pin = $('#meta-deregister-pin')?.value?.trim();
+  const outBox = $('#meta-deregister-output');
+
+  if (!phoneId) return toast('Please enter the Meta Phone Number ID.', false);
+  if (!confirm(`Attempt programmatic deregistration of Phone Number ID #${phoneId} directly from Meta Graph API?`)) return;
+
+  const btn = $('#btn-execute-meta-deregister');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Deregistering...';
+
+  try {
+    const res = await api('/api/meta/deregister-phone', {
+      method: 'POST',
+      body: { phoneNumberId: phoneId, pin }
+    });
+
+    if (outBox) {
+      outBox.classList.remove('hidden');
+      if (res.success) {
+        outBox.className = 'rounded p-3 text-[11px] font-mono bg-emerald-950/80 border border-emerald-700 text-emerald-200 block';
+        outBox.innerHTML = `<i class="fa-solid fa-check text-emerald-400 mr-1"></i> <b>Success:</b> ${res.message}`;
+        toast('Phone number successfully deregistered from Meta!');
+      } else {
+        outBox.className = 'rounded p-3 text-[11px] font-mono bg-rose-950/80 border border-rose-700 text-rose-200 block';
+        outBox.innerHTML = `<i class="fa-solid fa-xmark text-rose-400 mr-1"></i> <b>Meta Error:</b> ${res.error || 'Failed to deregister'}`;
+        toast('Deregistration failed: ' + res.error, false);
+      }
+    }
+  } catch (err) {
+    toast('Deregistration error: ' + err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-trash-can"></i><span>Execute Meta Deregister</span>';
+  }
+});
 $('#btn-save-switch-wa-number')?.addEventListener('click', async () => {
   const input = $('#input-switch-wa-number');
   const val = input?.value?.trim();

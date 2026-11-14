@@ -191,7 +191,9 @@ app.post('/api/gateways/zkwaconnect/test', handle((req) => zkwaconnect.testConne
 // 5. WhatsApp Number Migration & Service Partner Decommission API (Fix Meta Portfolio Conflicts)
 app.get('/api/gateways/number-conflict-diagnostics', handle(() => gateways.getPartnerConflictDiagnostics()));
 app.post('/api/gateways/decommission-service-partner', handle((req) => gateways.decommissionServicePartner(req.body || {})));
+app.post('/api/gateways/purge-aisensy', handle(() => gateways.purgeAiSensyPartner()));
 app.post('/api/gateways/update-whatsapp-number', handle((req) => gateways.updateWhatsAppNumber(req.body || {})));
+app.post('/api/meta/deregister-phone', handle((req) => gateways.deregisterMetaPhone(req.body || {})));
 
 // no-cache: browsers re-check dashboard files on every load, so updates show up after a refresh.
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
@@ -1545,7 +1547,9 @@ admin.get('/meta/adsets', handle((req) => meta.fetchAdAccountAdSets(req.query ||
 admin.post('/meta/auto-configure-adsets', handle(() => meta.autoDetectAndMapAdSets()));
 admin.get('/gateways/number-conflict-diagnostics', handle(() => gateways.getPartnerConflictDiagnostics()));
 admin.post('/gateways/decommission-service-partner', handle((req) => gateways.decommissionServicePartner(req.body || {})));
+admin.post('/gateways/purge-aisensy', handle(() => gateways.purgeAiSensyPartner()));
 admin.post('/gateways/update-whatsapp-number', handle((req) => gateways.updateWhatsAppNumber(req.body || {})));
+admin.post('/meta/deregister-phone', handle((req) => gateways.deregisterMetaPhone(req.body || {})));
 
 // ---------- SaaS Super Admin & Unified Auth APIs ----------
 
@@ -1684,7 +1688,9 @@ superadmin.get('/meta/adsets', handle((req) => meta.fetchAdAccountAdSets(req.que
 superadmin.post('/meta/auto-configure-adsets', handle(() => meta.autoDetectAndMapAdSets()));
 admin.get('/gateways/number-conflict-diagnostics', handle(() => gateways.getPartnerConflictDiagnostics()));
 admin.post('/gateways/decommission-service-partner', handle((req) => gateways.decommissionServicePartner(req.body || {})));
+admin.post('/gateways/purge-aisensy', handle(() => gateways.purgeAiSensyPartner()));
 admin.post('/gateways/update-whatsapp-number', handle((req) => gateways.updateWhatsAppNumber(req.body || {})));
+admin.post('/meta/deregister-phone', handle((req) => gateways.deregisterMetaPhone(req.body || {})));
 superadmin.get('/clients', handle(() => saas.listClients()));
 superadmin.post('/clients', handle((req) => saas.addClient(req.body || {})));
 superadmin.put('/clients/:id', handle((req) => saas.updateClient(req.params.id, req.body || {})));
