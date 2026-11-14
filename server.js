@@ -188,6 +188,11 @@ app.post('/api/meta/auto-configure-adsets', handle(() => meta.autoDetectAndMapAd
 // 4. ZKWAConnect Live WhatsApp Test & Verification API
 app.post('/api/gateways/zkwaconnect/test', handle((req) => zkwaconnect.testConnection(req.body || {})));
 
+// 5. WhatsApp Number Migration & Service Partner Decommission API (Fix Meta Portfolio Conflicts)
+app.get('/api/gateways/number-conflict-diagnostics', handle(() => gateways.getPartnerConflictDiagnostics()));
+app.post('/api/gateways/decommission-service-partner', handle((req) => gateways.decommissionServicePartner(req.body || {})));
+app.post('/api/gateways/update-whatsapp-number', handle((req) => gateways.updateWhatsAppNumber(req.body || {})));
+
 // no-cache: browsers re-check dashboard files on every load, so updates show up after a refresh.
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
@@ -1538,6 +1543,9 @@ admin.post('/zoom/test-oauth', handle(() => zoom.testZoomOAuth()));
 admin.post('/zoom/create-meeting', handle((req) => zoom.createMeeting({ ...req.body, tenantId: req.tenantId || 'rta' })));
 admin.get('/meta/adsets', handle((req) => meta.fetchAdAccountAdSets(req.query || {})));
 admin.post('/meta/auto-configure-adsets', handle(() => meta.autoDetectAndMapAdSets()));
+admin.get('/gateways/number-conflict-diagnostics', handle(() => gateways.getPartnerConflictDiagnostics()));
+admin.post('/gateways/decommission-service-partner', handle((req) => gateways.decommissionServicePartner(req.body || {})));
+admin.post('/gateways/update-whatsapp-number', handle((req) => gateways.updateWhatsAppNumber(req.body || {})));
 
 // ---------- SaaS Super Admin & Unified Auth APIs ----------
 
@@ -1674,6 +1682,9 @@ superadmin.post('/zoom/test-oauth', handle(() => zoom.testZoomOAuth()));
 superadmin.post('/zoom/create-meeting', handle((req) => zoom.createMeeting(req.body || {})));
 superadmin.get('/meta/adsets', handle((req) => meta.fetchAdAccountAdSets(req.query || {})));
 superadmin.post('/meta/auto-configure-adsets', handle(() => meta.autoDetectAndMapAdSets()));
+admin.get('/gateways/number-conflict-diagnostics', handle(() => gateways.getPartnerConflictDiagnostics()));
+admin.post('/gateways/decommission-service-partner', handle((req) => gateways.decommissionServicePartner(req.body || {})));
+admin.post('/gateways/update-whatsapp-number', handle((req) => gateways.updateWhatsAppNumber(req.body || {})));
 superadmin.get('/clients', handle(() => saas.listClients()));
 superadmin.post('/clients', handle((req) => saas.addClient(req.body || {})));
 superadmin.put('/clients/:id', handle((req) => saas.updateClient(req.params.id, req.body || {})));

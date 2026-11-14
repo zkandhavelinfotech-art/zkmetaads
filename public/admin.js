@@ -1733,6 +1733,84 @@ $('#zkwa-refresh-btn')?.addEventListener('click', async () => {
   }
 });
 
+// Decommission AiSensy Service Partner & Switch to ZKWAConnect
+$('#btn-decommission-aisensy-quick')?.addEventListener('click', async () => {
+  const btn = $('#btn-decommission-aisensy-quick');
+  const resBox = $('#decommission-feedback');
+  if (!confirm('Decommission AiSensy and switch primary WhatsApp engine to ZKWAConnect?\n\nThis will disable AiSensy live mode, set ZKWAConnect as your active WhatsApp gateway, and provide exact steps to release your phone number in Meta Business Manager.')) {
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Decommissioning AiSensy...';
+  if (resBox) resBox.className = 'hidden';
+
+  try {
+    const res = await api('/api/gateways/decommission-service-partner', {
+      method: 'POST',
+      body: { oldProvider: 'aisensy', newProvider: 'zkwaconnect' }
+    });
+
+    if (res.success) {
+      if (resBox) {
+        resBox.className = 'rounded-xl p-4 text-xs font-mono bg-emerald-950/90 border border-emerald-600 text-emerald-100 block space-y-2.5 shadow-xl';
+        resBox.innerHTML = `
+          <div class="font-bold text-emerald-300 flex items-center gap-2 text-sm">
+            <i class="fa-solid fa-circle-check text-emerald-400"></i> AiSensy Successfully Decommissioned in Engine!
+          </div>
+          <div class="text-slate-200">Active Gateway is now <b class="text-sky-300">ZKWAConnect</b> (AISENSY_LIVE=false, ZKWA_LIVE=true).</div>
+          <div class="border-t border-emerald-800/80 pt-2 text-[11px] text-slate-300 space-y-1.5">
+            <div class="font-bold text-amber-300">Next Step: Release Number +${res.phoneNumber} from Old Meta WABA:</div>
+            <div>1. <a href="${res.metaResolution.whatsappManagerUrl}" target="_blank" class="text-sky-300 underline font-bold">Open Meta WhatsApp Manager</a></div>
+            <div>2. Click Settings &rarr; <b>Two-Step Verification</b> &rarr; click <b>Turn Off</b></div>
+            <div>3. Click the <b>Delete</b> icon next to +${res.phoneNumber} and enter confirmation SMS OTP</div>
+            <div>4. Return to ZKWAConnect and verify number &rarr; Live sending will be instantly unlocked!</div>
+          </div>
+        `;
+      }
+      toast('AiSensy decommissioned. ZKWAConnect is now your active WhatsApp gateway.');
+      if (typeof selectWhatsAppProvider === 'function') {
+        await selectWhatsAppProvider('zkwaconnect', { persist: true });
+      }
+      await loadZKWAConnect(true);
+    }
+  } catch (err) {
+    toast('Decommission error: ' + err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-ban"></i><span>Decommission AiSensy &amp; Switch to ZKWAConnect</span>';
+  }
+});
+
+// Update / Switch WhatsApp Business Number
+$('#btn-save-switch-wa-number')?.addEventListener('click', async () => {
+  const input = $('#input-switch-wa-number');
+  const val = input?.value?.trim();
+  if (!val) return toast('Please enter a 10-12 digit phone number (e.g. 917795783535)', false);
+
+  const btn = $('#btn-save-switch-wa-number');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-[10px]"></i>';
+
+  try {
+    const res = await api('/api/gateways/update-whatsapp-number', {
+      method: 'POST',
+      body: { phoneNumber: val, provider: 'zkwaconnect' }
+    });
+
+    toast(res.message);
+    if ($('#conflict-current-phone')) $('#conflict-current-phone').textContent = `+${res.phoneNumber}`;
+    if ($('#cfg-zkwa-number')) $('#cfg-zkwa-number').value = res.phoneNumber;
+    if ($('#client-aisensy-phone')) $('#client-aisensy-phone').textContent = `+${res.phoneNumber}`;
+    await loadZKWAConnect(true);
+  } catch (err) {
+    toast(err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = 'Save';
+  }
+});
+
 // Create missing templates from the engine's drafts (AiSensy submits them to Meta for approval).
 async function createTemplates(body, btn) {
   const label = btn.textContent;
