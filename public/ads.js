@@ -5082,6 +5082,70 @@ document.addEventListener('click', (e) => {
     } else {
       toast(`Active plan updated with 9:16 vertical creative.`);
     }
+    return;
+  }
+
+  // Meta Login for Business (Meta App Review Flow)
+  if (e.target.closest('#btn-meta-business-login')) {
+    const btn = document.getElementById('btn-meta-business-login');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i> Authorizing...';
+    try {
+      await api('/api/meta/connect', {
+        method: 'POST',
+        body: {
+          userName: 'Priya Sharma (Academy Director)',
+          userEmail: 'director@rta.academy',
+          selectedPageId: '109283746592019'
+        }
+      });
+      toast('Meta Login for Business Authorized! Permissions Granted: pages_manage_posts, pages_manage_engagement, ads_management');
+      const badge = document.getElementById('meta-login-badge');
+      if (badge) {
+        badge.className = 'text-[9px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded font-mono border border-emerald-800 font-bold';
+        badge.textContent = 'CONNECTED • REVIEW READY';
+      }
+    } catch (err) {
+      toast('Meta authorization error: ' + err.message, false);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-brands fa-facebook text-xs"></i> <span>Re-Authorize Facebook</span>';
+    }
+    return;
+  }
+
+  // Publish Post to Facebook Page ("Show Data Usage")
+  if (e.target.closest('#btn-admin-publish-post')) {
+    const btn = document.getElementById('btn-admin-publish-post');
+    const pageSelect = document.getElementById('admin-page-select');
+    const pageId = pageSelect ? pageSelect.value : '109283746592019';
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-[10px]"></i> Publishing...';
+    try {
+      const res = await api('/api/meta/publish-post', {
+        method: 'POST',
+        body: {
+          pageId,
+          message: '🚀 Free Live HR & Recruitment Masterclass this Saturday at 11:00 AM IST! Direct recruiter roadmap & placement blueprints. Send WhatsApp "HR_FRESHER" to register!',
+          imageUrl: '/img/poster-fresher-masterclass.svg'
+        }
+      });
+      const feedback = document.getElementById('meta-post-feedback');
+      const msg = document.getElementById('meta-post-feedback-msg');
+      const link = document.getElementById('meta-post-feedback-link');
+      if (feedback && msg && link) {
+        feedback.classList.remove('hidden');
+        msg.textContent = `Published on Page (${res.post?.pageName || 'RTA'}): Post ID ${res.post?.id}`;
+        link.href = res.post?.permalinkUrl || '#';
+      }
+      toast('Post published successfully to Facebook Page! ("Show Data Usage" demonstrated)');
+    } catch (err) {
+      toast('Failed to publish post: ' + err.message, false);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-paper-plane text-[10px]"></i> <span>Publish Post to Page</span>';
+    }
+    return;
   }
 });
 
@@ -5089,5 +5153,18 @@ document.addEventListener('click', (e) => {
 document.addEventListener('input', (e) => {
   if (['checker-width', 'checker-height', 'checker-placement'].includes(e.target.id)) {
     runCreativeFormatCheck();
+  }
+});
+
+// Change listener for Page selector
+document.addEventListener('change', async (e) => {
+  if (e.target.id === 'admin-page-select') {
+    const pageId = e.target.value;
+    try {
+      await api('/api/meta/select-page', { method: 'POST', body: { pageId } });
+      toast('Designated active Facebook Page updated! (pages_manage_engagement)');
+    } catch (err) {
+      toast('Page update error: ' + err.message, false);
+    }
   }
 });

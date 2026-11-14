@@ -226,8 +226,13 @@
             <button data-tab="roadmap" class="tab-btn text-sky-300 font-semibold" title="Project Gap Analysis & Engineering Roadmap Matrix">
               <i class="fa-solid fa-list-check text-sky-400"></i>
               <span>Roadmap</span>
-              <span class="ml-0.5 text-[9px] bg-blue-950 text-blue-300 px-1.5 py-0.2 rounded-full border border-blue-800 font-mono">v0.7.0</span>
+              <span class="ml-0.5 text-[9px] bg-blue-950 text-blue-300 px-1.5 py-0.2 rounded-full border border-blue-800 font-mono">v0.8.0</span>
             </button>
+            <a href="/meta-review.html" target="_blank" class="tab-btn text-blue-300 font-semibold" title="Meta Login Product &amp; App Review Verification Hub">
+              <i class="fa-brands fa-meta text-sky-400"></i>
+              <span>Meta App Review</span>
+              <span class="ml-0.5 text-[9px] bg-blue-950 text-sky-300 px-1.5 py-0.2 rounded-full border border-blue-800 font-mono">Review Hub</span>
+            </a>
           </div>
         </nav>
       </div>
@@ -325,6 +330,87 @@
           </button>
           <button id="ads-reset" class="text-xs text-slate-400 hover:text-rose-300 px-2 py-1.5">Reset</button>
           <button id="ads-save" class="text-xs bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded-lg font-medium border border-slate-700">Save Plans</button>
+        </div>
+      </div>
+
+      <!-- Meta Login for Business & Page Permissions Card (Meta App Review Compliant) -->
+      <div id="meta-login-permissions-card" class="bg-gradient-to-r from-blue-950/50 via-[#0e1722] to-slate-900 border border-blue-800/60 rounded-2xl p-4 shadow-xl space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-[#1877F2] text-white flex items-center justify-center text-sm shadow">
+              <i class="fa-brands fa-facebook"></i>
+            </div>
+            <div>
+              <div class="font-extrabold text-white text-xs flex items-center gap-2">
+                <span>Meta Login for Business &amp; Facebook Page Permissions</span>
+                <span id="meta-login-badge" class="text-[9px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded font-mono border border-emerald-800 font-bold">CONNECTED &bull; REVIEW READY</span>
+              </div>
+              <div class="text-[11px] text-slate-400">Authorized user: <strong id="meta-user-name" class="text-white">Priya Sharma (Academy Director)</strong> &bull; Designate Facebook Pages &amp; publish campaign posts</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <a href="/meta-review.html" target="_blank" class="bg-blue-950 hover:bg-blue-900 text-sky-300 font-semibold px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 border border-blue-800 transition" title="Open complete Meta App Reviewer screencast walkthrough">
+              <i class="fa-solid fa-video text-rose-400"></i>
+              <span>Reviewer Guide</span>
+            </a>
+            <button id="btn-meta-business-login" class="bg-[#1877F2] hover:bg-[#166fe5] text-white font-bold px-3.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 shadow transition">
+              <i class="fa-brands fa-facebook text-xs"></i>
+              <span id="btn-meta-login-text">Re-Authorize Facebook</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Permissions & Designated Page Row -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs">
+          <!-- Left: Designated Page Selector (5 cols) -->
+          <div class="md:col-span-5 bg-slate-950/80 p-3 rounded-xl border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-slate-200 text-[11px] flex items-center gap-1.5">
+                <i class="fa-solid fa-flag text-blue-400"></i> Designated Facebook Page:
+              </span>
+              <span class="text-[9px] font-mono text-emerald-400 font-bold">pages_manage_engagement</span>
+            </div>
+            <select id="admin-page-select" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white text-xs">
+              <option value="109283746592019">Recruitment Training Academy (ID: 109283746592019)</option>
+              <option value="104829104928172">Talent Acquisition Institute India (ID: 104829104928172)</option>
+            </select>
+            <div class="text-[10px] text-slate-400 flex items-center justify-between pt-0.5">
+              <span>Category: <strong class="text-slate-300">Education &amp; Training</strong></span>
+              <span class="text-emerald-400 font-bold"><i class="fa-solid fa-circle-check"></i> Verified</span>
+            </div>
+          </div>
+
+          <!-- Middle: Granted Permissions Pills (4 cols) -->
+          <div class="md:col-span-4 bg-slate-950/80 p-3 rounded-xl border border-slate-800 space-y-1.5">
+            <span class="font-bold text-slate-200 text-[11px] block">Granted Reviewer Scopes:</span>
+            <div class="flex flex-wrap gap-1 text-[10px] font-mono">
+              <span class="bg-blue-950 text-sky-300 border border-blue-800 px-1.5 py-0.2 rounded">pages_manage_posts</span>
+              <span class="bg-blue-950 text-sky-300 border border-blue-800 px-1.5 py-0.2 rounded">pages_manage_engagement</span>
+              <span class="bg-blue-950 text-sky-300 border border-blue-800 px-1.5 py-0.2 rounded">pages_read_engagement</span>
+              <span class="bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.2 rounded">ads_management</span>
+            </div>
+          </div>
+
+          <!-- Right: Data Usage Fast-Action (3 cols) -->
+          <div class="md:col-span-3 bg-slate-950/80 p-3 rounded-xl border border-slate-800 flex flex-col justify-between space-y-2">
+            <div>
+              <span class="font-bold text-slate-200 text-[11px] block">Show Data Usage:</span>
+              <span class="text-[10px] text-slate-400 block">Publish Post on designated Page</span>
+            </div>
+            <button id="btn-admin-publish-post" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-1.5 px-2.5 rounded-lg text-xs flex items-center justify-center gap-1.5 shadow transition">
+              <i class="fa-solid fa-paper-plane text-[10px]"></i>
+              <span>Publish Post to Page</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Post Published Feedback Toast / Alert -->
+        <div id="meta-post-feedback" class="hidden bg-emerald-950/50 border border-emerald-800 p-2.5 rounded-xl text-xs flex items-center justify-between text-emerald-200 font-mono">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-circle-check text-emerald-400"></i>
+            <span id="meta-post-feedback-msg">Post published successfully to Facebook Page!</span>
+          </div>
+          <a id="meta-post-feedback-link" href="#" target="_blank" class="text-sky-300 hover:underline text-[11px]">View on Facebook &rarr;</a>
         </div>
       </div>
 

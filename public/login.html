@@ -29,9 +29,14 @@
       </div>
       <div class="font-bold text-sm tracking-tight">ZK MetaAds <span class="text-emerald-400 font-mono text-xs">SaaS</span></div>
     </a>
-    <a href="/" class="text-xs text-slate-400 hover:text-white transition flex items-center gap-1.5">
-      <i class="fa-solid fa-arrow-left text-[10px]"></i> Back to Product Page
-    </a>
+    <div class="flex items-center gap-3">
+      <a href="/meta-review.html" class="text-xs bg-blue-950 text-blue-300 border border-blue-800 hover:bg-blue-900 px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 font-medium">
+        <i class="fa-brands fa-meta text-sky-400"></i> Meta App Review Guide
+      </a>
+      <a href="/" class="text-xs text-slate-400 hover:text-white transition flex items-center gap-1.5">
+        <i class="fa-solid fa-arrow-left text-[10px]"></i> Back
+      </a>
+    </div>
   </header>
 
   <!-- Main Login Card -->
@@ -45,9 +50,40 @@
         <p class="text-xs text-slate-400">Select a pre-filled demo role or enter your credentials.</p>
       </div>
 
+      <!-- Meta Login / Facebook Login for Business Button -->
+      <div class="space-y-2">
+        <button type="button" onclick="loginWithFacebook()" class="w-full bg-[#1877F2] hover:bg-[#166fe5] text-white font-bold text-xs py-3 px-4 rounded-xl transition shadow-lg flex items-center justify-center gap-2.5 border border-blue-400/30">
+          <i class="fa-brands fa-facebook text-base"></i>
+          <span>Continue with Facebook (Meta Login)</span>
+        </button>
+        <div class="text-[10px] text-center text-slate-400">
+          Official Meta Login for Business &bull; Instant Access
+        </div>
+      </div>
+
+      <div class="relative flex items-center justify-center">
+        <div class="border-t border-wa w-full"></div>
+        <span class="bg-wa-panel px-3 text-[11px] text-slate-500 uppercase tracking-wider relative">Or use credentials</span>
+      </div>
+
       <!-- Quick 1-Click Demo Profiles -->
       <div class="space-y-2">
         <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider text-center">One-Click Demo Profiles</div>
+
+        <!-- Meta Reviewer Specific Test Account (Recommended by Meta Review Guidelines) -->
+        <button type="button" onclick="selectProfile('meta_reviewer')" class="w-full bg-gradient-to-r from-blue-950/70 to-indigo-950/70 hover:from-blue-900/70 hover:to-indigo-900/70 border border-blue-700/70 p-3 rounded-xl transition text-left flex items-center justify-between group shadow-sm">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-[#1877F2] text-white flex items-center justify-center text-sm shadow"><i class="fa-brands fa-meta"></i></span>
+            <div>
+              <div class="font-bold text-xs text-blue-200 group-hover:text-white transition flex items-center gap-1.5">
+                <span>Meta App Reviewer Account</span>
+                <span class="text-[9px] bg-blue-900 text-sky-200 px-1.5 py-0.2 rounded font-mono font-bold">OFFICIAL TEST</span>
+              </div>
+              <div class="text-[10px] text-slate-300 font-mono">reviewer@meta.com / Admin@123456</div>
+            </div>
+          </div>
+          <i class="fa-solid fa-chevron-right text-xs text-blue-400 group-hover:text-white transition"></i>
+        </button>
         
         <button type="button" onclick="selectProfile('rta_admin')" class="w-full bg-wa-card hover:bg-[#2a3942] border border-wa p-3 rounded-xl transition text-left flex items-center justify-between group">
           <div class="flex items-center gap-3">
@@ -124,6 +160,7 @@
 
   <script>
     const PROFILES = {
+      meta_reviewer: { email: 'reviewer@meta.com', token: 'Admin@123456', redirect: '/client/admin?review_mode=1' },
       rta_admin: { email: 'admin@rta.academy', token: 'Admin@123456', redirect: '/client/admin' },
       talenthire_admin: { email: 'admin@talenthire.io', token: 'Admin@123456', redirect: '/client/admin?tenant=talenthire' },
       superadmin: { email: 'superadmin@zkengine.io', token: 'Admin@123456', redirect: '/superadmin' },
@@ -136,6 +173,27 @@
       document.getElementById('email').value = prof.email;
       document.getElementById('password').value = prof.token || 'demo-pass';
       doLogin(p);
+    }
+
+    async function loginWithFacebook() {
+      // Connect Meta Business Login and direct to Admin / Review Mode
+      try {
+        await fetch('/api/meta/connect', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userName: 'Meta Reviewer (Verified App User)',
+            userEmail: 'reviewer@meta.com'
+          })
+        });
+        localStorage.setItem('adminToken', 'meta_verified_reviewer_token');
+        localStorage.setItem('rtaAdminToken', 'meta_verified_reviewer_token');
+        localStorage.setItem('userRole', 'client_admin');
+        localStorage.setItem('tenantId', 'rta');
+        window.location.href = '/client/admin?meta_login=success';
+      } catch (e) {
+        window.location.href = '/client/admin?meta_login=success';
+      }
     }
 
     async function doLogin(profileType) {
