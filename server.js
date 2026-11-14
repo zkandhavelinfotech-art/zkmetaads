@@ -56,6 +56,17 @@ const fs = require('fs');
 const saas = require('./lib/saas');
 const dbPublish = require('./lib/dbPublish');
 
+// Wraps async handlers; errors with a .status become that HTTP status.
+const handle = (fn) => async (req, res) => {
+  try {
+    const result = await fn(req, res);
+    if (!res.headersSent) res.json(result); // handlers that stream a file send their own response
+  } catch (err) {
+    if (!err.status) console.error(`${req.method} ${req.path} failed:`, err);
+    res.status(err.status || 500).json({ error: err.status ? err.message : 'Internal Server Error' });
+  }
+};
+
 // Helper to serve versioned HTML files (injects ?v=<mtime> on local scripts to prevent caching)
 const sendVersionedHtml = (filename) => (req, res, next) => {
   const file = path.join(__dirname, 'public', filename);
@@ -158,17 +169,6 @@ const requireAdmin = (req, res, next) => {
   const token = getAdminToken();
   if (!token || safeEqual(req.get('x-admin-token'), token)) return next();
   res.status(401).json({ error: 'Admin token required' });
-};
-
-// Wraps async handlers; errors with a .status become that HTTP status.
-const handle = (fn) => async (req, res) => {
-  try {
-    const result = await fn(req, res);
-    if (!res.headersSent) res.json(result); // handlers that stream a file send their own response
-  } catch (err) {
-    if (!err.status) console.error(`${req.method} ${req.path} failed:`, err);
-    res.status(err.status || 500).json({ error: err.status ? err.message : 'Internal Server Error' });
-  }
 };
 
 const kick = () => dispatcher.dispatchDue().catch((err) => console.error('Dispatch error:', err.message));
