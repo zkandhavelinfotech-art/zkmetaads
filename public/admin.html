@@ -223,10 +223,15 @@
               <i class="fa-solid fa-sliders text-slate-400"></i>
               <span>Tools</span>
             </button>
+            <button data-tab="billing" class="tab-btn text-purple-300 font-semibold" title="Multi-Tenant SaaS Metering, Invoicing & Quotas (v0.9.0)">
+              <i class="fa-solid fa-receipt text-purple-400"></i>
+              <span>SaaS Billing</span>
+              <span class="ml-0.5 text-[9px] bg-purple-950 text-purple-300 px-1.5 py-0.2 rounded-full border border-purple-800 font-mono">v0.9.0</span>
+            </button>
             <button data-tab="roadmap" class="tab-btn text-sky-300 font-semibold" title="Project Gap Analysis & Engineering Roadmap Matrix">
               <i class="fa-solid fa-list-check text-sky-400"></i>
               <span>Roadmap</span>
-              <span class="ml-0.5 text-[9px] bg-blue-950 text-blue-300 px-1.5 py-0.2 rounded-full border border-blue-800 font-mono">v0.8.0</span>
+              <span class="ml-0.5 text-[9px] bg-blue-950 text-blue-300 px-1.5 py-0.2 rounded-full border border-blue-800 font-mono">v0.9.0</span>
             </button>
             <a href="/meta-review.html" target="_blank" class="tab-btn text-blue-300 font-semibold" title="Meta Login Product &amp; App Review Verification Hub">
               <i class="fa-brands fa-meta text-sky-400"></i>
@@ -2160,6 +2165,272 @@
       </div>
       <div class="rounded-2xl overflow-hidden border border-slate-800 shadow-2xl bg-slate-950">
         <iframe src="/roadmap.html" class="w-full h-[82vh] border-0" title="Project Gap Analysis & Engineering Roadmap"></iframe>
+      </div>
+    </section>
+
+    <!-- Roadmap v0.9.0: Multi-Tenant SaaS Metering, Live Ad Sets & Zoom OAuth Hub -->
+    <section data-panel="billing" class="space-y-6 hidden">
+      <!-- Header Banner -->
+      <div class="bg-gradient-to-r from-purple-950/80 via-slate-900 to-indigo-950/80 border border-purple-800/50 rounded-2xl p-6 shadow-xl relative overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-4 relative z-10">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] bg-purple-500/20 text-purple-300 border border-purple-500/40 px-2 py-0.5 rounded-full font-mono font-semibold uppercase tracking-wider">Roadmap v0.9.0 Core</span>
+              <span class="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-2 py-0.5 rounded-full font-mono font-semibold">Active Cycle</span>
+            </div>
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-receipt text-purple-400"></i>
+              Multi-Tenant Metering & SaaS Billing Hub
+            </h2>
+            <p class="text-xs text-slate-300 max-w-2xl">
+              Automated usage metering across Meta ad spend management surcharge, WhatsApp conversation units, and active student LMS enrollments with 1-click Razorpay settlement.
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-refresh-billing" class="text-xs bg-slate-800 hover:bg-slate-700 text-purple-300 border border-purple-800/80 px-3 py-2 rounded-lg flex items-center gap-1.5 transition font-semibold">
+              <i class="fa-solid fa-rotate text-purple-400"></i>
+              <span>Refresh Meters</span>
+            </button>
+            <button id="btn-generate-invoice" class="text-xs bg-purple-600 hover:bg-purple-500 text-white font-semibold px-4 py-2 rounded-lg shadow-lg shadow-purple-600/30 flex items-center gap-2 transition">
+              <i class="fa-solid fa-file-invoice-dollar"></i>
+              <span>Generate Tax Invoice</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Metering KPI Cards -->
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <!-- Plan & Base Tier -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-2">
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span>Base Subscription</span>
+            <span id="meter-plan-badge" class="px-2 py-0.5 rounded-full bg-purple-950 text-purple-300 border border-purple-800 font-mono text-[10px]">GROWTH</span>
+          </div>
+          <div class="text-2xl font-bold text-white" id="meter-base-price">₹19,999<span class="text-xs font-normal text-slate-400">/mo</span></div>
+          <div class="text-[11px] text-slate-400 flex items-center justify-between">
+            <span>Cycle days left:</span>
+            <span class="font-mono text-purple-300 font-semibold" id="meter-days-left">16 days</span>
+          </div>
+        </div>
+
+        <!-- Meta Ad Spend Surcharge -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-2">
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span>Tracked Meta Ad Spend</span>
+            <span class="text-[10px] bg-blue-950 text-blue-300 px-2 py-0.5 rounded-full border border-blue-800 font-mono" id="meter-ad-pct">4.0% Fee</span>
+          </div>
+          <div class="text-2xl font-bold text-sky-300" id="meter-ad-spend">₹48,500</div>
+          <div class="text-[11px] text-slate-400 flex items-center justify-between">
+            <span>Ad management fee:</span>
+            <span class="font-mono text-sky-400 font-semibold" id="meter-ad-fee">₹1,940</span>
+          </div>
+        </div>
+
+        <!-- WhatsApp Conversation Units -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-2">
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span>WhatsApp Units</span>
+            <span id="meter-wa-status" class="px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800 font-mono text-[10px]">HEALTHY</span>
+          </div>
+          <div class="text-2xl font-bold text-emerald-300" id="meter-wa-used">6,430 <span class="text-xs font-normal text-slate-400">/ 10,000</span></div>
+          <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+            <div id="meter-wa-bar" class="bg-emerald-500 h-full rounded-full" style="width: 64%"></div>
+          </div>
+        </div>
+
+        <!-- Student LMS Enrollments -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-2">
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span>Active Student Enrollments</span>
+            <span class="text-[10px] bg-teal-950 text-teal-300 px-2 py-0.5 rounded-full border border-teal-800 font-mono">₹79/excess</span>
+          </div>
+          <div class="text-2xl font-bold text-teal-300" id="meter-students-count">84 <span class="text-xs font-normal text-slate-400">/ 250 included</span></div>
+          <div class="text-[11px] text-slate-400 flex items-center justify-between">
+            <span>Excess student surcharge:</span>
+            <span class="font-mono text-teal-400 font-semibold" id="meter-students-fee">₹0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Current Cycle Financial Summary & Checkout Trigger -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 shadow-xl grid md:grid-cols-3 gap-6">
+        <div class="md:col-span-2 space-y-3">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-calculator text-purple-400"></i>
+            Real-Time Settlement Breakdown
+          </h3>
+          <div class="space-y-2 text-xs">
+            <div class="flex justify-between py-1.5 border-b border-slate-800/80">
+              <span class="text-slate-400">Base SaaS Platform Plan (Growth Pro):</span>
+              <span class="font-mono text-slate-200" id="calc-base">₹19,999</span>
+            </div>
+            <div class="flex justify-between py-1.5 border-b border-slate-800/80">
+              <span class="text-slate-400">Meta Ad Spend Management Surcharge:</span>
+              <span class="font-mono text-slate-200" id="calc-ad">₹1,940</span>
+            </div>
+            <div class="flex justify-between py-1.5 border-b border-slate-800/80">
+              <span class="text-slate-400">Excess WhatsApp Conversation Units:</span>
+              <span class="font-mono text-slate-200" id="calc-wa">₹0 (Within 10k allowance)</span>
+            </div>
+            <div class="flex justify-between py-1.5 border-b border-slate-800/80">
+              <span class="text-slate-400">Student LMS Enrollment Fee:</span>
+              <span class="font-mono text-slate-200" id="calc-students">₹0 (Within 250 allowance)</span>
+            </div>
+            <div class="flex justify-between py-1.5 border-b border-slate-800 font-medium text-slate-300">
+              <span>Subtotal:</span>
+              <span class="font-mono" id="calc-subtotal">₹21,939</span>
+            </div>
+            <div class="flex justify-between py-1.5 border-b border-slate-800 text-slate-400">
+              <span>GST (18% Goods &amp; Services Tax):</span>
+              <span class="font-mono text-amber-300" id="calc-gst">₹3,949</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slate-950/80 border border-purple-900/40 rounded-xl p-5 flex flex-col justify-between space-y-4">
+          <div>
+            <div class="text-xs text-slate-400">Total Net Amount Payable</div>
+            <div class="text-3xl font-extrabold text-white mt-1" id="calc-total">₹25,888</div>
+            <div class="text-[11px] text-purple-300/80 mt-1 font-mono">Invoice cycle: 1st of month to month-end</div>
+          </div>
+          <div class="space-y-2">
+            <button id="btn-pay-razorpay" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold py-2.5 rounded-lg flex items-center justify-center gap-2 shadow-lg transition">
+              <i class="fa-solid fa-credit-card"></i>
+              <span>Pay via Razorpay / Auto-Debit</span>
+            </button>
+            <button id="btn-simulate-usage" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs py-2 rounded-lg flex items-center justify-center gap-1.5 transition">
+              <i class="fa-solid fa-plus text-[10px]"></i>
+              <span>Simulate +500 Meta Ad Spend</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Advanced Dual Integrations: Zoom Server-to-Server OAuth & Meta Ad Set Auto-Detector -->
+      <div class="grid md:grid-cols-2 gap-6">
+        <!-- 1. Zoom Server-to-Server OAuth Hub -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+            <div class="flex items-center gap-2">
+              <i class="fa-solid fa-video text-blue-400"></i>
+              <h3 class="text-sm font-bold text-white">Zoom Server-to-Server OAuth Hub</h3>
+            </div>
+            <span id="zoom-oauth-badge" class="px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800 text-[10px] font-mono">LIVE OAUTH READY</span>
+          </div>
+
+          <p class="text-xs text-slate-300">
+            Automates personalized join link creation and Cloud Recording retrieval via official Server-to-Server OAuth 2.0 (JWT replaced).
+          </p>
+
+          <div class="space-y-3 bg-slate-950/70 p-4 rounded-xl border border-slate-800/80 text-xs">
+            <div>
+              <label class="block text-slate-400 mb-1">Webinar Topic</label>
+              <input type="text" id="zoom-input-topic" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white" value="RTA HR Talent Acquisition Masterclass" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-slate-400 mb-1">Stream</label>
+                <select id="zoom-input-stream" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white">
+                  <option value="FRESHER">Fresher (Sat 11 AM)</option>
+                  <option value="EXPERIENCED">Experienced (Thu 8 PM)</option>
+                  <option value="SENIOR">Senior (4th Fri 7 PM)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Duration (Mins)</label>
+                <input type="number" id="zoom-input-duration" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-white" value="120" />
+              </div>
+            </div>
+            <div class="flex items-center gap-2 pt-1">
+              <button id="btn-create-zoom-meeting" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2 rounded-lg transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-plus-circle"></i>
+                <span>Create Dynamic Zoom Meeting</span>
+              </button>
+              <button id="btn-test-zoom-oauth" class="bg-slate-800 hover:bg-slate-700 text-sky-300 px-3 py-2 rounded-lg border border-sky-800/60 transition" title="Test OAuth Token">
+                <i class="fa-solid fa-plug"></i>
+              </button>
+            </div>
+          </div>
+
+          <div id="zoom-meeting-result" class="hidden bg-blue-950/30 border border-blue-800/60 rounded-xl p-3 text-xs space-y-1"></div>
+        </div>
+
+        <!-- 2. Meta Marketing API & Ad Sets Auto-Detector -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+            <div class="flex items-center gap-2">
+              <i class="fa-brands fa-meta text-sky-400"></i>
+              <h3 class="text-sm font-bold text-white">Meta Ad Sets Auto-Detector</h3>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-blue-950 text-blue-300 border border-blue-800 text-[10px] font-mono">GRAPH v23.0</span>
+          </div>
+
+          <p class="text-xs text-slate-300">
+            Inspects active ad sets inside <span class="font-mono text-sky-300">act_1637592700812268</span> and links them directly to Fresher, Experienced, and Senior stream routing.
+          </p>
+
+          <div class="space-y-3 bg-slate-950/70 p-4 rounded-xl border border-slate-800/80 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400">Ad Account ID:</span>
+              <span class="font-mono text-white">act_1637592700812268</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-400">Verified Page ID:</span>
+              <span class="font-mono text-emerald-400">109283746592019 (RTA)</span>
+            </div>
+            <div class="space-y-1.5 pt-1">
+              <div class="flex justify-between items-center bg-slate-900 p-2 rounded border border-slate-800 text-[11px]">
+                <span class="text-slate-300">Fresher Ad Set:</span>
+                <span id="badge-adset-fresher" class="font-mono text-sky-400 truncate max-w-[200px]">act_1637592700812268_adset_fresher</span>
+              </div>
+              <div class="flex justify-between items-center bg-slate-900 p-2 rounded border border-slate-800 text-[11px]">
+                <span class="text-slate-300">Experienced Ad Set:</span>
+                <span id="badge-adset-experienced" class="font-mono text-sky-400 truncate max-w-[200px]">act_1637592700812268_adset_experienced</span>
+              </div>
+              <div class="flex justify-between items-center bg-slate-900 p-2 rounded border border-slate-800 text-[11px]">
+                <span class="text-slate-300">Senior Ad Set:</span>
+                <span id="badge-adset-senior" class="font-mono text-sky-400 truncate max-w-[200px]">act_1637592700812268_adset_senior</span>
+              </div>
+            </div>
+            <button id="btn-detect-meta-adsets" class="w-full bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-800/60 font-semibold py-2 rounded-lg transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <span>Auto-Detect &amp; Map Ad Sets</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Historical Invoices Registry -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-clock-rotate-left text-slate-400"></i>
+            <h3 class="text-sm font-bold text-white">Monthly Invoices &amp; Tax Settlement History</h3>
+          </div>
+          <span class="text-xs text-slate-400 font-mono">18% GST Compliant</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="text-slate-400 uppercase bg-slate-950/60">
+              <tr>
+                <th class="px-4 py-2.5">Invoice #</th>
+                <th class="px-4 py-2.5">Period</th>
+                <th class="px-4 py-2.5">Plan Tier</th>
+                <th class="px-4 py-2.5">Subtotal</th>
+                <th class="px-4 py-2.5">GST</th>
+                <th class="px-4 py-2.5">Total (INR)</th>
+                <th class="px-4 py-2.5">Status</th>
+                <th class="px-4 py-2.5 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="invoices-table-body" class="divide-y divide-slate-800/60 text-slate-300">
+              <tr>
+                <td colspan="8" class="px-4 py-6 text-center text-slate-500">Loading invoices...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </section>
   </main>

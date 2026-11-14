@@ -29,8 +29,9 @@ const gsheets = require('./lib/gsheets');
 const audio = require('./lib/audio');
 const catalog = require('./lib/catalog');
 const metalogin = require('./lib/metalogin');
+const billing = require('./lib/billing');
 
-const VERSION = '0.8.0';
+const VERSION = '0.9.0';
 const getAdminToken = () => process.env.ADMIN_TOKEN || '';
 const AISENSY_WEBHOOK_SECRET = process.env.AISENSY_WEBHOOK_SECRET || '';
 const PAYMENT_WEBHOOK_SECRET = process.env.PAYMENT_WEBHOOK_SECRET || '';
@@ -149,6 +150,43 @@ app.get('/api/catalog/products.json', (req, res) => {
   const baseUrl = `${req.protocol}://${req.get('host')}`;
   res.json(catalog.generateMetaCatalogJson({ baseUrl }));
 });
+
+// ---------- Roadmap v0.9.0 Core APIs ----------
+// 1. Multi-Tenant SaaS Metering & Billing Engine API
+app.get('/api/billing/usage', handle((req) => billing.getCycleUsage(req.query.tenantId || req.tenantId || 'rta')));
+app.post('/api/billing/record-usage', handle((req) => billing.recordUsage(req.body || {})));
+app.post('/api/billing/generate-invoice', handle((req) => billing.generateInvoice(req.body || {})));
+app.get('/api/billing/invoices', handle((req) => billing.listInvoices(req.query.tenantId)));
+app.post('/api/billing/checkout-session', handle((req) => billing.createBillingCheckoutSession(req.body || {})));
+app.post('/api/billing/mark-paid', handle((req) => billing.markInvoicePaid(req.body.invoiceId, req.body)));
+
+// Billing Webhook (Razorpay / Stripe automated callbacks)
+app.post('/api/webhooks/billing', async (req, res) => {
+  const event = req.body?.event;
+  const payload = req.body?.payload || {};
+  console.log(`[Billing Webhook] Received billing event: ${event}`);
+  if (event === 'invoice.paid' || event === 'subscription.charged' || event === 'order.paid') {
+    const invId = payload.payment?.entity?.notes?.invoice_id || payload.invoice?.id;
+    if (invId) {
+      await billing.markInvoicePaid(invId, { method: 'Razorpay Auto-Debit', transactionId: payload.payment?.entity?.id });
+    }
+  }
+  res.json({ received: true });
+});
+
+// 2. Zoom Server-to-Server OAuth & Dynamic Meeting Generator API
+app.get('/api/zoom/status', handle(() => zoom.getZoomStatus()));
+app.get('/api/zoom/test-oauth', handle(() => zoom.testZoomOAuth()));
+app.post('/api/zoom/create-meeting', handle((req) => zoom.createMeeting(req.body || {})));
+app.post('/api/zoom/personalized-link', handle((req) => zoom.generatePersonalizedJoinLink(req.body || {})));
+
+// 3. Meta Ad Sets & Page Auto-Detection API
+app.get('/api/meta/adsets', handle((req) => meta.fetchAdAccountAdSets(req.query || {})));
+app.get('/api/meta/pages-list', handle((req) => meta.fetchPages(req.query || {})));
+app.post('/api/meta/auto-configure-adsets', handle(() => meta.autoDetectAndMapAdSets()));
+
+// 4. ZKWAConnect Live WhatsApp Test & Verification API
+app.post('/api/gateways/zkwaconnect/test', handle((req) => zkwaconnect.testConnection(req.body || {})));
 
 // no-cache: browsers re-check dashboard files on every load, so updates show up after a refresh.
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
@@ -1490,6 +1528,17 @@ admin.get('/schema/download', (req, res) => {
 admin.get('/db/status', handle(() => dbPublish.getDbStatus()));
 admin.post('/db/action', handle((req) => dbPublish.runDbAction(req.body || {})));
 
+// Roadmap v0.9.0 Admin Billing & Zoom endpoints
+admin.get('/billing/usage', handle((req) => billing.getCycleUsage(req.tenantId || 'rta')));
+admin.get('/billing/invoices', handle((req) => billing.listInvoices(req.tenantId || 'rta')));
+admin.post('/billing/generate-invoice', handle((req) => billing.generateInvoice({ ...req.body, tenantId: req.tenantId || 'rta' })));
+admin.post('/billing/checkout-session', handle((req) => billing.createBillingCheckoutSession({ ...req.body, tenantId: req.tenantId || 'rta' })));
+admin.get('/zoom/status', handle(() => zoom.getZoomStatus()));
+admin.post('/zoom/test-oauth', handle(() => zoom.testZoomOAuth()));
+admin.post('/zoom/create-meeting', handle((req) => zoom.createMeeting({ ...req.body, tenantId: req.tenantId || 'rta' })));
+admin.get('/meta/adsets', handle((req) => meta.fetchAdAccountAdSets(req.query || {})));
+admin.post('/meta/auto-configure-adsets', handle(() => meta.autoDetectAndMapAdSets()));
+
 // ---------- SaaS Super Admin & Unified Auth APIs ----------
 
 app.post('/api/auth/login', handle(async (req) => {
@@ -1614,6 +1663,17 @@ superadmin.get('/schema/download', (req, res) => {
 });
 superadmin.get('/db/status', handle(() => dbPublish.getDbStatus()));
 superadmin.post('/db/action', handle((req) => dbPublish.runDbAction(req.body || {})));
+
+// Roadmap v0.9.0 Superadmin Billing & Zoom endpoints
+superadmin.get('/billing/usage', handle((req) => billing.getCycleUsage(req.query.tenantId || 'rta')));
+superadmin.get('/billing/invoices', handle((req) => billing.listInvoices(req.query.tenantId)));
+superadmin.post('/billing/generate-invoice', handle((req) => billing.generateInvoice(req.body || {})));
+superadmin.post('/billing/record-usage', handle((req) => billing.recordUsage(req.body || {})));
+superadmin.get('/zoom/status', handle(() => zoom.getZoomStatus()));
+superadmin.post('/zoom/test-oauth', handle(() => zoom.testZoomOAuth()));
+superadmin.post('/zoom/create-meeting', handle((req) => zoom.createMeeting(req.body || {})));
+superadmin.get('/meta/adsets', handle((req) => meta.fetchAdAccountAdSets(req.query || {})));
+superadmin.post('/meta/auto-configure-adsets', handle(() => meta.autoDetectAndMapAdSets()));
 superadmin.get('/clients', handle(() => saas.listClients()));
 superadmin.post('/clients', handle((req) => saas.addClient(req.body || {})));
 superadmin.put('/clients/:id', handle((req) => saas.updateClient(req.params.id, req.body || {})));
