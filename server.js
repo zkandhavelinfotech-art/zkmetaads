@@ -31,7 +31,7 @@ const catalog = require('./lib/catalog');
 const metalogin = require('./lib/metalogin');
 const billing = require('./lib/billing');
 
-const VERSION = '0.9.0';
+const VERSION = '1.0.0';
 const getAdminToken = () => process.env.ADMIN_TOKEN || '';
 const AISENSY_WEBHOOK_SECRET = process.env.AISENSY_WEBHOOK_SECRET || '';
 const PAYMENT_WEBHOOK_SECRET = process.env.PAYMENT_WEBHOOK_SECRET || '';
@@ -147,6 +147,11 @@ app.get('/api/catalog/products.xml', (req, res) => {
 });
 
 app.get('/api/catalog/products.json', (req, res) => {
+  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  res.json(catalog.generateMetaCatalogJson({ baseUrl }));
+});
+
+app.get('/api/catalog/products', (req, res) => {
   const baseUrl = `${req.protocol}://${req.get('host')}`;
   res.json(catalog.generateMetaCatalogJson({ baseUrl }));
 });

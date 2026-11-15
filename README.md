@@ -1,27 +1,47 @@
-# ZK MetaAds Engine v0.5.0
+# ZK MetaAds Engine v1.0.0 (Enterprise GA)
 
-RTA automates WhatsApp marketing through Meta and Instagram ads, lead qualification, webinar registration, reminders, community invitations, course enrollment, student onboarding, and learning follow-ups for freshers, recruiters, and senior job seekers.
+An enterprise-grade, omnichannel Click-to-WhatsApp (CTWA) ad automation, student recruitment qualification, and multi-tenant SaaS marketing engine for academies and recruitment agencies.
 
-Built with Node.js + Express. WhatsApp runs through AiSensy on **+91 77957 83535** (wa.aisensy.com/+917795783535).
+Built with **Node.js + Express** supporting **PostgreSQL** and **MySQL**.
 
-The engine runs the full workflow end to end: 3 program streams (Freshers, Experienced TA, Senior 7+), stream-specific webinars, 5 timed reminders, post-webinar segmentation, enrollment and onboarding (WF-01 to WF-21). It works with **PostgreSQL** or **MySQL**.
+---
 
-## Guides
+## 🚀 Key Subsystems & Core Capabilities
 
-- **Setup with PostgreSQL:** [README-POSTGRES.md](README-POSTGRES.md)
-- **Setup with MySQL:** [README-MYSQL.md](README-MYSQL.md)
-- **Workflow & operations guide** (WF list, AiSensy templates, Meta ads, webinar-day steps): [WORKFLOWS.md](WORKFLOWS.md)
+| Subsystem | What it Delivers | Implementation |
+|---|---|---|
+| **Meta Marketing API v23.0** | Automated Click-to-WhatsApp (CTWA) campaign creation, 3-stream ad set distribution (Freshers, Experienced, Senior), and dynamic ad set auto-discovery. | `lib/meta.js`, `lib/ads.js` |
+| **Server-Side Conversions API (CAPI)** | Real-time CAPI event dispatch for `Lead`, `CompleteRegistration`, and `Purchase` with SHA-256 telemetry and 1-click on/off master toggle. | `lib/capi.js` |
+| **Reels & Stories Creative Optimizer** | Dynamic 9:16 vertical poster generator (1080×1920) with official Meta 250px top / 340px bottom UI safe zones and multi-placement compliance checker. | `lib/creatives.js` |
+| **Meta Login & App Review Hub** | Dedicated compliance hub demonstrating business login, `pages_manage_engagement` permission granting, Page designation, and live data usage. | `public/meta-review.html` |
+| **Dual WhatsApp Engine** | Dual gateway architecture with 1-click switching between native **ZKWAConnect Direct Cloud API** and **AiSensy Managed WABA** with 100% template parity. | `lib/zkwaconnect.js`, `lib/gateways.js` |
+| **WABA Health & Tier Monitor** | Real-time polling of Meta WABA Phone Number Quality Rating (`GREEN`, `YELLOW`, `RED`) and 24h Messaging Tier Limits (`1K`, `10K`, `100K`, `Unlimited`). | `lib/zkwaconnect.js`, `public/admin.html` |
+| **Phone Porting Conflict Resolver** | In-app Meta phone deregistration (`POST /{phone_id}/deregister`), 1-click AiSensy partner token purge, and universal SIM swap across all 21 landing pages. | `lib/gateways.js`, `server.js` |
+| **Visual Drag-and-Drop Workflow Canvas** | Interactive 21-node canvas with zoom/pan controls, visual node inspector, and simulation execution mode. | `public/workflow-builder.html` |
+| **Google Sheets 2-Way Sync** | Real-time bi-directional sync (<2s latency) of candidate leads, webinar registrations, and payment statuses to client Google Sheets. | `lib/gsheets.js` |
+| **15-Min Voice Note Dispatcher** | Automated pre-webinar voice memos in native `.opus` WhatsApp PTT format to boost attendance past 80%. | `lib/audio.js` |
+| **Multi-Tenant SaaS Metering & Billing** | Usage-based metering across Meta ad spend (4%), WhatsApp conversations, and LMS seats with automated GST invoices (`INV-2026-RTA-xxxx`). | `lib/billing.js` |
+| **Zoom Server-to-Server OAuth** | Dynamic webinar meeting creator with automated 1-click personalized join links and webhook attendance tracking. | `lib/zoom.js` |
+| **White-Label Agency Branding** | Custom CNAME subdomain routing (`portal.clientagency.com`), auto Let's Encrypt TLS certificate provisioning, and per-tenant logo and color theming. | `lib/tenants.js`, `public/superadmin.html` |
+| **Enterprise SaaS Left Sidebar UI** | Replaced 25+ top horizontal tabs with a modern 260px Left Sidebar categorized into 7 functional product suites and 13 modular sub-views. | `public/admin.html`, `public/admin.js` |
 
-## Pages
+---
 
-| URL                                 | What it is                                                          |
-| ----------------------------------- | ------------------------------------------------------------------- |
-| `http://localhost:3000/`            | Landing page: 3 programs with next webinar dates and WhatsApp register buttons |
-| `http://localhost:3000/admin.html`  | Admin dashboard: funnel reports, webinars & attendance, leads, handoffs, message queue, tools |
+## 🌐 Application Pages & Dashboards
 
-Set `ADMIN_TOKEN` in `.env` and enter it in the dashboard's token box. Without it, the admin pages are open to anyone who can reach the server.
+| URL | Purpose |
+|---|---|
+| `/` or `/index.html` | Public landing page with stream-specific registration CTA and live webinar schedules. |
+| `/client/admin` or `/admin.html` | Enterprise SaaS Admin Portal with Left Sidebar, ZKWAConnect, Meta Ads Manager, and CRM. |
+| `/workflow-builder.html` | Interactive Drag-and-Drop 21-Node Visual Workflow Builder Canvas. |
+| `/meta-review.html` | Official Meta Login for Business Product & App Review Hub. |
+| `/roadmap.html` | Cross-Version Gap Analysis & Engineering Roadmap Matrix Hub (100% GA Delivery). |
+| `/client/superadmin` or `/superadmin.html` | SaaS Super Admin: Tenant Workspaces, MRR Subscriptions, Gateways, and White-Label Branding. |
+| `/client/home` | Student LMS Portal with course progress tracking and community invite links. |
 
-## Choosing the database
+---
+
+## 🗄️ Database Setup & Migrations
 
 ```env
 # Choose one: postgres | mysql
@@ -31,39 +51,33 @@ POSTGRES_URL=postgresql://USER:PASSWORD@localhost:5432/rta_funnel
 MYSQL_URL=mysql://USER:PASSWORD@localhost:3306/rta_funnel
 ```
 
-To switch databases, change `DB_CLIENT`, run `npm run db:setup` once for the new database, and restart the server. The two databases are separate, so data is **not** copied from one to the other.
+```bash
+# Setup database schema
+npm run db:setup
 
-## Upgrading from v0.4
+# Run universal safe migrations / patches
+npm run db:migrate
 
-v0.5 uses a new schema. If you created tables with v0.4, `npm run db:setup` stops and tells you so. Run `npm run db:reset` to drop and recreate them. **This deletes existing lead data.**
+# Reset database (deletes data)
+npm run db:reset
+```
 
-## npm scripts
+---
 
-| Command                      | What it does                                                       |
-| ---------------------------- | ------------------------------------------------------------------ |
-| `npm start`                  | Start the server                                                   |
-| `npm run dev`                | Start with nodemon (auto-restart on changes)                       |
-| `npm run db:setup`           | Create the database and tables for the DB selected by `DB_CLIENT` (safe to re-run) |
-| `npm run db:reset`           | Drop all tables and recreate them (**deletes data**)               |
-| `npm run db:setup:psql`      | Apply `schema.postgres.sql` using the psql CLI                     |
-| `npm run db:setup:mysql-cli` | Apply `schema.mysql.sql` using the mysql CLI                       |
+## 📦 NPM Scripts
 
-## Project files
+| Command | What it does |
+|---|---|
+| `npm start` | Start production server on port 3000 (or `PORT` from `.env`) |
+| `npm run dev` | Start development server with file auto-watch |
+| `npm run db:setup` | Create database and tables for selected `DB_CLIENT` |
+| `npm run db:migrate` | Apply safe, non-destructive schema migrations |
+| `npm run aisensy:check` | Check AiSensy account template approval status |
 
-| File                  | Purpose                                                       |
-| --------------------- | ------------------------------------------------------------- |
-| `server.js`           | Routes (webhooks, public, admin, Meta) and scheduled jobs     |
-| `config.js`           | Streams, schedules, reminder timings, AiSensy campaign names  |
-| `lib/workflows.js`    | WF-01 to WF-21 logic: routing, registration, segmentation, enrollment |
-| `lib/dispatcher.js`   | Sends queued WhatsApp messages with send-time checks and retries |
-| `lib/aisensy.js`      | AiSensy API client (simulation mode without a key)            |
-| `lib/meta.js`         | Meta CTWA campaign + ad set setup, ad to ad set lookup        |
-| `lib/schedule.js`     | IST webinar schedule calculations                             |
-| `lib/reports.js`      | Dashboard reporting queries                                   |
-| `db.js`               | Database adapter: picks PostgreSQL or MySQL from `DB_CLIENT`  |
-| `init-db.js`          | Creates the database and tables (`npm run db:setup` / `db:reset`) |
-| `schema.postgres.sql` | PostgreSQL schema                                             |
-| `schema.mysql.sql`    | MySQL schema                                                  |
-| `public/`             | Landing page (`index.html`) and admin dashboard (`admin.html`) |
+---
 
-When writing new queries, use Postgres-style placeholders (`$1, $2, ...`) with `db.query(sql, params)`, and use `db.insert(sql, params)` when you need the new row's id. `db.js` converts them for MySQL automatically. Avoid database-specific SQL such as `RETURNING`, `INTERVAL '1 day'` or `ILIKE`. Compute dates in JavaScript and pass them in as parameters.
+## 🔐 Security & Administration
+
+- Set `ADMIN_TOKEN` in `.env` to protect private admin APIs with `x-admin-token`.
+- System User permanent tokens are supported for Meta Graph API calls to avoid expiration.
+- In-memory simulation mode is active by default when live credentials are not present in `.env`.

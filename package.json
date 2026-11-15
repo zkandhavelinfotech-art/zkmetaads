@@ -1,6 +1,6 @@
 {
   "name": "zk-metaads-marketing-campaign",
-  "version": "0.5.0",
+  "version": "1.0.0",
   "description": "RTA automates WhatsApp marketing through Meta and Instagram ads, lead qualification, webinar registration, reminders, community invitations, course enrollment, student onboarding, and learning follow-ups for freshers, recruiters, and senior job seekers",
   "main": "server.js",
   "scripts": {

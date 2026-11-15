@@ -38,6 +38,12 @@ CREATE TABLE IF NOT EXISTS tenants (
     upi_payee_name VARCHAR(150),
     razorpay_secret VARCHAR(255),
     auto_segment_webinar BOOLEAN DEFAULT TRUE,
+    custom_domain VARCHAR(255),
+    cname_verified BOOLEAN DEFAULT FALSE,
+    brand_logo_url VARCHAR(500),
+    brand_primary_color VARCHAR(20) DEFAULT '#059669',
+    brand_company_name VARCHAR(150),
+    brand_tagline VARCHAR(255),
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 );

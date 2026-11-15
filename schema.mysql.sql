@@ -40,6 +40,12 @@ CREATE TABLE IF NOT EXISTS tenants (
     upi_payee_name VARCHAR(150),
     razorpay_secret VARCHAR(255),
     auto_segment_webinar BOOLEAN DEFAULT TRUE,
+    custom_domain VARCHAR(255) NULL,
+    cname_verified BOOLEAN DEFAULT FALSE,
+    brand_logo_url VARCHAR(500) NULL,
+    brand_primary_color VARCHAR(20) DEFAULT '#059669',
+    brand_company_name VARCHAR(150) NULL,
+    brand_tagline VARCHAR(255) NULL,
     created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
     updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

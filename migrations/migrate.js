@@ -194,6 +194,12 @@ async function runMigration() {
     await ensureColumn('tenants', 'aisensy_phone_number_id', `VARCHAR(100)`);
     await ensureColumn('tenants', 'monthly_budget', isMySql ? `DECIMAL(12, 2) DEFAULT 15000.00` : `NUMERIC(12, 2) DEFAULT 15000.00`);
     await ensureColumn('tenants', 'auto_segment_webinar', `BOOLEAN DEFAULT TRUE`);
+    await ensureColumn('tenants', 'custom_domain', `VARCHAR(255)`);
+    await ensureColumn('tenants', 'cname_verified', `BOOLEAN DEFAULT FALSE`);
+    await ensureColumn('tenants', 'brand_logo_url', `VARCHAR(500)`);
+    await ensureColumn('tenants', 'brand_primary_color', `VARCHAR(20) DEFAULT '#059669'`);
+    await ensureColumn('tenants', 'brand_company_name', `VARCHAR(150)`);
+    await ensureColumn('tenants', 'brand_tagline', `VARCHAR(255)`);
   }
 
   // 2. Ensure admin_users table exists
