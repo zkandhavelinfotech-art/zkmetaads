@@ -1259,13 +1259,20 @@
             <i class="fa-solid fa-bolt"></i>
           </div>
           <div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
               <div class="font-extrabold text-white text-sm">ZKWAConnect Direct Meta WABA Gateway</div>
               <span id="zkwa-live-badge" class="text-[10px] bg-sky-950 text-sky-300 px-2.5 py-0.5 rounded-full border border-sky-700 font-mono flex items-center gap-1.5">
                 <span class="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse"></span> READY / ACTIVE
               </span>
+              <!-- WABA Health & Quality Rating Badges -->
+              <span id="zkwa-quality-badge" class="text-[10px] bg-emerald-950 text-emerald-300 px-2.5 py-0.5 rounded-full border border-emerald-700 font-mono flex items-center gap-1 font-bold" title="Meta WABA Phone Quality Rating">
+                <i class="fa-solid fa-heart-pulse text-emerald-400"></i> Quality: <span id="zkwa-quality-val">GREEN</span>
+              </span>
+              <span id="zkwa-tier-badge" class="text-[10px] bg-indigo-950 text-indigo-300 px-2.5 py-0.5 rounded-full border border-indigo-700 font-mono flex items-center gap-1 font-bold" title="Meta 24h Messaging Tier Limit">
+                <i class="fa-solid fa-gauge-high text-indigo-400"></i> Tier: <span id="zkwa-tier-val">100K / 24h</span>
+              </span>
             </div>
-            <div class="text-xs text-slate-300 mt-0.5">Direct Meta Cloud WABA · Phone: <span id="zkwa-display-phone" class="font-mono text-sky-300">+91 77957 83535</span> · Multi-Number Supported · Zero Markup</div>
+            <div class="text-xs text-slate-300 mt-0.5">Direct Meta Cloud WABA · Phone: <span id="zkwa-display-phone" class="font-mono text-sky-300">+91 77957 83535</span> · Multi-Number Supported · Zero Markup · Speed: <span id="zkwa-throughput-val" class="font-mono text-emerald-300 font-semibold">80 msgs/sec</span></div>
           </div>
         </div>
 

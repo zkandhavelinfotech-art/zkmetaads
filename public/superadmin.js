@@ -699,3 +699,107 @@ document.getElementById('btn-super-check-meta-verif')?.addEventListener('click',
     btn.innerHTML = '<i class="fa-solid fa-arrows-rotate"></i> Check Status';
   }
 });
+
+// ================= White-Label Agency Branding & Subdomain Manager =================
+async function loadTenantBranding(tenantId = 'rta') {
+  try {
+    const data = await fetchApi(`/api/superadmin/tenants/${tenantId}/branding`);
+    if (data) {
+      if (document.getElementById('wl-brand-name')) document.getElementById('wl-brand-name').value = data.companyName || '';
+      if (document.getElementById('wl-custom-domain')) document.getElementById('wl-custom-domain').value = data.customDomain || '';
+      if (document.getElementById('wl-brand-color')) document.getElementById('wl-brand-color').value = data.primaryColor || '#059669';
+      if (document.getElementById('wl-brand-color-text')) document.getElementById('wl-brand-color-text').value = data.primaryColor || '#059669';
+      if (document.getElementById('wl-brand-logo')) document.getElementById('wl-brand-logo').value = data.logoUrl || '';
+
+      const routeEl = document.getElementById('wl-status-route');
+      if (routeEl) routeEl.textContent = `tenant=${data.tenantId || tenantId}`;
+
+      const cnameEl = document.getElementById('wl-status-cname');
+      if (cnameEl) {
+        cnameEl.innerHTML = data.cnameVerified
+          ? '<i class="fa-solid fa-circle-check text-emerald-400"></i> PROPAGATED'
+          : '<i class="fa-solid fa-clock text-amber-400"></i> PENDING DNS';
+      }
+    }
+  } catch (err) {
+    console.warn('Could not load tenant branding:', err);
+  }
+}
+
+document.getElementById('wl-tenant-select')?.addEventListener('change', (e) => {
+  loadTenantBranding(e.target.value);
+});
+
+document.getElementById('wl-brand-color')?.addEventListener('input', (e) => {
+  const t = document.getElementById('wl-brand-color-text');
+  if (t) t.value = e.target.value;
+});
+
+document.getElementById('wl-brand-color-text')?.addEventListener('input', (e) => {
+  const c = document.getElementById('wl-brand-color');
+  if (c && /^#[0-9A-Fa-f]{6}$/.test(e.target.value)) c.value = e.target.value;
+});
+
+document.getElementById('btn-verify-domain')?.addEventListener('click', async () => {
+  const tenantId = document.getElementById('wl-tenant-select')?.value || 'rta';
+  const domain = document.getElementById('wl-custom-domain')?.value.trim();
+  const btn = document.getElementById('btn-verify-domain');
+
+  if (!domain) {
+    showToast('Please enter a custom CNAME domain to verify (e.g. portal.agency.com)', false);
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Checking DNS...';
+
+  try {
+    const res = await fetchApi(`/api/superadmin/tenants/${tenantId}/custom-domain`, {
+      method: 'POST',
+      body: { domain }
+    });
+    showToast(res.message || 'Custom CNAME domain verified with auto-SSL!');
+    const cnameEl = document.getElementById('wl-status-cname');
+    if (cnameEl) cnameEl.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-400"></i> PROPAGATED &amp; ACTIVE';
+  } catch (err) {
+    showToast('Domain verification failed: ' + err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-satellite-dish"></i> Verify DNS CNAME';
+  }
+});
+
+document.getElementById('form-whitelabel-branding')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const tenantId = document.getElementById('wl-tenant-select')?.value || 'rta';
+  const btn = document.getElementById('btn-save-branding');
+
+  const payload = {
+    brandCompanyName: document.getElementById('wl-brand-name')?.value.trim(),
+    customDomain: document.getElementById('wl-custom-domain')?.value.trim(),
+    brandPrimaryColor: document.getElementById('wl-brand-color-text')?.value.trim() || '#059669',
+    brandLogoUrl: document.getElementById('wl-brand-logo')?.value.trim(),
+  };
+
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+
+  try {
+    await fetchApi(`/api/superadmin/tenants/${tenantId}/branding`, {
+      method: 'PUT',
+      body: payload
+    });
+    showToast('White-label branding & custom domain saved successfully!');
+    await loadTenantBranding(tenantId);
+  } catch (err) {
+    showToast('Failed to save branding: ' + err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save White-Label Settings';
+  }
+});
+
+// Initialize branding on load
+setTimeout(() => {
+  loadTenantBranding(document.getElementById('wl-tenant-select')?.value || 'rta');
+}, 500);

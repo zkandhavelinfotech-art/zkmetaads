@@ -194,6 +194,8 @@ app.post('/api/gateways/decommission-service-partner', handle((req) => gateways.
 app.post('/api/gateways/purge-aisensy', handle(() => gateways.purgeAiSensyPartner()));
 app.post('/api/gateways/update-whatsapp-number', handle((req) => gateways.updateWhatsAppNumber(req.body || {})));
 app.post('/api/meta/deregister-phone', handle((req) => gateways.deregisterMetaPhone(req.body || {})));
+app.get('/api/zkwaconnect/quality', handle(() => zkwaconnect.getPhoneQuality()));
+app.get('/api/branding', handle((req) => tenants.getTenantBranding(req.query.tenant || req.hostname)));
 
 // no-cache: browsers re-check dashboard files on every load, so updates show up after a refresh.
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
@@ -1691,6 +1693,7 @@ admin.post('/gateways/decommission-service-partner', handle((req) => gateways.de
 admin.post('/gateways/purge-aisensy', handle(() => gateways.purgeAiSensyPartner()));
 admin.post('/gateways/update-whatsapp-number', handle((req) => gateways.updateWhatsAppNumber(req.body || {})));
 admin.post('/meta/deregister-phone', handle((req) => gateways.deregisterMetaPhone(req.body || {})));
+admin.get('/zkwaconnect/quality', handle(() => zkwaconnect.getPhoneQuality()));
 superadmin.get('/clients', handle(() => saas.listClients()));
 superadmin.post('/clients', handle((req) => saas.addClient(req.body || {})));
 superadmin.put('/clients/:id', handle((req) => saas.updateClient(req.params.id, req.body || {})));
@@ -1699,6 +1702,9 @@ superadmin.post('/tenants', handle((req) => tenants.createTenant(req.body || {})
 superadmin.get('/tenants/:id', handle((req) => tenants.getTenant(req.params.id)));
 superadmin.put('/tenants/:id', handle((req) => tenants.updateTenant(req.params.id, req.body || {})));
 superadmin.get('/tenants/:id/credentials', handle((req) => tenants.getTenantCredentials(req.params.id)));
+superadmin.get('/tenants/:id/branding', handle((req) => tenants.getTenantBranding(req.params.id)));
+superadmin.post('/tenants/:id/custom-domain', handle((req) => tenants.verifyCustomDomain(req.params.id, req.body?.domain)));
+superadmin.put('/tenants/:id/branding', handle((req) => tenants.updateTenant(req.params.id, req.body || {})));
 superadmin.get('/orders', handle(() => saas.listOrders()));
 superadmin.post('/orders', handle((req) => saas.addOrder(req.body || {})));
 superadmin.get('/users', handle(async () => {

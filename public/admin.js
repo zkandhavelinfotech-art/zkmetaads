@@ -1740,6 +1740,32 @@ async function loadZKWAConnect(fresh = false) {
       }
     }
 
+    // WhatsApp Business Account (WABA) Health & Tier Monitor
+    try {
+      const q = await api('/api/zkwaconnect/quality');
+      if (q && q.ok) {
+        if ($('#zkwa-quality-val')) $('#zkwa-quality-val').textContent = q.qualityRating || 'GREEN';
+        if ($('#zkwa-tier-val')) $('#zkwa-tier-val').textContent = q.dailyLimitLabel || '100K / 24h';
+        if ($('#zkwa-throughput-val')) $('#zkwa-throughput-val').textContent = q.throughput || '80 msgs/sec';
+
+        const qBadge = $('#zkwa-quality-badge');
+        if (qBadge) {
+          if (q.qualityRating === 'GREEN') {
+            qBadge.className = 'text-[10px] bg-emerald-950 text-emerald-300 px-2.5 py-0.5 rounded-full border border-emerald-700 font-mono flex items-center gap-1 font-bold';
+            qBadge.innerHTML = `<i class="fa-solid fa-heart-pulse text-emerald-400"></i> Quality: <span>GREEN</span>`;
+          } else if (q.qualityRating === 'YELLOW') {
+            qBadge.className = 'text-[10px] bg-amber-950 text-amber-300 px-2.5 py-0.5 rounded-full border border-amber-700 font-mono flex items-center gap-1 font-bold';
+            qBadge.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-400"></i> Quality: <span>YELLOW</span>`;
+          } else {
+            qBadge.className = 'text-[10px] bg-rose-950 text-rose-300 px-2.5 py-0.5 rounded-full border border-rose-700 font-mono flex items-center gap-1 font-bold';
+            qBadge.innerHTML = `<i class="fa-solid fa-circle-exclamation text-rose-400"></i> Quality: <span>RED</span>`;
+          }
+        }
+      }
+    } catch (qe) {
+      console.warn('WABA quality check failed:', qe);
+    }
+
     if ($('#zkwa-templates-rows') && z.report?.rows) {
       $('#zkwa-templates-rows').innerHTML = [...z.report.rows]
         .sort((x, y) => (x.scope === y.scope ? 0 : x.scope === 'core' ? -1 : 1))

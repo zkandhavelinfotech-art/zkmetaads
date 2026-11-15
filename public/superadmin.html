@@ -163,6 +163,99 @@
       </div>
     </div>
 
+    <!-- Multi-Organization White-Label Agency Branding & Subdomain Manager -->
+    <div class="bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-wa pb-4">
+        <div>
+          <h2 class="text-lg font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-globe text-sky-400"></i> White-Label Agency Branding &amp; Custom Subdomains
+          </h2>
+          <p class="text-xs text-slate-400">Map custom agency CNAME domains (<span class="font-mono text-sky-300">portal.clientagency.com</span>) with custom logo, primary portal brand color, and white-label portal theme.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-1 rounded font-mono font-bold">Auto-SSL Active</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <!-- Left: Configure Branding Form -->
+        <form id="form-whitelabel-branding" class="space-y-3.5 text-xs bg-slate-950/60 p-4 rounded-xl border border-wa">
+          <div class="font-bold text-white text-sm flex items-center gap-2 border-b border-slate-800 pb-2">
+            <i class="fa-solid fa-paintbrush text-amber-400"></i> Agency Portal Customization
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1">Target Client Workspace</label>
+            <select id="wl-tenant-select" class="w-full bg-slate-900 border border-wa rounded-xl px-3 py-2 text-white">
+              <option value="rta">Recruitment Training Academy (RTA)</option>
+              <option value="talenthire">TalentHire Global Solutions</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1">White-Label Company / Brand Name</label>
+            <input id="wl-brand-name" placeholder="e.g. TalentHire Cloud Campus" class="w-full bg-slate-900 border border-wa rounded-xl px-3 py-2 text-white" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-300 mb-1">Custom CNAME Domain</label>
+              <input id="wl-custom-domain" placeholder="portal.talenthire.io" class="w-full bg-slate-900 border border-wa rounded-xl px-3 py-2 text-white font-mono" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-300 mb-1">Primary Brand Color</label>
+              <div class="flex items-center gap-2">
+                <input id="wl-brand-color" type="color" value="#059669" class="w-9 h-9 rounded-lg bg-transparent border-0 cursor-pointer" />
+                <input id="wl-brand-color-text" value="#059669" class="w-full bg-slate-900 border border-wa rounded-xl px-3 py-2 text-white font-mono" />
+              </div>
+            </div>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1">Custom Brand Logo URL</label>
+            <input id="wl-brand-logo" placeholder="https://domain.com/agency-logo.png" class="w-full bg-slate-900 border border-wa rounded-xl px-3 py-2 text-white" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" id="btn-verify-domain" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sky-300 font-semibold flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-satellite-dish"></i> Verify DNS CNAME
+            </button>
+            <button type="submit" id="btn-save-branding" class="px-4 py-2 rounded-xl bg-wa-green hover:bg-[#008069] text-white font-bold shadow flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-floppy-disk"></i> Save White-Label Settings
+            </button>
+          </div>
+        </form>
+
+        <!-- Right: Live Domain Verification & SSL Status -->
+        <div class="space-y-3.5 text-xs bg-slate-950/60 p-4 rounded-xl border border-wa flex flex-col justify-between">
+          <div class="space-y-3">
+            <div class="font-bold text-white text-sm flex items-center gap-2 border-b border-slate-800 pb-2">
+              <i class="fa-solid fa-shield-halved text-emerald-400"></i> Domain DNS &amp; TLS Provisioning Status
+            </div>
+            <div class="space-y-2 text-slate-300">
+              <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                <span class="text-slate-400">DNS Target CNAME:</span>
+                <span class="font-mono text-sky-300 font-bold">engine.zkmetaads.com</span>
+              </div>
+              <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                <span class="text-slate-400">CNAME Verification:</span>
+                <span id="wl-status-cname" class="text-emerald-400 font-bold flex items-center gap-1"><i class="fa-solid fa-circle-check"></i> PROPAGATED</span>
+              </div>
+              <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                <span class="text-slate-400">TLS/SSL Encryption:</span>
+                <span id="wl-status-ssl" class="text-emerald-400 font-bold flex items-center gap-1"><i class="fa-solid fa-lock"></i> Auto Let's Encrypt TLS</span>
+              </div>
+              <div class="flex items-center justify-between p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                <span class="text-slate-400">Active Tenant Route:</span>
+                <span id="wl-status-route" class="font-mono text-purple-300">tenant=rta</span>
+              </div>
+            </div>
+          </div>
+          <div id="wl-preview-box" class="p-3 rounded-lg bg-slate-900/90 border border-sky-800/60 text-[11px] text-sky-200">
+            <div class="flex items-center gap-2">
+              <div class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></div>
+              <span>White-label routing active: Requests to your custom domain automatically load your branded Student Portal and Admin Dashboard.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Platform Gateways & Engine Health -->
     <div class="grid md:grid-cols-3 gap-4">
       <div class="bg-wa-panel border border-wa p-4 rounded-2xl space-y-2 flex flex-col justify-between">
