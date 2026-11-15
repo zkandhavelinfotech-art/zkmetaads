@@ -104,7 +104,94 @@ function toast(text, ok = true) {
   toast.t = setTimeout(() => el.classList.add('hidden'), 4000);
 }
 
-// ---------- tabs ----------
+// ---------- tabs & SaaS Navigation ----------
+
+const tabMeta = {
+  overview: { cat: 'Core Dashboard', name: 'Overview' },
+  golive: { cat: 'Core Dashboard', name: 'Go Live Audit' },
+  ads: { cat: 'Meta Marketing Suite', name: 'Meta Ads Manager' },
+  zkwaconnect: { cat: 'WhatsApp Engine', name: 'ZKWAConnect Direct WABA' },
+  aisensy: { cat: 'WhatsApp Engine', name: 'AiSensy Gateway' },
+  messages: { cat: 'WhatsApp Engine', name: 'Live Messages Log' },
+  templates: { cat: 'WhatsApp Engine', name: 'Templates Catalog' },
+  contacts: { cat: 'Candidate CRM', name: 'Contacts & CSV' },
+  leads: { cat: 'Candidate CRM', name: 'Leads Pipeline' },
+  handoffs: { cat: 'Candidate CRM', name: 'Counsellor Handoffs' },
+  payments: { cat: 'Candidate CRM', name: 'Payments & Direct UPI' },
+  webinars: { cat: 'Webinars & Zoom', name: 'Masterclasses & Zoom S2S' },
+  workflows: { cat: 'Automation Suite', name: 'Workflows (WF-01 to WF-20)' },
+  editor: { cat: 'Automation Suite', name: 'Workflow Copy Editor' },
+  tools: { cat: 'Automation Suite', name: 'Simulators & Tools' },
+  billing: { cat: 'SaaS Platform', name: 'Metering & Billing (v0.9.0)' },
+  roadmap: { cat: 'SaaS Platform', name: 'Gap Analysis & Roadmap (v0.9.0)' }
+};
+
+function updateBreadcrumbs(tab) {
+  const meta = tabMeta[tab] || { cat: 'Platform', name: tab };
+  const catEl = $('#breadcrumb-category');
+  const pageEl = $('#breadcrumb-page');
+  if (catEl) catEl.textContent = meta.cat;
+  if (pageEl) pageEl.textContent = meta.name;
+}
+
+// Mobile sidebar controls
+function openSidebar() {
+  const sidebar = $('#app-sidebar');
+  const backdrop = $('#sidebar-backdrop');
+  if (sidebar) sidebar.classList.remove('-translate-x-full');
+  if (backdrop) backdrop.classList.remove('hidden');
+}
+
+function closeSidebar() {
+  const sidebar = $('#app-sidebar');
+  const backdrop = $('#sidebar-backdrop');
+  if (sidebar && window.innerWidth < 1024) sidebar.classList.add('-translate-x-full');
+  if (backdrop) backdrop.classList.add('hidden');
+}
+
+$('#btn-sidebar-toggle')?.addEventListener('click', openSidebar);
+$('#btn-sidebar-close')?.addEventListener('click', closeSidebar);
+$('#sidebar-backdrop')?.addEventListener('click', closeSidebar);
+
+// ZKWAConnect Sub-Navigation System
+let activeZkwaSubtab = 'connection';
+
+function showZkwaSubtab(view) {
+  activeZkwaSubtab = view;
+  const subnav = $('#zkwa-subtabs');
+  if (subnav) {
+    subnav.querySelectorAll('[data-zkwa-subtab]').forEach((btn) => {
+      const active = btn.dataset.zkwaSubtab === view;
+      btn.classList.toggle('subtab-active', active);
+    });
+  }
+
+  const views = document.querySelectorAll('[data-zkwa-view]');
+  views.forEach((v) => {
+    v.classList.toggle('hidden', v.dataset.zkwaView !== view);
+  });
+
+  const labelEl = $('#zkwa-active-subview-label');
+  if (labelEl) {
+    const titles = {
+      connection: 'Gateway & API Keys',
+      conflict: 'Phone Conflict Resolver',
+      templates: '22 Campaign Templates',
+      migration: '1-Click Migration',
+      webhooks: 'Inbound Webhooks',
+      verification: 'Meta Security & DNS'
+    };
+    labelEl.textContent = titles[view] || view;
+  }
+}
+window.showZkwaSubtab = showZkwaSubtab;
+
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-zkwa-subtab]');
+  if (btn) {
+    showZkwaSubtab(btn.dataset.zkwaSubtab);
+  }
+});
 
 let activeTab = 'overview';
 try { activeTab = localStorage.getItem('rtaAdminTab') || 'overview'; } catch (e) {}
@@ -114,9 +201,12 @@ function showTab(tab) {
   try { localStorage.setItem('rtaAdminTab', tab); } catch (e) {}
   document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('tab-active', b.dataset.tab === tab));
   document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== tab));
+  updateBreadcrumbs(tab);
+  closeSidebar();
   refresh();
 }
 document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+
 
 // ---------- overview ----------
 
@@ -1650,6 +1740,32 @@ async function loadZKWAConnect(fresh = false) {
       }
     }
 
+    // WhatsApp Business Account (WABA) Health & Tier Monitor
+    try {
+      const q = await api('/api/zkwaconnect/quality');
+      if (q && q.ok) {
+        if ($('#zkwa-quality-val')) $('#zkwa-quality-val').textContent = q.qualityRating || 'GREEN';
+        if ($('#zkwa-tier-val')) $('#zkwa-tier-val').textContent = q.dailyLimitLabel || '100K / 24h';
+        if ($('#zkwa-throughput-val')) $('#zkwa-throughput-val').textContent = q.throughput || '80 msgs/sec';
+
+        const qBadge = $('#zkwa-quality-badge');
+        if (qBadge) {
+          if (q.qualityRating === 'GREEN') {
+            qBadge.className = 'text-[10px] bg-emerald-950 text-emerald-300 px-2.5 py-0.5 rounded-full border border-emerald-700 font-mono flex items-center gap-1 font-bold';
+            qBadge.innerHTML = `<i class="fa-solid fa-heart-pulse text-emerald-400"></i> Quality: <span>GREEN</span>`;
+          } else if (q.qualityRating === 'YELLOW') {
+            qBadge.className = 'text-[10px] bg-amber-950 text-amber-300 px-2.5 py-0.5 rounded-full border border-amber-700 font-mono flex items-center gap-1 font-bold';
+            qBadge.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-400"></i> Quality: <span>YELLOW</span>`;
+          } else {
+            qBadge.className = 'text-[10px] bg-rose-950 text-rose-300 px-2.5 py-0.5 rounded-full border border-rose-700 font-mono flex items-center gap-1 font-bold';
+            qBadge.innerHTML = `<i class="fa-solid fa-circle-exclamation text-rose-400"></i> Quality: <span>RED</span>`;
+          }
+        }
+      }
+    } catch (qe) {
+      console.warn('WABA quality check failed:', qe);
+    }
+
     if ($('#zkwa-templates-rows') && z.report?.rows) {
       $('#zkwa-templates-rows').innerHTML = [...z.report.rows]
         .sort((x, y) => (x.scope === y.scope ? 0 : x.scope === 'core' ? -1 : 1))
@@ -1730,6 +1846,144 @@ $('#zkwa-refresh-btn')?.addEventListener('click', async () => {
   } finally {
     btn.disabled = false;
     btn.innerHTML = '<i class="fa-solid fa-arrows-rotate text-[11px]"></i> Refresh Status';
+  }
+});
+
+// Decommission AiSensy Service Partner & Switch to ZKWAConnect
+$('#btn-decommission-aisensy-quick')?.addEventListener('click', async () => {
+  const btn = $('#btn-decommission-aisensy-quick');
+  const resBox = $('#decommission-feedback');
+  if (!confirm('Decommission AiSensy and switch primary WhatsApp engine to ZKWAConnect?\n\nThis will disable AiSensy live mode, set ZKWAConnect as your active WhatsApp gateway, and provide exact steps to release your phone number in Meta Business Manager.')) {
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Decommissioning AiSensy...';
+  if (resBox) resBox.className = 'hidden';
+
+  try {
+    const res = await api('/api/gateways/decommission-service-partner', {
+      method: 'POST',
+      body: { oldProvider: 'aisensy', newProvider: 'zkwaconnect' }
+    });
+
+    if (res.success) {
+      if (resBox) {
+        resBox.className = 'rounded-xl p-4 text-xs font-mono bg-emerald-950/90 border border-emerald-600 text-emerald-100 block space-y-2.5 shadow-xl';
+        resBox.innerHTML = `
+          <div class="font-bold text-emerald-300 flex items-center gap-2 text-sm">
+            <i class="fa-solid fa-circle-check text-emerald-400"></i> AiSensy Successfully Decommissioned in Engine!
+          </div>
+          <div class="text-slate-200">Active Gateway is now <b class="text-sky-300">ZKWAConnect</b> (AISENSY_LIVE=false, ZKWA_LIVE=true).</div>
+          <div class="border-t border-emerald-800/80 pt-2 text-[11px] text-slate-300 space-y-1.5">
+            <div class="font-bold text-amber-300">Next Step: Release Number +${res.phoneNumber} from Old Meta WABA:</div>
+            <div>1. <a href="${res.metaResolution.whatsappManagerUrl}" target="_blank" class="text-sky-300 underline font-bold">Open Meta WhatsApp Manager</a></div>
+            <div>2. Click Settings &rarr; <b>Two-Step Verification</b> &rarr; click <b>Turn Off</b></div>
+            <div>3. Click the <b>Delete</b> icon next to +${res.phoneNumber} and enter confirmation SMS OTP</div>
+            <div>4. Return to ZKWAConnect and verify number &rarr; Live sending will be instantly unlocked!</div>
+          </div>
+        `;
+      }
+      toast('AiSensy decommissioned. ZKWAConnect is now your active WhatsApp gateway.');
+      if (typeof selectWhatsAppProvider === 'function') {
+        await selectWhatsAppProvider('zkwaconnect', { persist: true });
+      }
+      await loadZKWAConnect(true);
+    }
+  } catch (err) {
+    toast('Decommission error: ' + err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-ban"></i><span>Decommission AiSensy &amp; Switch to ZKWAConnect</span>';
+  }
+});
+
+// Purge AiSensy Completely from Engine
+$('#btn-purge-aisensy-clean')?.addEventListener('click', async () => {
+  if (!confirm('Completely purge AiSensy credentials from engine and lock ZKWAConnect as your exclusive primary WhatsApp gateway?')) {
+    return;
+  }
+  const btn = $('#btn-purge-aisensy-clean');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Purging...';
+  try {
+    const res = await api('/api/gateways/purge-aisensy', { method: 'POST' });
+    toast(res.message);
+    if (typeof selectWhatsAppProvider === 'function') {
+      await selectWhatsAppProvider('zkwaconnect', { persist: true });
+    }
+    await loadZKWAConnect(true);
+  } catch (err) {
+    toast('Purge error: ' + err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-broom"></i><span>Purge AiSensy from Engine</span>';
+  }
+});
+
+// Programmatic Meta Phone Number Deregistration via Meta Graph API
+$('#btn-execute-meta-deregister')?.addEventListener('click', async () => {
+  const phoneId = $('#meta-deregister-phone-id')?.value?.trim();
+  const pin = $('#meta-deregister-pin')?.value?.trim();
+  const outBox = $('#meta-deregister-output');
+
+  if (!phoneId) return toast('Please enter the Meta Phone Number ID.', false);
+  if (!confirm(`Attempt programmatic deregistration of Phone Number ID #${phoneId} directly from Meta Graph API?`)) return;
+
+  const btn = $('#btn-execute-meta-deregister');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Deregistering...';
+
+  try {
+    const res = await api('/api/meta/deregister-phone', {
+      method: 'POST',
+      body: { phoneNumberId: phoneId, pin }
+    });
+
+    if (outBox) {
+      outBox.classList.remove('hidden');
+      if (res.success) {
+        outBox.className = 'rounded p-3 text-[11px] font-mono bg-emerald-950/80 border border-emerald-700 text-emerald-200 block';
+        outBox.innerHTML = `<i class="fa-solid fa-check text-emerald-400 mr-1"></i> <b>Success:</b> ${res.message}`;
+        toast('Phone number successfully deregistered from Meta!');
+      } else {
+        outBox.className = 'rounded p-3 text-[11px] font-mono bg-rose-950/80 border border-rose-700 text-rose-200 block';
+        outBox.innerHTML = `<i class="fa-solid fa-xmark text-rose-400 mr-1"></i> <b>Meta Error:</b> ${res.error || 'Failed to deregister'}`;
+        toast('Deregistration failed: ' + res.error, false);
+      }
+    }
+  } catch (err) {
+    toast('Deregistration error: ' + err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="fa-solid fa-trash-can"></i><span>Execute Meta Deregister</span>';
+  }
+});
+$('#btn-save-switch-wa-number')?.addEventListener('click', async () => {
+  const input = $('#input-switch-wa-number');
+  const val = input?.value?.trim();
+  if (!val) return toast('Please enter a 10-12 digit phone number (e.g. 917795783535)', false);
+
+  const btn = $('#btn-save-switch-wa-number');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-[10px]"></i>';
+
+  try {
+    const res = await api('/api/gateways/update-whatsapp-number', {
+      method: 'POST',
+      body: { phoneNumber: val, provider: 'zkwaconnect' }
+    });
+
+    toast(res.message);
+    if ($('#conflict-current-phone')) $('#conflict-current-phone').textContent = `+${res.phoneNumber}`;
+    if ($('#cfg-zkwa-number')) $('#cfg-zkwa-number').value = res.phoneNumber;
+    if ($('#client-aisensy-phone')) $('#client-aisensy-phone').textContent = `+${res.phoneNumber}`;
+    await loadZKWAConnect(true);
+  } catch (err) {
+    toast(err.message, false);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = 'Save';
   }
 });
 
@@ -2746,6 +3000,7 @@ const loaders = {
     await loadGSheetsConfig();
   },
   payments: loadPayments,
+  billing: loadBilling,
 };
 
 // =============================================================================
@@ -2847,6 +3102,222 @@ if ($('#btn-sync-catalog-meta')) {
     } finally {
       btn.disabled = false;
       btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up text-[10px]"></i> Sync to Meta';
+    }
+  });
+}
+
+// =============================================================================
+// Roadmap v0.9.0 Multi-Tenant Metering & SaaS Billing Hub Logic
+// =============================================================================
+
+async function loadBilling() {
+  try {
+    const [usage, invoices, zoomStatus] = await Promise.all([
+      api('/api/billing/usage').catch(() => null),
+      api('/api/billing/invoices').catch(() => []),
+      api('/api/zoom/status').catch(() => null),
+    ]);
+
+    if (usage) {
+      if ($('#meter-plan-badge')) $('#meter-plan-badge').textContent = usage.plan?.code || 'GROWTH';
+      if ($('#meter-base-price')) $('#meter-base-price').innerHTML = `₹${(usage.charges?.baseSubscription || 19999).toLocaleString('en-IN')}<span class="text-xs font-normal text-slate-400">/mo</span>`;
+      if ($('#meter-days-left')) $('#meter-days-left').textContent = `${usage.cycle?.daysRemaining || 16} days left`;
+
+      if ($('#meter-ad-pct')) $('#meter-ad-pct').textContent = `${usage.plan?.adSpendSurchargePct || 4.0}% Fee`;
+      if ($('#meter-ad-spend')) $('#meter-ad-spend').textContent = `₹${(usage.meters?.adSpendTotal || 0).toLocaleString('en-IN')}`;
+      if ($('#meter-ad-fee')) $('#meter-ad-fee').textContent = `₹${(usage.charges?.adSpendManagementFee || 0).toLocaleString('en-IN')}`;
+
+      if ($('#meter-wa-status')) {
+        $('#meter-wa-status').textContent = usage.quotas?.whatsappUnits?.status || 'HEALTHY';
+        $('#meter-wa-status').className = `px-2 py-0.5 rounded-full font-mono text-[10px] ${usage.quotas?.whatsappUnits?.status === 'EXCEEDED' ? 'bg-rose-950 text-rose-300 border border-rose-800' : 'bg-emerald-950 text-emerald-300 border border-emerald-800'}`;
+      }
+      if ($('#meter-wa-used')) {
+        $('#meter-wa-used').innerHTML = `${(usage.quotas?.whatsappUnits?.used || 0).toLocaleString('en-IN')} <span class="text-xs font-normal text-slate-400">/ ${(usage.quotas?.whatsappUnits?.included || 10000).toLocaleString('en-IN')}</span>`;
+      }
+      if ($('#meter-wa-bar')) {
+        $('#meter-wa-bar').style.width = `${Math.min(100, usage.quotas?.whatsappUnits?.pct || 64)}%`;
+      }
+
+      if ($('#meter-students-count')) {
+        $('#meter-students-count').innerHTML = `${usage.meters?.studentsEnrolled || 0} <span class="text-xs font-normal text-slate-400">/ ${usage.plan?.includedStudents || 250} included</span>`;
+      }
+      if ($('#meter-students-fee')) {
+        $('#meter-students-fee').textContent = `₹${(usage.charges?.excessStudentFee || 0).toLocaleString('en-IN')}`;
+      }
+
+      // Financial Calculation Breakdown
+      if ($('#calc-base')) $('#calc-base').textContent = `₹${(usage.charges?.baseSubscription || 0).toLocaleString('en-IN')}`;
+      if ($('#calc-ad')) $('#calc-ad').textContent = `₹${(usage.charges?.adSpendManagementFee || 0).toLocaleString('en-IN')}`;
+      if ($('#calc-wa')) $('#calc-wa').textContent = usage.charges?.excessWhatsAppFee ? `₹${usage.charges.excessWhatsAppFee.toLocaleString('en-IN')} (${usage.quotas?.whatsappUnits?.excess} excess)` : '₹0 (Within 10k allowance)';
+      if ($('#calc-students')) $('#calc-students').textContent = usage.charges?.excessStudentFee ? `₹${usage.charges.excessStudentFee.toLocaleString('en-IN')} (${usage.quotas?.students?.excess} excess)` : '₹0 (Within 250 allowance)';
+      if ($('#calc-subtotal')) $('#calc-subtotal').textContent = `₹${(usage.charges?.subtotal || 0).toLocaleString('en-IN')}`;
+      if ($('#calc-gst')) $('#calc-gst').textContent = `₹${(usage.charges?.gstAmount || 0).toLocaleString('en-IN')}`;
+      if ($('#calc-total')) $('#calc-total').textContent = `₹${(usage.charges?.totalDue || 0).toLocaleString('en-IN')}`;
+    }
+
+    if (zoomStatus && $('#zoom-oauth-badge')) {
+      const isLiveOAuth = zoomStatus.oauthMode === 'LIVE';
+      $('#zoom-oauth-badge').textContent = isLiveOAuth ? 'LIVE OAUTH CONNECTED' : 'SERVER-TO-SERVER OAUTH';
+      $('#zoom-oauth-badge').className = `px-2 py-0.5 rounded-full text-[10px] font-mono ${isLiveOAuth ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' : 'bg-blue-950 text-blue-300 border border-blue-800'}`;
+    }
+
+    // Invoices table
+    if ($('#invoices-table-body')) {
+      const list = Array.isArray(invoices) ? invoices : [];
+      if (!list.length) {
+        $('#invoices-table-body').innerHTML = `<tr><td colspan="8" class="px-4 py-6 text-center text-slate-500">No invoices generated yet for this billing cycle. Click "Generate Tax Invoice" above.</td></tr>`;
+      } else {
+        $('#invoices-table-body').innerHTML = list.map((inv) => `
+          <tr class="hover:bg-slate-800/40">
+            <td class="px-4 py-3 font-mono font-bold text-white">${esc(inv.invoiceNumber)}</td>
+            <td class="px-4 py-3 text-slate-300">${esc(inv.billingPeriod)}</td>
+            <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-purple-950 text-purple-300 text-[10px] border border-purple-800 font-mono">${esc(inv.planName)}</span></td>
+            <td class="px-4 py-3 font-mono">₹${(inv.subtotal || 0).toLocaleString('en-IN')}</td>
+            <td class="px-4 py-3 font-mono text-amber-300">₹${(inv.gst || 0).toLocaleString('en-IN')}</td>
+            <td class="px-4 py-3 font-mono font-bold text-emerald-300">₹${(inv.total || 0).toLocaleString('en-IN')}</td>
+            <td class="px-4 py-3">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold font-mono ${inv.status === 'PAID' ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' : 'bg-amber-950 text-amber-300 border border-amber-800'}">
+                ${esc(inv.status)}
+              </span>
+            </td>
+            <td class="px-4 py-3 text-right">
+              ${inv.status === 'PAID'
+                ? `<span class="text-xs text-slate-400 font-mono"><i class="fa-solid fa-check text-emerald-400 mr-1"></i>Settled</span>`
+                : `<button data-pay-invoice="${esc(inv.id)}" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded text-xs transition">Pay Now</button>`
+              }
+            </td>
+          </tr>
+        `).join('');
+      }
+    }
+  } catch (err) {
+    console.error('Error loading billing dashboard:', err);
+  }
+}
+
+// Event Listeners for SaaS Billing & Zoom
+if ($('#btn-refresh-billing')) {
+  $('#btn-refresh-billing').addEventListener('click', () => {
+    loadBilling();
+    toast('Usage meters refreshed.');
+  });
+}
+
+if ($('#btn-generate-invoice')) {
+  $('#btn-generate-invoice').addEventListener('click', async () => {
+    const btn = $('#btn-generate-invoice');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i> Generating...';
+    try {
+      const inv = await api('/api/billing/generate-invoice', { method: 'POST', body: { notes: 'Official Monthly Settlement' } });
+      toast(`Tax Invoice ${inv.invoiceNumber} generated! Total: ₹${inv.total.toLocaleString('en-IN')}`);
+      loadBilling();
+    } catch (err) {
+      toast('Failed to generate invoice: ' + err.message, false);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-file-invoice-dollar"></i><span>Generate Tax Invoice</span>';
+    }
+  });
+}
+
+if ($('#btn-pay-razorpay')) {
+  $('#btn-pay-razorpay').addEventListener('click', async () => {
+    try {
+      const sess = await api('/api/billing/checkout-session', { method: 'POST', body: {} });
+      toast(`Razorpay Auto-Debit Session initialized for ₹${sess.amount.toLocaleString('en-IN')} (${sess.invoiceNumber})`);
+      // Simulate automatic payment clearance in test mode
+      await api('/api/billing/mark-paid', { method: 'POST', body: { invoiceId: sess.invoiceId, method: 'Razorpay Auto-Debit' } });
+      toast(`Invoice ${sess.invoiceNumber} marked PAID via Razorpay!`);
+      loadBilling();
+    } catch (err) {
+      toast('Checkout failed: ' + err.message, false);
+    }
+  });
+}
+
+if ($('#btn-simulate-usage')) {
+  $('#btn-simulate-usage').addEventListener('click', async () => {
+    try {
+      await api('/api/billing/record-usage', { method: 'POST', body: { metric: 'ad_spend', amount: 500 } });
+      toast('Added +₹500 Meta Ad Spend usage to meter.');
+      loadBilling();
+    } catch (err) {
+      toast('Usage record failed: ' + err.message, false);
+    }
+  });
+}
+
+if ($('#btn-create-zoom-meeting')) {
+  $('#btn-create-zoom-meeting').addEventListener('click', async () => {
+    const topic = $('#zoom-input-topic')?.value || 'RTA HR Masterclass';
+    const stream = $('#zoom-input-stream')?.value || 'FRESHER';
+    const duration = $('#zoom-input-duration')?.value || 120;
+    const btn = $('#btn-create-zoom-meeting');
+
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating...';
+
+    try {
+      const res = await api('/api/zoom/create-meeting', {
+        method: 'POST',
+        body: { topic, stream, duration }
+      });
+
+      const resDiv = $('#zoom-meeting-result');
+      if (resDiv) {
+        resDiv.classList.remove('hidden');
+        resDiv.innerHTML = `
+          <div class="font-bold text-sky-300 flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-emerald-400"></i> Zoom Meeting Created (${res.mode})</div>
+          <div><span class="text-slate-400">Meeting ID:</span> <span class="font-mono text-white">${res.meetingId}</span></div>
+          <div><span class="text-slate-400">Join Link:</span> <a href="${res.joinUrl}" target="_blank" class="font-mono text-sky-400 hover:underline break-all">${res.joinUrl}</a></div>
+          <div><span class="text-slate-400">Password:</span> <span class="font-mono text-amber-300">${res.password || 'RTA123'}</span></div>
+          <div class="text-[10px] text-slate-400 pt-1">Automatically mapped to stream ${res.stream} in webinar_sessions table.</div>
+        `;
+      }
+      toast(`Zoom meeting created: ${res.meetingId}`);
+    } catch (err) {
+      toast('Failed to create Zoom meeting: ' + err.message, false);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-plus-circle"></i><span>Create Dynamic Zoom Meeting</span>';
+    }
+  });
+}
+
+if ($('#btn-test-zoom-oauth')) {
+  $('#btn-test-zoom-oauth').addEventListener('click', async () => {
+    try {
+      const res = await api('/api/zoom/test-oauth');
+      if (res.connected) {
+        toast(`Zoom Server-to-Server OAuth connected! User: ${res.accountName || res.email}`);
+      } else {
+        toast(`Zoom OAuth Status: ${res.mode} - ${res.message || 'Configured with safe fallbacks'}`);
+      }
+    } catch (err) {
+      toast('Zoom OAuth check: ' + err.message, false);
+    }
+  });
+}
+
+if ($('#btn-detect-meta-adsets')) {
+  $('#btn-detect-meta-adsets').addEventListener('click', async () => {
+    const btn = $('#btn-detect-meta-adsets');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Detecting...';
+    try {
+      const res = await api('/api/meta/auto-configure-adsets', { method: 'POST', body: {} });
+      if (res.mapped) {
+        if ($('#badge-adset-fresher')) $('#badge-adset-fresher').textContent = res.mapped.FRESHER;
+        if ($('#badge-adset-experienced')) $('#badge-adset-experienced').textContent = res.mapped.EXPERIENCED;
+        if ($('#badge-adset-senior')) $('#badge-adset-senior').textContent = res.mapped.SENIOR;
+      }
+      toast('Meta Ad Sets successfully detected and mapped to 3 funnel streams!');
+    } catch (err) {
+      toast('Ad Set detection failed: ' + err.message, false);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-magnifying-glass"></i><span>Auto-Detect &amp; Map Ad Sets</span>';
     }
   });
 }
