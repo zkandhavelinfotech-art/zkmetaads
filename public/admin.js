@@ -104,7 +104,94 @@ function toast(text, ok = true) {
   toast.t = setTimeout(() => el.classList.add('hidden'), 4000);
 }
 
-// ---------- tabs ----------
+// ---------- tabs & SaaS Navigation ----------
+
+const tabMeta = {
+  overview: { cat: 'Core Dashboard', name: 'Overview' },
+  golive: { cat: 'Core Dashboard', name: 'Go Live Audit' },
+  ads: { cat: 'Meta Marketing Suite', name: 'Meta Ads Manager' },
+  zkwaconnect: { cat: 'WhatsApp Engine', name: 'ZKWAConnect Direct WABA' },
+  aisensy: { cat: 'WhatsApp Engine', name: 'AiSensy Gateway' },
+  messages: { cat: 'WhatsApp Engine', name: 'Live Messages Log' },
+  templates: { cat: 'WhatsApp Engine', name: 'Templates Catalog' },
+  contacts: { cat: 'Candidate CRM', name: 'Contacts & CSV' },
+  leads: { cat: 'Candidate CRM', name: 'Leads Pipeline' },
+  handoffs: { cat: 'Candidate CRM', name: 'Counsellor Handoffs' },
+  payments: { cat: 'Candidate CRM', name: 'Payments & Direct UPI' },
+  webinars: { cat: 'Webinars & Zoom', name: 'Masterclasses & Zoom S2S' },
+  workflows: { cat: 'Automation Suite', name: 'Workflows (WF-01 to WF-20)' },
+  editor: { cat: 'Automation Suite', name: 'Workflow Copy Editor' },
+  tools: { cat: 'Automation Suite', name: 'Simulators & Tools' },
+  billing: { cat: 'SaaS Platform', name: 'Metering & Billing (v0.9.0)' },
+  roadmap: { cat: 'SaaS Platform', name: 'Gap Analysis & Roadmap (v0.9.0)' }
+};
+
+function updateBreadcrumbs(tab) {
+  const meta = tabMeta[tab] || { cat: 'Platform', name: tab };
+  const catEl = $('#breadcrumb-category');
+  const pageEl = $('#breadcrumb-page');
+  if (catEl) catEl.textContent = meta.cat;
+  if (pageEl) pageEl.textContent = meta.name;
+}
+
+// Mobile sidebar controls
+function openSidebar() {
+  const sidebar = $('#app-sidebar');
+  const backdrop = $('#sidebar-backdrop');
+  if (sidebar) sidebar.classList.remove('-translate-x-full');
+  if (backdrop) backdrop.classList.remove('hidden');
+}
+
+function closeSidebar() {
+  const sidebar = $('#app-sidebar');
+  const backdrop = $('#sidebar-backdrop');
+  if (sidebar && window.innerWidth < 1024) sidebar.classList.add('-translate-x-full');
+  if (backdrop) backdrop.classList.add('hidden');
+}
+
+$('#btn-sidebar-toggle')?.addEventListener('click', openSidebar);
+$('#btn-sidebar-close')?.addEventListener('click', closeSidebar);
+$('#sidebar-backdrop')?.addEventListener('click', closeSidebar);
+
+// ZKWAConnect Sub-Navigation System
+let activeZkwaSubtab = 'connection';
+
+function showZkwaSubtab(view) {
+  activeZkwaSubtab = view;
+  const subnav = $('#zkwa-subtabs');
+  if (subnav) {
+    subnav.querySelectorAll('[data-zkwa-subtab]').forEach((btn) => {
+      const active = btn.dataset.zkwaSubtab === view;
+      btn.classList.toggle('subtab-active', active);
+    });
+  }
+
+  const views = document.querySelectorAll('[data-zkwa-view]');
+  views.forEach((v) => {
+    v.classList.toggle('hidden', v.dataset.zkwaView !== view);
+  });
+
+  const labelEl = $('#zkwa-active-subview-label');
+  if (labelEl) {
+    const titles = {
+      connection: 'Gateway & API Keys',
+      conflict: 'Phone Conflict Resolver',
+      templates: '22 Campaign Templates',
+      migration: '1-Click Migration',
+      webhooks: 'Inbound Webhooks',
+      verification: 'Meta Security & DNS'
+    };
+    labelEl.textContent = titles[view] || view;
+  }
+}
+window.showZkwaSubtab = showZkwaSubtab;
+
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-zkwa-subtab]');
+  if (btn) {
+    showZkwaSubtab(btn.dataset.zkwaSubtab);
+  }
+});
 
 let activeTab = 'overview';
 try { activeTab = localStorage.getItem('rtaAdminTab') || 'overview'; } catch (e) {}
@@ -114,9 +201,12 @@ function showTab(tab) {
   try { localStorage.setItem('rtaAdminTab', tab); } catch (e) {}
   document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('tab-active', b.dataset.tab === tab));
   document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== tab));
+  updateBreadcrumbs(tab);
+  closeSidebar();
   refresh();
 }
 document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+
 
 // ---------- overview ----------
 

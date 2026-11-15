@@ -1107,8 +1107,8 @@ function adsRender() {
     subnav.querySelectorAll('[data-subtab]').forEach(btn => {
       const active = btn.dataset.subtab === (ADS.subtab || 'wizard');
       btn.className = active
-        ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-2 bg-[#005c4b] text-white border border-emerald-500/40 shadow'
-        : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-2 text-slate-300 hover:bg-[#202c33] border border-transparent';
+        ? 'subtab-btn subtab-active'
+        : 'subtab-btn';
     });
   }
 
@@ -1294,33 +1294,30 @@ function adsRender() {
   const campEl = document.getElementById('ads-campaigns-section');
   const detailedEl = document.getElementById('ads-detailed-section');
   const creativesEl = document.getElementById('ads-creatives-section');
+  const balancerEl = document.getElementById('campaign-budget-balancer-card');
+  const metaLoginEl = document.getElementById('meta-login-permissions-card');
+
+  if (wizEl) wizEl.classList.add('hidden');
+  if (campEl) campEl.classList.add('hidden');
+  if (detailedEl) detailedEl.classList.add('hidden');
+  if (creativesEl) creativesEl.classList.add('hidden');
+  if (balancerEl) balancerEl.classList.add('hidden');
+  if (metaLoginEl) metaLoginEl.classList.add('hidden');
 
   if (ADS.subtab === 'wizard') {
     if (wizEl) wizEl.classList.remove('hidden');
     if (campEl) campEl.classList.remove('hidden');
-    if (detailedEl) detailedEl.classList.add('hidden');
-    if (creativesEl) creativesEl.classList.add('hidden');
   } else if (ADS.subtab === 'list') {
-    if (wizEl) wizEl.classList.add('hidden');
     if (campEl) campEl.classList.remove('hidden');
-    if (detailedEl) detailedEl.classList.add('hidden');
-    if (creativesEl) creativesEl.classList.add('hidden');
-  } else if (ADS.subtab === 'audiences') {
-    if (wizEl) wizEl.classList.add('hidden');
-    if (campEl) campEl.classList.add('hidden');
+  } else if (ADS.subtab === 'audiences' || ADS.subtab === 'detailed') {
     if (detailedEl) detailedEl.classList.remove('hidden');
-    if (creativesEl) creativesEl.classList.add('hidden');
-  } else if (ADS.subtab === 'detailed') {
-    if (wizEl) wizEl.classList.add('hidden');
-    if (campEl) campEl.classList.add('hidden');
-    if (detailedEl) detailedEl.classList.remove('hidden');
-    if (creativesEl) creativesEl.classList.add('hidden');
   } else if (ADS.subtab === 'creatives') {
-    if (wizEl) wizEl.classList.add('hidden');
-    if (campEl) campEl.classList.add('hidden');
-    if (detailedEl) detailedEl.classList.add('hidden');
     if (creativesEl) creativesEl.classList.remove('hidden');
     adsRenderCreatives();
+  } else if (ADS.subtab === 'balancer') {
+    if (balancerEl) balancerEl.classList.remove('hidden');
+  } else if (ADS.subtab === 'metalogin') {
+    if (metaLoginEl) metaLoginEl.classList.remove('hidden');
   }
 }
 
@@ -5020,7 +5017,7 @@ function runCreativeFormatCheck() {
 }
 
 // Global click listeners for creative optimizer
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
   // Stream Selector
   const streamBtn = e.target.closest('[data-creative-stream]');
   if (streamBtn) {
