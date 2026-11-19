@@ -106,7 +106,7 @@ for (const page of ['/client/home', '/rta/home', '/client/portal', '/index.html'
 }
 
 // 3. Client Admin Dashboard (RTA Funnel Admin)
-for (const page of ['/client/admin', '/rta/admin', '/client/dashboard', '/admin.html']) {
+for (const page of ['/admin', '/client/admin', '/rta/admin', '/client/dashboard', '/admin.html']) {
   app.get(page, sendVersionedHtml('admin.html'));
 }
 

@@ -318,13 +318,13 @@
       <div id="sidebar-group-automation">
         <div class="sidebar-group-title">Automation Suite</div>
         <div class="space-y-0.5">
-          <a href="/workflow-builder.html" target="_blank" class="sidebar-nav-item text-teal-300 hover:text-white" title="Open Visual Drag & Drop Workflow Builder Canvas (v0.8.0)">
+          <button data-tab="workflow-builder" class="sidebar-nav-item text-teal-300 hover:text-white" title="Open Visual Drag & Drop Workflow Builder Canvas (v0.8.0)">
             <div class="flex items-center gap-2.5 truncate">
               <i class="fa-solid fa-bezier-curve w-4 text-center text-teal-400"></i>
               <span class="truncate font-semibold">Visual Flow Builder</span>
             </div>
             <span class="text-[9px] bg-teal-950 text-teal-300 px-1.5 py-0.2 rounded border border-teal-800 font-mono">v0.8.0</span>
-          </a>
+          </button>
           <button data-tab="workflows" class="sidebar-nav-item" title="10-Stage automated recruitment workflows (WF-01 to WF-20)">
             <div class="flex items-center gap-2.5 truncate">
               <i class="fa-solid fa-diagram-project w-4 text-center text-teal-400"></i>
@@ -1607,6 +1607,33 @@
       <div id="workflows-list" class="space-y-6"></div>
     </section>
 
+    <!-- Visual Workflow Builder Canvas Panel (v0.8.0) -->
+    <section data-panel="workflow-builder" class="space-y-4 hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900/80 border border-teal-800/60 rounded-xl p-3 shadow-md">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-teal-500/20 text-teal-400 flex items-center justify-center text-sm border border-teal-500/30">
+            <i class="fa-solid fa-bezier-curve"></i>
+          </div>
+          <div>
+            <div class="font-bold text-white text-xs flex items-center gap-2">
+              Visual Workflow Builder Canvas
+              <span class="text-[9px] bg-teal-950 text-teal-300 px-2 py-0.5 rounded font-mono border border-teal-800 font-bold">v0.8.0 PILLAR 2</span>
+            </div>
+            <div class="text-[11px] text-slate-400">Interactive 21-Node Funnel Canvas &bull; Drag &amp; drop recruitment stage editor</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="/workflow-builder.html" target="_blank" class="text-xs bg-teal-950/80 hover:bg-teal-900 text-teal-300 border border-teal-800 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition font-semibold">
+            <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
+            <span>Open in Full Window</span>
+          </a>
+        </div>
+      </div>
+      <div class="rounded-2xl overflow-hidden border border-teal-900/60 shadow-2xl bg-slate-950">
+        <iframe src="/workflow-builder.html" class="w-full h-[82vh] border-0" title="Visual Workflow Builder Canvas"></iframe>
+      </div>
+    </section>
+
     <!-- Workflow editor -->
     <section data-panel="editor" class="space-y-5 hidden">
       <div class="sticky top-[60px] z-30 bg-slate-950/95 backdrop-blur border border-slate-800 rounded-xl px-4 py-3 flex flex-wrap items-center gap-3 justify-between">
@@ -2551,7 +2578,6 @@
       </div>
       </div>
     </div>
-  </div>
 </section>
 
     <!-- Templates -->

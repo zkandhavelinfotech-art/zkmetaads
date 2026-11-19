@@ -21,15 +21,13 @@ const empty = (cols, text = 'Nothing here yet') => `<tr><td colspan="${cols}" cl
 // ---------- token, API, toast ----------
 
 const urlParams = new URLSearchParams(window.location.search);
+const urlTenant = urlParams.get('tenant');
 const storedRole = (localStorage.getItem('userRole') || '').toLowerCase();
 const storedTenant = localStorage.getItem('tenantId') || '';
-let currentTenant = urlParams.get('tenant') || '';
 
-if (storedRole && storedRole !== 'superadmin' && storedTenant) {
-  // Client admin is strictly locked to their assigned tenant
-  currentTenant = storedTenant;
-} else if (!currentTenant) {
-  currentTenant = storedTenant || 'rta';
+let currentTenant = urlTenant || storedTenant || 'rta';
+if (currentTenant) {
+  try { localStorage.setItem('tenantId', currentTenant); } catch (e) {}
 }
 
 const TENANT_PROFILES = {
@@ -328,6 +326,7 @@ const tabMeta = {
   workflows: { cat: 'Automation Suite', name: 'Workflows (WF-01 to WF-20)' },
   editor: { cat: 'Automation Suite', name: 'Workflow Copy Editor' },
   tools: { cat: 'Automation Suite', name: 'Simulators & Tools' },
+  'workflow-builder': { cat: 'Automation Suite', name: 'Visual Workflow Builder' },
   billing: { cat: 'SaaS Platform', name: 'Metering & Billing (v0.9.0)' },
   roadmap: { cat: 'SaaS Platform', name: 'Gap Analysis & Roadmap (v0.9.0)' }
 };
@@ -404,7 +403,7 @@ try { activeTab = localStorage.getItem('rtaAdminTab') || 'overview'; } catch (e)
 if (location.hash) activeTab = location.hash.slice(1);
 function showTab(tab) {
   const isSmeram = (currentTenant === 'smeram');
-  const rtaOnlyTabs = ['golive', 'zkwaconnect', 'aisensy', 'messages', 'templates', 'contacts', 'leads', 'handoffs', 'payments', 'webinars', 'workflows', 'editor', 'tools'];
+  const rtaOnlyTabs = ['golive', 'zkwaconnect', 'aisensy', 'messages', 'templates', 'contacts', 'leads', 'handoffs', 'payments', 'webinars', 'workflows', 'editor', 'tools', 'workflow-builder'];
   if (isSmeram && rtaOnlyTabs.includes(tab)) {
     tab = 'overview';
   }
@@ -412,22 +411,30 @@ function showTab(tab) {
     tab = 'overview';
   }
 
-  // Ensure viewport instantly scrolls to the very top
+  activeTab = tab;
+  try { localStorage.setItem('rtaAdminTab', tab); } catch (e) {}
+  document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('tab-active', b.dataset.tab === tab));
+  document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== tab));
+
+  // Ensure viewport instantly scrolls to the very top of the page and panel
   const resetScrollToTop = () => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     if (document.documentElement) document.documentElement.scrollTop = 0;
     if (document.body) document.body.scrollTop = 0;
     const appMain = document.getElementById('app-main');
     if (appMain) appMain.scrollTop = 0;
+    const topbar = document.getElementById('app-topbar');
+    if (topbar) {
+      try { topbar.scrollIntoView({ behavior: 'instant', block: 'start' }); } catch (e) {}
+    }
     const panel = document.querySelector(`[data-panel="${tab}"]`);
-    if (panel) panel.scrollTop = 0;
+    if (panel) {
+      panel.scrollTop = 0;
+      try { panel.scrollIntoView({ behavior: 'instant', block: 'start' }); } catch (e) {}
+    }
   };
   resetScrollToTop();
 
-  activeTab = tab;
-  try { localStorage.setItem('rtaAdminTab', tab); } catch (e) {}
-  document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('tab-active', b.dataset.tab === tab));
-  document.querySelectorAll('[data-panel]').forEach((p) => p.classList.toggle('hidden', p.dataset.panel !== tab));
   updateBreadcrumbs(tab);
   closeSidebar();
   refresh();
@@ -435,6 +442,7 @@ function showTab(tab) {
   // Re-verify scroll at 0 after DOM panel paint
   requestAnimationFrame(resetScrollToTop);
   setTimeout(resetScrollToTop, 25);
+  setTimeout(resetScrollToTop, 100);
 }
 document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
 
@@ -1030,36 +1038,44 @@ async function loadAiSensy(fresh = false) {
     ['Project', p.name], ['WhatsApp number', '+' + p.wa_number], ['Plan', p.active_plan],
     ['Account', p.status], ['Sending mode', a.sending],
   ];
-  $('#aisensy-project').innerHTML = tiles
-    .map(([label, v]) => `<div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-400">${label}</div><div class="text-base font-bold text-white mt-1">${label === 'Sending mode' ? statusBadge(v) : esc(v)}</div></div>`)
-    .join('');
-  $('#aisensy-fetched').textContent = $('#tpl-fetched').textContent = `Fetched ${fmt(a.fetchedAt)}`;
-  $('#tpl-count').textContent = `(${a.templates.length}${a.totalTemplates > a.templates.length ? ` of ${a.totalTemplates}` : ''})`;
-  $('#aisensy-ready').textContent = `Core: ${a.report.coreReady}/${a.report.coreTotal} ready · All: ${a.report.ready}/${a.report.rows.length}. Each template also needs an API campaign with the same name (Campaigns > +Launch > API Campaign).`;
+  if ($('#aisensy-project')) {
+    $('#aisensy-project').innerHTML = tiles
+      .map(([label, v]) => `<div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-400">${label}</div><div class="text-base font-bold text-white mt-1">${label === 'Sending mode' ? statusBadge(v) : esc(v)}</div></div>`)
+      .join('');
+  }
+  const fetchedText = `Fetched ${fmt(a.fetchedAt)}`;
+  if ($('#aisensy-fetched')) $('#aisensy-fetched').textContent = fetchedText;
+  if ($('#tpl-fetched')) $('#tpl-fetched').textContent = fetchedText;
+  if ($('#tpl-count')) $('#tpl-count').textContent = `(${a.templates.length}${a.totalTemplates > a.templates.length ? ` of ${a.totalTemplates}` : ''})`;
+  if ($('#aisensy-ready')) $('#aisensy-ready').textContent = `Core: ${a.report.coreReady}/${a.report.coreTotal} ready · All: ${a.report.ready}/${a.report.rows.length}. Each template also needs an API campaign with the same name (Campaigns > +Launch > API Campaign).`;
 
-  $('#aisensy-needed').innerHTML = [...a.report.rows]
-    .sort((x, y) => (x.scope === y.scope ? 0 : x.scope === 'core' ? -1 : 1))
-    .map((r) => `<tr><td class="text-xs font-mono text-blue-300">${esc(r.workflow)} ${scopeBadge(r.scope)}</td><td class="font-mono text-xs">${esc(r.template)}</td><td class="font-mono text-xs text-slate-400">${esc(r.campaign)}</td>
-      <td class="text-xs text-slate-400">${r.params.map((x, i) => `{{${i + 1}}} ${esc(x)}`).join(', ') || 'none'}</td>
-      <td>${templateBadge(r.state)}${r.detail ? `<div class="text-[11px] text-slate-500 mt-0.5">${esc(r.detail)}</div>` : ''}</td>
-      <td>${r.state === 'MISSING' && a.creatable.includes(r.key) ? `<button data-create="${esc(r.key)}" class="text-xs bg-emerald-700 hover:bg-emerald-600 px-2 py-1 rounded">Create</button>` : ''}</td></tr>`)
-    .join('');
+  if ($('#aisensy-needed')) {
+    $('#aisensy-needed').innerHTML = [...(a.report?.rows || [])]
+      .sort((x, y) => (x.scope === y.scope ? 0 : x.scope === 'core' ? -1 : 1))
+      .map((r) => `<tr><td class="text-xs font-mono text-blue-300">${esc(r.workflow)} ${scopeBadge(r.scope)}</td><td class="font-mono text-xs">${esc(r.template)}</td><td class="font-mono text-xs text-slate-400">${esc(r.campaign)}</td>
+        <td class="text-xs text-slate-400">${r.params.map((x, i) => `{{${i + 1}}} ${esc(x)}`).join(', ') || 'none'}</td>
+        <td>${templateBadge(r.state)}${r.detail ? `<div class="text-[11px] text-slate-500 mt-0.5">${esc(r.detail)}</div>` : ''}</td>
+        <td>${r.state === 'MISSING' && a.creatable?.includes(r.key) ? `<button data-create="${esc(r.key)}" class="text-xs bg-emerald-700 hover:bg-emerald-600 px-2 py-1 rounded">Create</button>` : ''}</td></tr>`)
+      .join('');
+  }
 
-  aisensyTemplates = a.templates;
-  const usedBy = (name) => a.report.rows.filter((r) => r.template === name).map((r) => r.workflow);
-  $('#aisensy-templates').innerHTML = a.templates.length
-    ? a.templates
-        .map((t, i) => {
-          const buttons = [...(t.buttons || []).map((b) => b.button_title), ...(t.quick_replies || [])].filter(Boolean);
-          const used = usedBy(t.name);
-          return `<tr><td class="font-mono text-xs text-white">${esc(t.name)}</td><td>${statusBadge(t.status)}</td><td class="text-xs">${esc(t.category || '')}</td>
-            <td>${t.total_parameters}</td><td class="text-xs text-slate-400">${esc(buttons.join(' / '))}</td>
-            <td class="text-xs">${used.length ? used.map((u) => badge(u, 'bg-blue-600/20 text-blue-300')).join(' ') : '<span class="text-slate-500">not used</span>'}</td>
-            <td class="whitespace-nowrap"><button data-template="${i}" class="text-xs bg-slate-800 hover:bg-slate-700 px-2 py-1 rounded">View</button>
-              ${tplCopyable(t) ? `<button data-copy="${i}" class="text-xs bg-slate-800 hover:bg-slate-700 px-2 py-1 rounded ml-1">Copy &amp; edit</button>` : ''}</td></tr>`;
-        })
-        .join('')
-    : empty(7, 'No templates in this AiSensy project yet');
+  aisensyTemplates = a.templates || [];
+  const usedBy = (name) => (a.report?.rows || []).filter((r) => r.template === name).map((r) => r.workflow);
+  if ($('#aisensy-templates')) {
+    $('#aisensy-templates').innerHTML = (a.templates && a.templates.length)
+      ? a.templates
+          .map((t, i) => {
+            const buttons = [...(t.buttons || []).map((b) => b.button_title), ...(t.quick_replies || [])].filter(Boolean);
+            const used = usedBy(t.name);
+            return `<tr><td class="font-mono text-xs text-white">${esc(t.name)}</td><td>${statusBadge(t.status)}</td><td class="text-xs">${esc(t.category || '')}</td>
+              <td>${t.total_parameters}</td><td class="text-xs text-slate-400">${esc(buttons.join(' / '))}</td>
+              <td class="text-xs">${used.length ? used.map((u) => badge(u, 'bg-blue-600/20 text-blue-300')).join(' ') : '<span class="text-slate-500">not used</span>'}</td>
+              <td class="whitespace-nowrap"><button data-template="${i}" class="text-xs bg-slate-800 hover:bg-slate-700 px-2 py-1 rounded">View</button>
+                ${tplCopyable(t) ? `<button data-copy="${i}" class="text-xs bg-slate-800 hover:bg-slate-700 px-2 py-1 rounded ml-1">Copy &amp; edit</button>` : ''}</td></tr>`;
+          })
+          .join('')
+      : empty(7, 'No templates in this AiSensy project yet');
+  }
 }
 
 for (const id of ['#aisensy-refresh', '#tpl-refresh']) {
@@ -3343,6 +3359,8 @@ const loaders = {
   },
   payments: loadPayments,
   billing: loadBilling,
+  roadmap: async () => {},
+  'workflow-builder': async () => {},
 };
 
 // =============================================================================
