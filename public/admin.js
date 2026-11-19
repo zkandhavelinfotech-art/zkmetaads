@@ -21,9 +21,15 @@ const empty = (cols, text = 'Nothing here yet') => `<tr><td colspan="${cols}" cl
 // ---------- token, API, toast ----------
 
 const urlParams = new URLSearchParams(window.location.search);
+const storedRole = (localStorage.getItem('userRole') || '').toLowerCase();
+const storedTenant = localStorage.getItem('tenantId') || '';
 let currentTenant = urlParams.get('tenant') || '';
-if (!currentTenant) {
-  try { currentTenant = localStorage.getItem('tenantId') || 'rta'; } catch (e) { currentTenant = 'rta'; }
+
+if (storedRole && storedRole !== 'superadmin' && storedTenant) {
+  // Client admin is strictly locked to their assigned tenant
+  currentTenant = storedTenant;
+} else if (!currentTenant) {
+  currentTenant = storedTenant || 'rta';
 }
 
 const TENANT_PROFILES = {
@@ -81,9 +87,31 @@ function applyTenantProfileToUI(tenantId) {
   const subEl = $('#sidebar-tenant-subtitle');
   if (subEl) subEl.textContent = profile.subtitle;
 
+  const role = (localStorage.getItem('userRole') || '').toLowerCase();
+  const isSuperAdmin = (role === 'superadmin');
   const switcherEl = $('#tenant-switcher');
-  if (switcherEl && switcherEl.value !== tenantId) {
-    switcherEl.value = tenantId;
+  const switcherContainer = switcherEl?.parentElement;
+
+  if (switcherEl) {
+    if (switcherEl.value !== tenantId) switcherEl.value = tenantId;
+    if (!isSuperAdmin) {
+      // Strictly lock client admin to their own portal; hide dropdown switcher
+      switcherEl.classList.add('hidden');
+      if (switcherContainer) {
+        let lockBadge = $('#locked-tenant-display');
+        if (!lockBadge) {
+          lockBadge = document.createElement('span');
+          lockBadge.id = 'locked-tenant-display';
+          lockBadge.className = 'text-xs font-bold text-white flex items-center gap-1.5';
+          switcherContainer.appendChild(lockBadge);
+        }
+        lockBadge.innerHTML = `<i class="fa-solid fa-lock text-[10px] text-emerald-400"></i> ${profile.name}`;
+      }
+    } else {
+      switcherEl.classList.remove('hidden');
+      const lockBadge = $('#locked-tenant-display');
+      if (lockBadge) lockBadge.remove();
+    }
   }
 
   const badgeEl = $('#tenant-type-badge');
@@ -174,9 +202,18 @@ function applyTenantProfileToUI(tenantId) {
   if (isMetaOnly && typeof activeTab !== 'undefined' && rtaOnlyTabs.includes(activeTab)) {
     if (typeof showTab === 'function') showTab('catalog');
   }
+  // Auto-switch to overview if on catalog while in RTA
+  if (!isMetaOnly && typeof activeTab !== 'undefined' && activeTab === 'catalog') {
+    if (typeof showTab === 'function') showTab('overview');
+  }
 }
 
 window.switchWorkspaceTenant = function(newTenant) {
+  const role = (localStorage.getItem('userRole') || '').toLowerCase();
+  if (role !== 'superadmin') {
+    toast('Access denied: Workspace switching is restricted to Super Admin.', false);
+    return;
+  }
   currentTenant = newTenant;
   try { localStorage.setItem('tenantId', newTenant); } catch (e) {}
   applyTenantProfileToUI(newTenant);
@@ -363,6 +400,15 @@ let activeTab = 'overview';
 try { activeTab = localStorage.getItem('rtaAdminTab') || 'overview'; } catch (e) {}
 if (location.hash) activeTab = location.hash.slice(1);
 function showTab(tab) {
+  const isSmeram = (currentTenant === 'smeram');
+  const rtaOnlyTabs = ['zkwaconnect', 'aisensy', 'messages', 'templates', 'contacts', 'leads', 'handoffs', 'payments', 'webinars', 'workflows', 'editor', 'tools'];
+  if (isSmeram && rtaOnlyTabs.includes(tab)) {
+    tab = 'catalog';
+  }
+  if (!isSmeram && tab === 'catalog') {
+    tab = 'overview';
+  }
+
   activeTab = tab;
   try { localStorage.setItem('rtaAdminTab', tab); } catch (e) {}
   document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('tab-active', b.dataset.tab === tab));

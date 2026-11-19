@@ -112,9 +112,15 @@ for (const page of ['/superadmin', '/saas-admin', '/superadmin.html']) {
   app.get(page, sendVersionedHtml('superadmin.html'));
 }
 
-// 5. Unified Login Page (With pre-filled credentials for Client Admin, Super Admin & Lead Portal)
+// 5. Unified Login Page & Dedicated Client Logins
 for (const page of ['/login', '/login.html', '/auth']) {
   app.get(page, sendVersionedHtml('login.html'));
+}
+for (const page of ['/login/smeram', '/smeram/login', '/smeram']) {
+  app.get(page, sendVersionedHtml('login-smeram.html'));
+}
+for (const page of ['/login/rta', '/rta/login', '/rta']) {
+  app.get(page, sendVersionedHtml('login-rta.html'));
 }
 
 // 6. Project Gap Analysis & Engineering Roadmap Hub (v0.7.0)
@@ -1908,13 +1914,14 @@ app.post('/api/auth/login', handle(async (req) => {
       throw Object.assign(new Error('Invalid email or password'), { status: 401 });
     }
     const isSuper = result.user.role === 'SUPERADMIN';
-    const redirectUrl = isSuper ? '/superadmin' : '/client/admin';
+    const targetTenant = result.user.tenantId || 'rta';
+    const redirectUrl = isSuper ? '/superadmin' : `/client/admin?tenant=${targetTenant}`;
     return {
       success: true,
       token: result.token,
       user: result.user,
       role: result.user.role.toLowerCase(),
-      tenant: result.user.tenantId || 'rta',
+      tenant: targetTenant,
       name: result.user.fullName,
       redirectUrl
     };
@@ -1923,7 +1930,7 @@ app.post('/api/auth/login', handle(async (req) => {
   // 2. Fallback quick-profile demo login (signs valid JWT tokens)
   if (profile === 'meta_reviewer' || email === 'reviewer@meta.com') {
     const token = auth.signJwt({ id: 99, email: 'reviewer@meta.com', fullName: 'Meta App Reviewer', role: 'CLIENT_ADMIN', tenantId: 'rta' });
-    return { success: true, token, role: 'client_admin', tenant: 'rta', name: 'Meta App Reviewer', redirectUrl: '/client/admin?review_mode=1' };
+    return { success: true, token, role: 'client_admin', tenant: 'rta', name: 'Meta App Reviewer', redirectUrl: '/client/admin?tenant=rta&review_mode=1' };
   }
   if (profile === 'superadmin' || email === 'superadmin@zkengine.io') {
     const token = auth.signJwt({ id: 1, email: 'superadmin@zkengine.io', fullName: 'SaaS Super Admin', role: 'SUPERADMIN', tenantId: null });
@@ -1931,7 +1938,7 @@ app.post('/api/auth/login', handle(async (req) => {
   }
   if (profile === 'rta_admin' || email === 'admin@rta.academy') {
     const token = auth.signJwt({ id: 2, email: 'admin@rta.academy', fullName: 'RTA Administrator', role: 'CLIENT_ADMIN', tenantId: 'rta' });
-    return { success: true, token, role: 'client_admin', tenant: 'rta', name: 'RTA Administrator', redirectUrl: '/client/admin' };
+    return { success: true, token, role: 'client_admin', tenant: 'rta', name: 'RTA Administrator', redirectUrl: '/client/admin?tenant=rta' };
   }
   if (profile === 'smeram_admin' || email === 'admin@smeram.com' || email === 'marketing@smeram.com') {
     const token = auth.signJwt({ id: 4, email: 'admin@smeram.com', fullName: 'Smeram Store Admin', role: 'CLIENT_ADMIN', tenantId: 'smeram' });

@@ -68,83 +68,90 @@
 
       <!-- Quick 1-Click Demo Profiles -->
       <div class="space-y-2">
-        <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider text-center">One-Click Demo Profiles</div>
+        <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider text-center">Separate Client Login Portals</div>
+
+        <!-- Smeram Client Portal Card -->
+        <div class="bg-gradient-to-r from-emerald-950/70 to-teal-950/70 border border-emerald-700/80 p-3.5 rounded-xl transition shadow-md hover:border-emerald-500">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <img src="/img/smeram/smeram-logo.jpg" alt="Smeram Naturals" class="w-10 h-10 rounded-xl object-cover border border-emerald-500 shadow" />
+              <div>
+                <div class="font-extrabold text-xs text-emerald-200 flex items-center gap-1.5">
+                  <span>Smeram Naturals Client</span>
+                  <span class="text-[9px] bg-emerald-900 text-emerald-300 border border-emerald-600 px-1.5 py-0.2 rounded font-mono font-bold">TYPE 1: META ADS</span>
+                </div>
+                <div class="text-[11px] text-slate-300">FB &amp; IG Direct Commerce &bull; 4 Products Catalog</div>
+                <div class="text-[10px] text-emerald-400 font-mono mt-0.5">admin@smeram.com</div>
+              </div>
+            </div>
+            <div class="flex flex-col gap-1 items-end shrink-0">
+              <button type="button" onclick="selectProfile('smeram_admin')" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black px-3 py-1.5 rounded-lg shadow transition flex items-center gap-1">
+                <span>Sign In</span> <i class="fa-solid fa-arrow-right text-[10px]"></i>
+              </button>
+              <a href="/login/smeram" class="text-[10px] text-emerald-400 hover:text-emerald-300 underline font-medium">Dedicated Page &rarr;</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- RTA Academy Client Portal Card -->
+        <div class="bg-gradient-to-r from-blue-950/70 to-indigo-950/70 border border-blue-700/80 p-3.5 rounded-xl transition shadow-md hover:border-blue-500">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <img src="/img/rta-logo.png" alt="RTA Academy" class="w-10 h-10 rounded-xl object-cover border border-blue-500 shadow" />
+              <div>
+                <div class="font-extrabold text-xs text-blue-200 flex items-center gap-1.5">
+                  <span>RTA Academy Client</span>
+                  <span class="text-[9px] bg-blue-900 text-sky-200 border border-blue-600 px-1.5 py-0.2 rounded font-mono font-bold">TYPE 2: OMNICHANNEL</span>
+                </div>
+                <div class="text-[11px] text-slate-300">WhatsApp Bot &bull; 3 Streams &bull; 591 Candidate Leads</div>
+                <div class="text-[10px] text-sky-400 font-mono mt-0.5">admin@rta.academy</div>
+              </div>
+            </div>
+            <div class="flex flex-col gap-1 items-end shrink-0">
+              <button type="button" onclick="selectProfile('rta_admin')" class="text-xs bg-blue-600 hover:bg-blue-500 text-white font-black px-3 py-1.5 rounded-lg shadow transition flex items-center gap-1">
+                <span>Sign In</span> <i class="fa-solid fa-arrow-right text-[10px]"></i>
+              </button>
+              <a href="/login/rta" class="text-[10px] text-sky-400 hover:text-sky-300 underline font-medium">Dedicated Page &rarr;</a>
+            </div>
+          </div>
+        </div>
 
         <!-- Meta Reviewer Specific Test Account (Recommended by Meta Review Guidelines) -->
-        <button type="button" onclick="selectProfile('meta_reviewer')" class="w-full bg-gradient-to-r from-blue-950/70 to-indigo-950/70 hover:from-blue-900/70 hover:to-indigo-900/70 border border-blue-700/70 p-3 rounded-xl transition text-left flex items-center justify-between group shadow-sm">
+        <button type="button" onclick="selectProfile('meta_reviewer')" class="w-full bg-[#182530] hover:bg-[#203040] border border-blue-800/60 p-2.5 rounded-xl transition text-left flex items-center justify-between group">
           <div class="flex items-center gap-3">
-            <span class="w-8 h-8 rounded-lg bg-[#1877F2] text-white flex items-center justify-center text-sm shadow"><i class="fa-brands fa-meta"></i></span>
+            <span class="w-7 h-7 rounded-lg bg-[#1877F2] text-white flex items-center justify-center text-xs shadow"><i class="fa-brands fa-meta"></i></span>
             <div>
               <div class="font-bold text-xs text-blue-200 group-hover:text-white transition flex items-center gap-1.5">
-                <span>Meta App Reviewer Account</span>
-                <span class="text-[9px] bg-blue-900 text-sky-200 px-1.5 py-0.2 rounded font-mono font-bold">OFFICIAL TEST</span>
+                <span>Meta App Reviewer Test Account</span>
+                <span class="text-[9px] bg-blue-950 text-sky-300 px-1.5 py-0.2 rounded font-mono font-bold">OFFICIAL</span>
               </div>
-              <div class="text-[10px] text-slate-300 font-mono">reviewer@meta.com / Admin@123456</div>
+              <div class="text-[10px] text-slate-400 font-mono">reviewer@meta.com / Admin@123456</div>
             </div>
           </div>
           <i class="fa-solid fa-chevron-right text-xs text-blue-400 group-hover:text-white transition"></i>
         </button>
-        
-        <button type="button" onclick="selectProfile('rta_admin')" class="w-full bg-wa-card hover:bg-[#2a3942] border border-wa p-3 rounded-xl transition text-left flex items-center justify-between group">
-          <div class="flex items-center gap-3">
-            <span class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-sm font-bold">RTA</span>
-            <div>
-              <div class="font-bold text-xs text-white group-hover:text-emerald-400 transition flex items-center gap-1.5">
-                <span>RTA Client Admin</span>
-                <span class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.2 rounded font-mono">META + WA</span>
+
+        <!-- Super Admin & Student Portal -->
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button type="button" onclick="selectProfile('superadmin')" class="bg-wa-card hover:bg-[#2a3942] border border-wa p-2.5 rounded-xl transition text-left flex items-center justify-between group">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs"><i class="fa-solid fa-crown"></i></span>
+              <div>
+                <div class="font-bold text-xs text-white group-hover:text-amber-400 transition">Super Admin</div>
+                <div class="text-[9px] text-slate-400 font-mono">superadmin@zkengine.io</div>
               </div>
-              <div class="text-[10px] text-slate-400">admin@rta.academy (Funnel Admin &amp; Ads)</div>
             </div>
-          </div>
-          <i class="fa-solid fa-chevron-right text-xs text-slate-500 group-hover:text-emerald-400 transition"></i>
-        </button>
-
-        <button type="button" onclick="selectProfile('smeram_admin')" class="w-full bg-wa-card hover:bg-[#2a3942] border border-sky-800/60 p-3 rounded-xl transition text-left flex items-center justify-between group">
-          <div class="flex items-center gap-3">
-            <span class="w-8 h-8 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center text-sm font-bold">SM</span>
-            <div>
-              <div class="font-bold text-xs text-white group-hover:text-sky-400 transition flex items-center gap-1.5">
-                <span>Smeram Client Admin</span>
-                <span class="text-[9px] bg-sky-950 text-sky-300 border border-sky-800 px-1.5 py-0.2 rounded font-mono">META ADS ONLY</span>
+          </button>
+          <button type="button" onclick="selectProfile('student')" class="bg-wa-card hover:bg-[#2a3942] border border-wa p-2.5 rounded-xl transition text-left flex items-center justify-between group">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center text-xs"><i class="fa-solid fa-graduation-cap"></i></span>
+              <div>
+                <div class="font-bold text-xs text-white group-hover:text-sky-400 transition">Student Portal</div>
+                <div class="text-[9px] text-slate-400 font-mono">Webinar Home</div>
               </div>
-              <div class="text-[10px] text-slate-400">admin@smeram.com (FB &amp; IG Direct Commerce)</div>
             </div>
-          </div>
-          <i class="fa-solid fa-chevron-right text-xs text-slate-500 group-hover:text-sky-400 transition"></i>
-        </button>
-
-        <button type="button" onclick="selectProfile('superadmin')" class="w-full bg-wa-card hover:bg-[#2a3942] border border-wa p-3 rounded-xl transition text-left flex items-center justify-between group">
-          <div class="flex items-center gap-3">
-            <span class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-sm"><i class="fa-solid fa-crown"></i></span>
-            <div>
-              <div class="font-bold text-xs text-white group-hover:text-amber-400 transition">SaaS Super Admin</div>
-              <div class="text-[10px] text-slate-400">superadmin@zkengine.io (Multi-Tenant &amp; Orders)</div>
-            </div>
-          </div>
-          <i class="fa-solid fa-chevron-right text-xs text-slate-500 group-hover:text-amber-400 transition"></i>
-        </button>
-
-        <button type="button" onclick="selectProfile('talenthire_admin')" class="w-full bg-wa-card hover:bg-[#2a3942] border border-wa p-3 rounded-xl transition text-left flex items-center justify-between group">
-          <div class="flex items-center gap-3">
-            <span class="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center text-sm font-bold">TH</span>
-            <div>
-              <div class="font-bold text-xs text-white group-hover:text-indigo-400 transition">TalentHire Client Admin</div>
-              <div class="text-[10px] text-slate-400">admin@talenthire.io (Multi-Tenant Demo Workspace)</div>
-            </div>
-          </div>
-          <i class="fa-solid fa-chevron-right text-xs text-slate-500 group-hover:text-indigo-400 transition"></i>
-        </button>
-
-        <button type="button" onclick="selectProfile('student')" class="w-full bg-wa-card hover:bg-[#2a3942] border border-wa p-3 rounded-xl transition text-left flex items-center justify-between group">
-          <div class="flex items-center gap-3">
-            <span class="w-8 h-8 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center text-sm"><i class="fa-solid fa-graduation-cap"></i></span>
-            <div>
-              <div class="font-bold text-xs text-white group-hover:text-sky-400 transition">Student / Lead Portal</div>
-              <div class="text-[10px] text-slate-400">Public Webinar Booking &amp; Details</div>
-            </div>
-          </div>
-          <i class="fa-solid fa-chevron-right text-xs text-slate-500 group-hover:text-sky-400 transition"></i>
-        </button>
+          </button>
+        </div>
       </div>
 
       <div class="relative flex items-center justify-center">
@@ -253,16 +260,19 @@
       const email = document.getElementById('email').value.trim();
       let prof = null;
       if (email.includes('superadmin')) prof = 'superadmin';
+      else if (email.includes('smeram')) prof = 'smeram_admin';
+      else if (email.includes('rta')) prof = 'rta_admin';
       else if (email.includes('talenthire')) prof = 'talenthire_admin';
       else if (email.includes('student')) prof = 'student';
       doLogin(prof);
     });
 
-    // Handle URL parameters like ?account=superadmin or ?account=client
+    // Handle URL parameters like ?account=superadmin or ?client=smeram / ?client=rta
     const urlParams = new URLSearchParams(window.location.search);
-    const acc = urlParams.get('account');
+    const acc = urlParams.get('account') || urlParams.get('client') || urlParams.get('tenant');
     if (acc === 'superadmin') selectProfile('superadmin');
-    else if (acc === 'client') selectProfile('rta_admin');
+    else if (acc === 'smeram' || acc === 'smeram_admin') selectProfile('smeram_admin');
+    else if (acc === 'rta' || acc === 'rta_admin' || acc === 'client') selectProfile('rta_admin');
     else if (acc === 'talenthire') selectProfile('talenthire_admin');
   </script>
 </body>
