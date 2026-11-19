@@ -36,8 +36,9 @@ const targetingEngine = require('./lib/targeting-engine');
 const schedulingApprovals = require('./lib/scheduling-approvals');
 const leadsflowCrm = require('./lib/leadsflow-crm');
 const optimizer = require('./lib/algorithmic-optimizer');
+const enterpriseAnalytics = require('./lib/enterprise-analytics');
 
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 const getAdminToken = () => process.env.ADMIN_TOKEN || '';
 const AISENSY_WEBHOOK_SECRET = process.env.AISENSY_WEBHOOK_SECRET || '';
 const PAYMENT_WEBHOOK_SECRET = process.env.PAYMENT_WEBHOOK_SECRET || '';
@@ -301,6 +302,25 @@ app.get('/api/optimizer/health-score', handle((req) => optimizer.calculateCampai
 app.post('/api/optimizer/generate-copy-templates', handle((req) => optimizer.generateCopyTemplates(req.body.productKey, req.body.frameworks)));
 app.post('/api/optimizer/rebalance-budget', handle((req) => optimizer.rebalanceBudgetsAlgorithmically(req.body.adsets)));
 app.get('/api/optimizer/roas-prediction', handle((req) => optimizer.predictRoasAndPacing(req.query || {})));
+
+// v1.6.0 GA Enterprise Analytics, Retargeting Workflows & White-Label Reporting (No AI)
+app.get('/api/analytics/executive-summary', handle((req) => enterpriseAnalytics.getExecutiveSummary(req.query.tenantId || req.tenantId || 'smeram', req.query.dateRange)));
+app.get('/api/analytics/comparison', handle((req) => enterpriseAnalytics.compareCampaigns(req.query.tenantId || req.tenantId || 'smeram', req.query.campaignIds ? req.query.campaignIds.split(',') : [])));
+app.get('/api/retargeting/workflows', handle((req) => enterpriseAnalytics.getRetargetingWorkflows(req.query.tenantId || req.tenantId || 'smeram')));
+app.post('/api/retargeting/workflows', handle((req) => enterpriseAnalytics.createRetargetingWorkflow(req.body.tenantId || req.tenantId || 'smeram', req.body || {})));
+app.get('/api/branding/config', handle((req) => enterpriseAnalytics.getBrandingConfig(req.query.tenantId || req.tenantId || 'smeram')));
+app.post('/api/branding/config', handle((req) => enterpriseAnalytics.updateBrandingConfig(req.body.tenantId || req.tenantId || 'smeram', req.body || {})));
+app.get('/api/reports/export', (req, res) => {
+  const format = req.query.format || 'csv';
+  const tenantId = req.query.tenantId || req.tenantId || 'smeram';
+  const result = enterpriseAnalytics.generateExport(tenantId, format);
+  if (result.format === 'csv') {
+    res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+    res.type('text/csv').send(result.content);
+  } else {
+    res.json(result);
+  }
+});
 
 // Programs and next webinar dates for the landing page.
 app.get(
