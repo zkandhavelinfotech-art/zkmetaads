@@ -199,7 +199,45 @@
         </div>
       </div>
 
-      <!-- 3. WHATSAPP ENGINE -->
+      <!-- 2B. SMERAM D2C STORE SUITE (Active for Smeram Naturals / Meta Ads Direct) -->
+      <div id="sidebar-group-smeram-d2c" class="hidden">
+        <div class="sidebar-group-title flex items-center justify-between">
+          <span>D2C E-Commerce Store</span>
+          <span class="text-[9px] font-mono text-emerald-400 font-bold">smeram-naturals.in</span>
+        </div>
+        <div class="space-y-0.5">
+          <button data-tab="catalog" class="sidebar-nav-item" title="4 Herbal Products, Inventory & Direct Shop Now CTA">
+            <div class="flex items-center gap-2.5 truncate">
+              <i class="fa-solid fa-boxes-stacked w-4 text-center text-teal-400"></i>
+              <span class="truncate font-medium">Product Catalog (4 SKUs)</span>
+            </div>
+            <span class="text-[9px] bg-teal-950 text-teal-300 px-1.5 py-0.2 rounded border border-teal-800 font-mono">Clean 7-Col</span>
+          </button>
+          <a href="/img/smeram/video-hair-oil-preview.html" target="_blank" class="sidebar-nav-item text-rose-300 hover:text-white" title="9:16 Vertical AI Video Ad Creative for Smeram Hair Oil">
+            <div class="flex items-center gap-2.5 truncate">
+              <i class="fa-solid fa-play w-4 text-center text-rose-400"></i>
+              <span class="truncate font-semibold">9:16 AI Video Ad</span>
+            </div>
+            <span class="text-[9px] bg-rose-950 text-rose-300 px-1.5 py-0.2 rounded border border-rose-800 font-mono animate-pulse">Hero SKU</span>
+          </a>
+          <a href="/api/catalog/products.xml?tenant=smeram" target="_blank" class="sidebar-nav-item text-amber-300 hover:text-white" title="Advantage+ Catalog XML RSS Feed">
+            <div class="flex items-center gap-2.5 truncate">
+              <i class="fa-solid fa-rss w-4 text-center text-amber-400"></i>
+              <span class="truncate font-medium">Meta Commerce Feed</span>
+            </div>
+            <span class="text-[9px] bg-amber-950 text-amber-300 px-1.5 py-0.2 rounded border border-amber-800 font-mono">XML</span>
+          </a>
+          <a href="https://smeram-naturals.in/" target="_blank" class="sidebar-nav-item text-emerald-300 hover:text-white" title="Open Official Smeram Naturals D2C Store">
+            <div class="flex items-center gap-2.5 truncate">
+              <i class="fa-solid fa-globe w-4 text-center text-emerald-400"></i>
+              <span class="truncate font-bold">Store Website</span>
+            </div>
+            <span class="text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-800 font-mono"><i class="fa-solid fa-arrow-up-right-from-square text-[8px]"></i></span>
+          </a>
+        </div>
+      </div>
+
+      <!-- 3. WHATSAPP ENGINE (RTA Omnichannel Only) -->
       <div id="sidebar-group-wa">
         <div class="sidebar-group-title flex items-center justify-between">
           <span>WhatsApp Engine</span>
@@ -235,8 +273,8 @@
         </div>
       </div>
 
-      <!-- 4. CANDIDATE CRM -->
-      <div>
+      <!-- 4. CANDIDATE CRM (RTA Omnichannel Only) -->
+      <div id="sidebar-group-crm">
         <div class="sidebar-group-title">Candidate CRM</div>
         <div class="space-y-0.5">
           <button data-tab="contacts" class="sidebar-nav-item" title="Audience catalog & CSV contacts">
@@ -244,7 +282,7 @@
               <i class="fa-solid fa-address-book w-4 text-center text-emerald-400"></i>
               <span class="truncate font-medium">Contacts</span>
             </div>
-            <span class="text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.2 rounded-full border border-emerald-800 font-mono">591</span>
+            <span id="sidebar-contacts-count" class="text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.2 rounded-full border border-emerald-800 font-mono">591</span>
           </button>
           <button data-tab="leads" class="sidebar-nav-item" title="Inbound lead pipeline">
             <div class="flex items-center gap-2.5 truncate">
@@ -269,8 +307,8 @@
         </div>
       </div>
 
-      <!-- 5. WEBINARS & ZOOM -->
-      <div>
+      <!-- 5. WEBINARS & ZOOM (RTA Omnichannel Only) -->
+      <div id="sidebar-group-webinars">
         <div class="sidebar-group-title">Webinars &amp; Sessions</div>
         <div class="space-y-0.5">
           <button data-tab="webinars" class="sidebar-nav-item" title="Live Zoom webinar sessions">
@@ -283,8 +321,8 @@
         </div>
       </div>
 
-      <!-- 6. AUTOMATION SUITE -->
-      <div>
+      <!-- 6. AUTOMATION SUITE (RTA Omnichannel Only) -->
+      <div id="sidebar-group-automation">
         <div class="sidebar-group-title">Automation Suite</div>
         <div class="space-y-0.5">
           <a href="/workflow-builder.html" target="_blank" class="sidebar-nav-item text-teal-300 hover:text-white" title="Open Visual Drag & Drop Workflow Builder Canvas (v0.8.0)">
@@ -401,10 +439,10 @@
           <span class="hidden xl:inline">Architecture</span>
         </a>
 
-        <!-- Student Portal Link -->
-        <a href="/client/home" target="_blank" class="text-xs bg-[#0b1217] hover:bg-[#131d24] border border-[#162129] text-sky-300 hover:text-sky-200 px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-medium transition shadow-sm" title="View Public Student Webinar Portal">
-          <i class="fa-solid fa-graduation-cap text-sky-400 text-xs"></i>
-          <span class="hidden md:inline">Student Portal</span>
+        <!-- Student / Store Portal Link -->
+        <a id="top-portal-link" href="/client/home" target="_blank" class="text-xs bg-[#0b1217] hover:bg-[#131d24] border border-[#162129] text-sky-300 hover:text-sky-200 px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-medium transition shadow-sm" title="View Public Student / Storefront Portal">
+          <i id="top-portal-icon" class="fa-solid fa-graduation-cap text-sky-400 text-xs"></i>
+          <span id="top-portal-text" class="hidden md:inline">Student Portal</span>
         </a>
 
         <!-- Super Admin Link -->
@@ -447,39 +485,250 @@
     <main id="app-main" class="flex-1 max-w-[95rem] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
       <!-- Overview -->
       <section data-panel="overview" class="space-y-6">
-        <div id="kpis" class="grid grid-cols-2 md:grid-cols-6 gap-3"></div>
-        <div class="bg-slate-900/60 border border-slate-800 rounded-xl overflow-x-auto">
-          <div class="px-4 py-3 font-semibold text-white text-sm">Funnel by program stream</div>
-          <table class="w-full text-sm"><thead class="text-slate-400 text-xs"><tr id="funnel-head"></tr></thead><tbody id="funnel-body"></tbody></table>
-      </div>
-      <div class="grid md:grid-cols-2 gap-4">
-        <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4">
-          <div class="font-semibold text-white text-sm mb-3">WhatsApp messages</div>
-          <div id="msg-stats" class="flex flex-wrap gap-2 text-xs"></div>
-        </div>
-        <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
-            <div class="flex items-center gap-2">
-              <i class="fa-brands fa-whatsapp text-emerald-400 text-sm"></i>
-              <div class="font-semibold text-white text-sm">WhatsApp Business API</div>
-              <span id="overview-provider-badge" class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 font-mono px-2 py-0.5 rounded-full font-medium">AiSensy Cloud</span>
+        <!-- RTA Omnichannel Funnel & WhatsApp Suite (Hidden for Smeram Meta-only workspace) -->
+        <div id="overview-rta-funnel" class="space-y-6">
+          <div id="kpis" class="grid grid-cols-2 md:grid-cols-6 gap-3"></div>
+          <div class="bg-slate-900/60 border border-slate-800 rounded-xl overflow-x-auto">
+            <div class="px-4 py-3 font-semibold text-white text-sm flex items-center justify-between">
+              <span>Funnel by program stream (Freshers, Experienced, Senior)</span>
+              <span class="text-xs text-emerald-400 font-mono">Omnichannel WhatsApp Bot</span>
             </div>
-            <!-- Quick Provider Toggle Switcher -->
-            <div class="flex items-center gap-1 bg-slate-950/80 p-0.5 rounded-lg border border-slate-800 text-xs">
-              <button id="btn-switch-ov-aisensy" type="button" class="px-2.5 py-1 rounded font-medium transition text-emerald-300 bg-emerald-950/80 border border-emerald-700/60 shadow-sm" title="Activate AiSensy Cloud Gateway">
-                <i class="fa-solid fa-cloud text-[10px] mr-1"></i> AiSensy
-              </button>
-              <button id="btn-switch-ov-zkwa" type="button" class="px-2.5 py-1 rounded font-medium transition text-slate-400 hover:text-white" title="Activate ZKWAConnect Cloud Gateway">
-                <i class="fa-solid fa-server text-[10px] mr-1"></i> ZKWAConnect
-              </button>
-              <button data-goto="aisensy" class="text-xs text-sky-400 hover:text-sky-300 px-2 py-1 ml-1" title="Go to WhatsApp API Settings">
-                Configure &rarr;
-              </button>
+            <table class="w-full text-sm"><thead class="text-slate-400 text-xs"><tr id="funnel-head"></tr></thead><tbody id="funnel-body"></tbody></table>
+          </div>
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4">
+              <div class="font-semibold text-white text-sm mb-3">WhatsApp messages</div>
+              <div id="msg-stats" class="flex flex-wrap gap-2 text-xs"></div>
+            </div>
+            <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800">
+                <div class="flex items-center gap-2">
+                  <i class="fa-brands fa-whatsapp text-emerald-400 text-sm"></i>
+                  <div class="font-semibold text-white text-sm">WhatsApp Business API</div>
+                  <span id="overview-provider-badge" class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 font-mono px-2 py-0.5 rounded-full font-medium">AiSensy Cloud</span>
+                </div>
+                <!-- Quick Provider Toggle Switcher -->
+                <div class="flex items-center gap-1 bg-slate-950/80 p-0.5 rounded-lg border border-slate-800 text-xs">
+                  <button id="btn-switch-ov-aisensy" type="button" class="px-2.5 py-1 rounded font-medium transition text-emerald-300 bg-emerald-950/80 border border-emerald-700/60 shadow-sm" title="Activate AiSensy Cloud Gateway">
+                    <i class="fa-solid fa-cloud text-[10px] mr-1"></i> AiSensy
+                  </button>
+                  <button id="btn-switch-ov-zkwa" type="button" class="px-2.5 py-1 rounded font-medium transition text-slate-400 hover:text-white" title="Activate ZKWAConnect Cloud Gateway">
+                    <i class="fa-solid fa-server text-[10px] mr-1"></i> ZKWAConnect
+                  </button>
+                  <button data-goto="aisensy" class="text-xs text-sky-400 hover:text-sky-300 px-2 py-1 ml-1" title="Go to WhatsApp API Settings">
+                    Configure &rarr;
+                  </button>
+                </div>
+              </div>
+              <div id="aisensy-summary" class="text-xs text-slate-300">Loading…</div>
             </div>
           </div>
-          <div id="aisensy-summary" class="text-xs text-slate-300">Loading…</div>
         </div>
-      </div>
+
+        <!-- Smeram Naturals D2C Meta Ads & E-Commerce Overview (Active for Smeram workspace) -->
+        <div id="overview-smeram-d2c" class="hidden space-y-6">
+          <!-- Brand Header Banner -->
+          <div class="bg-gradient-to-r from-emerald-950/70 via-slate-900 to-sky-950/70 border border-emerald-800/60 rounded-2xl p-6 relative overflow-hidden shadow-xl">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
+              <div class="flex items-start gap-4">
+                <img src="/img/smeram/smeram-logo.jpg" alt="Smeram Naturals" class="w-16 h-16 rounded-2xl object-cover border-2 border-emerald-500 shadow-md shrink-0" />
+                <div class="space-y-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h2 class="text-xl font-black text-white">Smeram Naturals</h2>
+                    <span class="bg-sky-950 text-sky-300 border border-sky-800 px-2.5 py-0.5 rounded-full text-xs font-bold font-mono">
+                      <i class="fa-brands fa-meta text-sky-400 mr-1"></i> Meta Ads Direct (No WhatsApp API)
+                    </span>
+                    <span class="bg-emerald-950 text-emerald-400 border border-emerald-800 px-2.5 py-0.5 rounded-full text-xs font-semibold">
+                      D2C E-Commerce Brand
+                    </span>
+                  </div>
+                  <p class="text-xs text-emerald-300 font-medium">Nature's Goodness, Tradition's Touch. &bull; Smeram Industries</p>
+                  <p class="text-xs text-slate-300 max-w-2xl leading-relaxed">
+                    Rooted in tradition, inspired by nature. Offering natural goodness with quality and care. 🌸🍃 Direct website customer acquisition across Facebook Feed &amp; Instagram Reels.
+                  </p>
+                  <div class="flex flex-wrap items-center gap-4 text-xs text-slate-400 pt-1 font-mono">
+                    <span><i class="fa-solid fa-phone text-emerald-400 mr-1"></i> +91 75399 72026</span>
+                    <span><i class="fa-solid fa-envelope text-sky-400 mr-1"></i> smeramindustries@gmail.com</span>
+                    <span><i class="fa-solid fa-location-dot text-rose-400 mr-1"></i> 22/13 Rajaveedhi St, Choodalmedu, Chennai - 600062</span>
+                  </div>
+                </div>
+              </div>
+              <div class="flex flex-col sm:flex-row md:flex-col gap-2 shrink-0">
+                <a href="https://smeram-naturals.in/" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center justify-center gap-2 shadow-lg transition">
+                  <i class="fa-solid fa-arrow-up-right-from-square"></i> Visit smeram-naturals.in
+                </a>
+                <button type="button" onclick="showTab('catalog')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium px-4 py-2 rounded-xl text-xs flex items-center justify-center gap-2 border border-slate-700 transition">
+                  <i class="fa-solid fa-boxes-stacked text-amber-400"></i> Manage 4 Catalog SKUs
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Smeram 4-Card Meta Ads & D2C Stats -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4 space-y-1">
+              <div class="text-xs text-slate-400 font-medium">Catalog Products</div>
+              <div class="text-2xl font-black text-white">4 Active SKUs</div>
+              <div class="text-[11px] text-emerald-400 font-mono">Hair Oil &bull; Joint Pain &bull; Face Pack &bull; Mix</div>
+            </div>
+            <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4 space-y-1">
+              <div class="text-xs text-slate-400 font-medium">Target Demographics</div>
+              <div class="text-2xl font-black text-pink-400">Female 18–40</div>
+              <div class="text-[11px] text-slate-400 font-mono">Location: Pan-India (Tier 1 &amp; 2)</div>
+            </div>
+            <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4 space-y-1">
+              <div class="text-xs text-slate-400 font-medium">Total Daily Ad Budget</div>
+              <div class="text-2xl font-black text-emerald-400">₹1,908 / day</div>
+              <div class="text-[11px] text-slate-400 font-mono">₹1,000 Hair Oil + Stock Scaled</div>
+            </div>
+            <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4 space-y-1">
+              <div class="text-xs text-slate-400 font-medium">Dayparting Optimization</div>
+              <div class="text-2xl font-black text-sky-400">Staggered AI</div>
+              <div class="text-[11px] text-slate-400 font-mono">Morning, Noon &amp; Evening Slots</div>
+            </div>
+          </div>
+
+          <!-- 4-Product Campaign & Dayparting Schedule Matrix (Clean 7-Column Table) -->
+          <div class="bg-slate-900/70 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+            <div class="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="font-bold text-white text-sm flex items-center gap-2">
+                  <i class="fa-brands fa-meta text-sky-400"></i>
+                  Smeram 4-Product Live Meta Campaign Dayparting Matrix
+                </h3>
+                <p class="text-xs text-slate-400 mt-0.5">Automated delivery slots optimized for peak Indian e-commerce purchasing windows</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <a href="/catalog/products.xml" target="_blank" class="text-xs bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+                  <i class="fa-solid fa-rss text-amber-400"></i> Meta Commerce XML Feed
+                </a>
+                <button type="button" onclick="showTab('ads')" class="text-xs bg-wa-green hover:bg-[#008069] text-white px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 transition">
+                  <i class="fa-brands fa-meta"></i> Open Meta Ads Manager
+                </button>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left text-slate-300">
+                <thead class="text-[11px] text-slate-400 uppercase bg-slate-950 border-b border-slate-800 font-mono">
+                  <tr>
+                    <th class="py-3 px-4">Product Name &amp; Photo</th>
+                    <th class="py-3 px-3">SKU &amp; HSN</th>
+                    <th class="py-3 px-3">Price (Incl. GST)</th>
+                    <th class="py-3 px-3">Stock Available</th>
+                    <th class="py-3 px-3">Category</th>
+                    <th class="py-3 px-3">Ad Creative &amp; Format</th>
+                    <th class="py-3 px-3">Scheduled Dayparting (Peak Hours)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/60 font-sans">
+                  <!-- Product 1: Hair Oil -->
+                  <tr class="hover:bg-slate-800/30">
+                    <td class="py-3 px-4 flex items-center gap-3">
+                      <img src="/img/smeram/product-hair-oil.jpg" alt="Hair Oil" class="w-10 h-10 rounded-lg object-cover border border-slate-700 shrink-0" />
+                      <div>
+                        <div class="font-bold text-white flex items-center gap-1.5">
+                          <span>🌿 Smeram Naturals Hair Oil</span>
+                          <span class="bg-rose-950 text-rose-300 border border-rose-800 px-1.5 py-0.2 rounded text-[10px] font-bold">Top Seller</span>
+                        </div>
+                        <div class="text-[11px] text-slate-400">Siddha Double Boiled &bull; 100% Dandruff &amp; Hair Growth</div>
+                      </div>
+                    </td>
+                    <td class="py-3 px-3 font-mono text-slate-300">SN-HO-101<br/><span class="text-[10px] text-slate-500">HSN: 33049990</span></td>
+                    <td class="py-3 px-3 font-mono font-bold text-emerald-400">₹349<br/><span class="text-[10px] text-slate-500 font-normal">MRP ₹353</span></td>
+                    <td class="py-3 px-3 font-mono text-slate-200 font-semibold">380 units</td>
+                    <td class="py-3 px-3"><span class="bg-slate-800 text-slate-300 px-2 py-0.5 rounded text-[10px]">Hair Care Oil</span></td>
+                    <td class="py-3 px-3">
+                      <span class="inline-flex items-center gap-1 text-purple-300 font-semibold bg-purple-950/80 border border-purple-800 px-2 py-0.5 rounded text-[10px]">
+                        <i class="fa-solid fa-video text-purple-400"></i> 9:16 AI Video Ad
+                      </span>
+                      <div class="text-[10px] text-slate-400 mt-0.5">Budget: ₹1,000 / day</div>
+                    </td>
+                    <td class="py-3 px-3 font-mono text-[11px] text-sky-300">
+                      <i class="fa-solid fa-clock text-sky-400 mr-1"></i> 18:00 – 22:00 IST<br/>
+                      <span class="text-[10px] text-slate-500">Peak Evening Relaxation &amp; Reels</span>
+                    </td>
+                  </tr>
+
+                  <!-- Product 2: Virali Thailam Ortho Joint Pain Oil -->
+                  <tr class="hover:bg-slate-800/30">
+                    <td class="py-3 px-4 flex items-center gap-3">
+                      <img src="/img/smeram/product-joint-pain-oil.jpg" alt="Joint Pain Oil" class="w-10 h-10 rounded-lg object-cover border border-slate-700 shrink-0" />
+                      <div>
+                        <div class="font-bold text-white">🩹 Smeram Naturals Virali Thailam</div>
+                        <div class="text-[11px] text-slate-400">Ortho Joint Pain &amp; Arthritis Relief Oil (100ml)</div>
+                      </div>
+                    </td>
+                    <td class="py-3 px-3 font-mono text-slate-300">SN-JPO-101<br/><span class="text-[10px] text-slate-500">HSN: 33049990</span></td>
+                    <td class="py-3 px-3 font-mono font-bold text-emerald-400">₹379<br/><span class="text-[10px] text-slate-500 font-normal">MRP ₹450</span></td>
+                    <td class="py-3 px-3 font-mono text-slate-200 font-semibold">99 units</td>
+                    <td class="py-3 px-3"><span class="bg-slate-800 text-slate-300 px-2 py-0.5 rounded text-[10px]">Joint Pain &amp; Ortho</span></td>
+                    <td class="py-3 px-3">
+                      <span class="inline-flex items-center gap-1 text-blue-300 font-semibold bg-blue-950/80 border border-blue-800 px-2 py-0.5 rounded text-[10px]">
+                        <i class="fa-solid fa-image text-blue-400"></i> High-Res Product Ad
+                      </span>
+                      <div class="text-[10px] text-slate-400 mt-0.5">Budget: ₹379 / day</div>
+                    </td>
+                    <td class="py-3 px-3 font-mono text-[11px] text-sky-300">
+                      <i class="fa-solid fa-clock text-sky-400 mr-1"></i> 06:30 – 09:30 IST<br/>
+                      <span class="text-[10px] text-slate-500">Early Morning Mobility &amp; Health Routine</span>
+                    </td>
+                  </tr>
+
+                  <!-- Product 3: Ayurgold Face Pack -->
+                  <tr class="hover:bg-slate-800/30">
+                    <td class="py-3 px-4 flex items-center gap-3">
+                      <img src="/img/smeram/product-face-pack.jpg" alt="Face Pack" class="w-10 h-10 rounded-lg object-cover border border-slate-700 shrink-0" />
+                      <div>
+                        <div class="font-bold text-white">✨ Smeram Naturals Ayurgold Face Pack</div>
+                        <div class="text-[11px] text-slate-400">Red Sanders, Wild Turmeric &amp; Manjistha (100g)</div>
+                      </div>
+                    </td>
+                    <td class="py-3 px-3 font-mono text-slate-300">SN-FP-101<br/><span class="text-[10px] text-slate-500">HSN: 33049990</span></td>
+                    <td class="py-3 px-3 font-mono font-bold text-emerald-400">₹349<br/><span class="text-[10px] text-slate-500 font-normal">MRP ₹499</span></td>
+                    <td class="py-3 px-3 font-mono text-slate-200 font-semibold">96 units</td>
+                    <td class="py-3 px-3"><span class="bg-slate-800 text-slate-300 px-2 py-0.5 rounded text-[10px]">Ayurgold Face Care</span></td>
+                    <td class="py-3 px-3">
+                      <span class="inline-flex items-center gap-1 text-blue-300 font-semibold bg-blue-950/80 border border-blue-800 px-2 py-0.5 rounded text-[10px]">
+                        <i class="fa-solid fa-image text-blue-400"></i> High-Res Product Ad
+                      </span>
+                      <div class="text-[10px] text-slate-400 mt-0.5">Budget: ₹349 / day</div>
+                    </td>
+                    <td class="py-3 px-3 font-mono text-[11px] text-sky-300">
+                      <i class="fa-solid fa-clock text-sky-400 mr-1"></i> 12:00 – 15:30 IST<br/>
+                      <span class="text-[10px] text-slate-500">Afternoon Personal Care &amp; Shopping</span>
+                    </td>
+                  </tr>
+
+                  <!-- Product 4: Health Mix with Nuts -->
+                  <tr class="hover:bg-slate-800/30">
+                    <td class="py-3 px-4 flex items-center gap-3">
+                      <img src="/img/smeram/product-health-mix.jpg" alt="Health Mix" class="w-10 h-10 rounded-lg object-cover border border-slate-700 shrink-0" />
+                      <div>
+                        <div class="font-bold text-white">🌾 Smeram Naturals Health Mix with Nuts</div>
+                        <div class="text-[11px] text-slate-400">Sprouted Ragi, Millets, Almonds &amp; Flax Seeds (450g)</div>
+                      </div>
+                    </td>
+                    <td class="py-3 px-3 font-mono text-slate-300">SN-HM-101<br/><span class="text-[10px] text-slate-500">HSN: 33049990</span></td>
+                    <td class="py-3 px-3 font-mono font-bold text-emerald-400">₹378<br/><span class="text-[10px] text-slate-500 font-normal">MRP ₹564</span></td>
+                    <td class="py-3 px-3 font-mono text-slate-200 font-semibold">99 units</td>
+                    <td class="py-3 px-3"><span class="bg-slate-800 text-slate-300 px-2 py-0.5 rounded text-[10px]">Health Foods</span></td>
+                    <td class="py-3 px-3">
+                      <span class="inline-flex items-center gap-1 text-blue-300 font-semibold bg-blue-950/80 border border-blue-800 px-2 py-0.5 rounded text-[10px]">
+                        <i class="fa-solid fa-image text-blue-400"></i> High-Res Product Ad
+                      </span>
+                      <div class="text-[10px] text-slate-400 mt-0.5">Budget: ₹180 / day</div>
+                    </td>
+                    <td class="py-3 px-3 font-mono text-[11px] text-sky-300">
+                      <i class="fa-solid fa-clock text-sky-400 mr-1"></i> 07:00 – 10:00 IST<br/>
+                      <span class="text-[10px] text-slate-500">Breakfast &amp; Family Nutrition Window</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
     </section>
 
     <!-- Go live -->

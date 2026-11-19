@@ -40,13 +40,13 @@ const TENANT_PROFILES = {
   },
   smeram: {
     id: 'smeram',
-    name: 'Smeram Retail',
+    name: 'Smeram Naturals',
     subtitle: 'Meta Ads Direct (FB+IG)',
     type: 'META_ADS_ONLY',
     typeLabel: 'Meta Ads Direct (FB+IG)',
     typeClass: 'bg-sky-950 text-sky-300 border-sky-800',
     typeIcon: 'fa-brands fa-meta text-sky-400',
-    logo: '/img/rta-logo.png',
+    logo: '/img/smeram/smeram-logo.jpg',
     waStatusText: '(Not Required)',
   },
   talenthire: {
@@ -100,6 +100,79 @@ function applyTenantProfileToUI(tenantId) {
     } else {
       waBadge.className = 'text-[9px] font-mono font-normal text-slate-500';
     }
+  }
+
+  // Tenant-specific sidebar group isolation
+  const isMetaOnly = (profile.type === 'META_ADS_ONLY' || tenantId === 'smeram');
+  const waGroup = $('#sidebar-group-wa');
+  const crmGroup = $('#sidebar-group-crm');
+  const webGroup = $('#sidebar-group-webinars');
+  const autoGroup = $('#sidebar-group-automation');
+  const d2cGroup = $('#sidebar-group-smeram-d2c');
+
+  if (isMetaOnly) {
+    if (waGroup) waGroup.classList.add('hidden');
+    if (crmGroup) crmGroup.classList.add('hidden');
+    if (webGroup) webGroup.classList.add('hidden');
+    if (autoGroup) autoGroup.classList.add('hidden');
+    if (d2cGroup) d2cGroup.classList.remove('hidden');
+  } else {
+    if (waGroup) waGroup.classList.remove('hidden');
+    if (crmGroup) crmGroup.classList.remove('hidden');
+    if (webGroup) webGroup.classList.remove('hidden');
+    if (autoGroup) autoGroup.classList.remove('hidden');
+    if (d2cGroup) d2cGroup.classList.add('hidden');
+  }
+
+  // Toggle Overview Panels (Smeram D2C vs RTA Omnichannel Funnel)
+  const rtaFunnel = $('#overview-rta-funnel');
+  const smeramD2C = $('#overview-smeram-d2c');
+  if (isMetaOnly) {
+    if (rtaFunnel) rtaFunnel.classList.add('hidden');
+    if (smeramD2C) smeramD2C.classList.remove('hidden');
+  } else {
+    if (rtaFunnel) rtaFunnel.classList.remove('hidden');
+    if (smeramD2C) smeramD2C.classList.add('hidden');
+  }
+
+  // Update Top Portal link
+  const portalLink = $('#top-portal-link');
+  const portalIcon = $('#top-portal-icon');
+  const portalText = $('#top-portal-text');
+  if (portalLink && portalText) {
+    if (isMetaOnly) {
+      portalLink.href = 'https://smeram-naturals.in/';
+      portalText.textContent = 'Storefront (Web)';
+      if (portalIcon) portalIcon.className = 'fa-solid fa-store text-pink-400 text-xs';
+    } else {
+      portalLink.href = '/client/home';
+      portalText.textContent = 'Student Portal';
+      if (portalIcon) portalIcon.className = 'fa-solid fa-graduation-cap text-sky-400 text-xs';
+    }
+  }
+
+  // Update Contacts badge
+  const contactsBadge = $('#sidebar-contacts-count');
+  if (contactsBadge) {
+    if (isMetaOnly) {
+      contactsBadge.textContent = '0';
+      contactsBadge.classList.add('opacity-40');
+    } else {
+      contactsBadge.textContent = '591';
+      contactsBadge.classList.remove('opacity-40');
+    }
+  }
+
+  // Tenant Logo
+  const logoEl = $('#sidebar-tenant-logo');
+  if (logoEl && profile.logo) {
+    logoEl.src = profile.logo;
+  }
+
+  // Auto-switch to catalog or ads if on an RTA-specific tab
+  const rtaOnlyTabs = ['zkwaconnect', 'aisensy', 'messages', 'templates', 'contacts', 'leads', 'handoffs', 'payments', 'webinars', 'workflows', 'editor', 'tools'];
+  if (isMetaOnly && typeof activeTab !== 'undefined' && rtaOnlyTabs.includes(activeTab)) {
+    if (typeof showTab === 'function') showTab('catalog');
   }
 }
 

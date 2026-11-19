@@ -30,6 +30,7 @@ const audio = require('./lib/audio');
 const catalog = require('./lib/catalog');
 const metalogin = require('./lib/metalogin');
 const billing = require('./lib/billing');
+const systemMonitor = require('./lib/system-monitor');
 
 const VERSION = '1.0.0';
 const getAdminToken = () => process.env.ADMIN_TOKEN || '';
@@ -141,23 +142,25 @@ app.post('/api/webhooks/gsheets', async (req, res) => {
 });
 
 // Pillar 4: Meta Commerce Manager XML & JSON Product Feeds
-app.get('/api/catalog/products.xml', (req, res) => {
+app.get(['/catalog/products.xml', '/api/catalog/products.xml'], (req, res) => {
   const tenantId = req.query.tenant || req.tenantId || (req.get('host')?.includes('smeram') ? 'smeram' : 'smeram');
   const baseUrl = `${req.protocol}://${req.get('host')}`;
   res.type('application/xml').send(catalog.generateMetaCatalogXml({ baseUrl, tenantId }));
 });
 
-app.get('/api/catalog/products.json', (req, res) => {
+app.get(['/catalog/products.json', '/api/catalog/products.json'], (req, res) => {
   const tenantId = req.query.tenant || req.tenantId || (req.get('host')?.includes('smeram') ? 'smeram' : 'smeram');
   const baseUrl = `${req.protocol}://${req.get('host')}`;
   res.json(catalog.generateMetaCatalogJson({ baseUrl, tenantId }));
 });
 
-app.get('/api/catalog/products', (req, res) => {
+app.get(['/catalog/products', '/api/catalog/products'], (req, res) => {
   const tenantId = req.query.tenant || req.tenantId || 'smeram';
+  const products = catalog.getCatalogItems(tenantId);
   res.json({
     tenantId,
-    products: catalog.getCatalogItems(tenantId),
+    total: products.length,
+    products,
   });
 });
 
@@ -247,6 +250,12 @@ app.get('/api/health', (req, res) => {
     status: 'HEALTHY',
   });
 });
+
+// Dynamic System Monitor, Error Logs & 100-Point Lead Qualification Engine (v1.0.0 - v1.6.0)
+app.get('/api/system/dynamic-status', handle((req) => systemMonitor.getDynamicSystemHealth(req.query.tenantId)));
+app.get('/api/system/error-logs', handle((req) => systemMonitor.getSystemLogs(req.query)));
+app.post('/api/system/error-logs/clear', handle(() => systemMonitor.clearSystemLogs()));
+app.post('/api/leads/score', handle((req) => systemMonitor.calculateLeadScore(req.body || {})));
 
 // Programs and next webinar dates for the landing page.
 app.get(

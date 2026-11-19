@@ -44,7 +44,7 @@ const DEFAULT_FALLBACK_CLIENTS = [
     instagramHandle: '@smeram_naturals',
     aisensyStatus: 'NOT_REQUIRED',
     metaStatus: 'CONNECTED_LIVE',
-    leadCount: 842,
+    leadCount: 0,
     messagesSent: 0,
     createdAt: '2026-11-01T10:00:00.000Z'
   },
