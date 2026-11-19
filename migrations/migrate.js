@@ -200,6 +200,11 @@ async function runMigration() {
     await ensureColumn('tenants', 'brand_primary_color', `VARCHAR(20) DEFAULT '#059669'`);
     await ensureColumn('tenants', 'brand_company_name', `VARCHAR(150)`);
     await ensureColumn('tenants', 'brand_tagline', `VARCHAR(255)`);
+    await ensureColumn('tenants', 'client_type', `VARCHAR(50) DEFAULT 'META_ADS_WHATSAPP'`);
+    await ensureColumn('tenants', 'facebook_page', `VARCHAR(255)`);
+    await ensureColumn('tenants', 'facebook_page_id', `VARCHAR(100)`);
+    await ensureColumn('tenants', 'instagram_handle', `VARCHAR(100)`);
+    await ensureColumn('tenants', 'instagram_actor_id', `VARCHAR(100)`);
   }
 
   // 2. Ensure admin_users table exists
@@ -357,13 +362,22 @@ async function runMigration() {
   if (isMySql) {
     await db.query(`
       INSERT INTO tenants (
-        id, name, code, contact_person, email, phone, plan, status, monthly_budget,
+        id, name, code, client_type, contact_person, email, phone, plan, status, monthly_budget,
+        facebook_page, facebook_page_id, instagram_handle, instagram_actor_id,
         whatsapp_provider, aisensy_status, zkwa_status, zkwa_api_url,
         whatsapp_number, upi_id, upi_payee_name, zoom_meeting_url, created_at, updated_at
       ) VALUES 
-      ('rta', 'Recruitment Training Academy', 'rta', 'Director of Growth', 'admin@rta.academy', '+917795783535', 'Enterprise (Growth)', 'ACTIVE', 45000.00, 'aisensy', 'CONNECTED_LIVE', 'READY_TO_CONNECT', 'http://localhost:3002', '917795783535', 'recruitmenttrainingacademy@icici', 'Recruitment Training Academy', 'https://us02web.zoom.us/j/89441202818', NOW(), NOW()),
-      ('talenthire', 'TalentHire Global Solutions', 'talenthire', 'Aditi Sharma', 'aditi@talenthire.io', '+919811223344', 'Growth Pro', 'ACTIVE', 25000.00, 'zkwaconnect', 'READY_TO_CONNECT', 'CONNECTED_LIVE', 'http://localhost:3002', '919811223344', 'talenthire@icici', 'TalentHire Global', 'https://us02web.zoom.us/j/89441202818', NOW(), NOW())
-      ON DUPLICATE KEY UPDATE name = VALUES(name), updated_at = NOW();
+      ('rta', 'Recruitment Training Academy', 'rta', 'META_ADS_WHATSAPP', 'Director of Growth', 'admin@rta.academy', '+917795783535', 'Enterprise (Growth)', 'ACTIVE', 45000.00, 'Recruitment Training Academy', '109283746592019', '@rta_academy', '178414000000000', 'aisensy', 'CONNECTED_LIVE', 'READY_TO_CONNECT', 'http://localhost:3002', '917795783535', 'recruitmenttrainingacademy@icici', 'Recruitment Training Academy', 'https://us02web.zoom.us/j/89441202818', NOW(), NOW()),
+      ('smeram', 'Smeram Retail & E-Commerce', 'smeram', 'META_ADS_ONLY', 'Suresh Menon', 'admin@smeram.com', '+919741234567', 'Meta Ads Direct Pro', 'ACTIVE', 35000.00, 'Smeram Official Fashion & Retail', '108492019482910', '@smeram_store', '178414059281729', 'none', 'NOT_REQUIRED', 'NOT_REQUIRED', 'http://localhost:3002', '', 'smeram@icici', 'Smeram Retail Store', '', NOW(), NOW()),
+      ('talenthire', 'TalentHire Global Solutions', 'talenthire', 'META_ADS_WHATSAPP', 'Aditi Sharma', 'aditi@talenthire.io', '+919811223344', 'Growth Pro', 'ACTIVE', 25000.00, 'TalentHire Global', '104829104928172', '@talenthire_jobs', '', 'zkwaconnect', 'READY_TO_CONNECT', 'CONNECTED_LIVE', 'http://localhost:3002', '919811223344', 'talenthire@icici', 'TalentHire Global', 'https://us02web.zoom.us/j/89441202818', NOW(), NOW())
+      ON DUPLICATE KEY UPDATE 
+        name = VALUES(name),
+        client_type = VALUES(client_type),
+        facebook_page = VALUES(facebook_page),
+        facebook_page_id = VALUES(facebook_page_id),
+        instagram_handle = VALUES(instagram_handle),
+        instagram_actor_id = VALUES(instagram_actor_id),
+        updated_at = NOW();
     `);
 
     await db.query(`
@@ -372,21 +386,32 @@ async function runMigration() {
       ) VALUES 
       (1, NULL, 'superadmin@zkengine.io', 'c0ffeec0ffeec0ffeec0ffeec0ffee12:9fd46f7e2276a1e200e41d4b706b0287a6a1b722d006aa1d3dbccf8c6b3d826f326757f27fe54d307a7e4d9d375ed0808db9ece3a6c0878cd13e8c9203949d60', 'SaaS Super Admin', 'SUPERADMIN', 'ACTIVE', NOW(), NOW()),
       (2, 'rta', 'admin@rta.academy', 'c0ffeec0ffeec0ffeec0ffeec0ffee12:9fd46f7e2276a1e200e41d4b706b0287a6a1b722d006aa1d3dbccf8c6b3d826f326757f27fe54d307a7e4d9d375ed0808db9ece3a6c0878cd13e8c9203949d60', 'RTA Administrator', 'CLIENT_ADMIN', 'ACTIVE', NOW(), NOW()),
-      (3, 'talenthire', 'admin@talenthire.io', 'c0ffeec0ffeec0ffeec0ffeec0ffee12:9fd46f7e2276a1e200e41d4b706b0287a6a1b722d006aa1d3dbccf8c6b3d826f326757f27fe54d307a7e4d9d375ed0808db9ece3a6c0878cd13e8c9203949d60', 'TalentHire Administrator', 'CLIENT_ADMIN', 'ACTIVE', NOW(), NOW())
-      ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), role = VALUES(role), updated_at = NOW();
+      (3, 'talenthire', 'admin@talenthire.io', 'c0ffeec0ffeec0ffeec0ffeec0ffee12:9fd46f7e2276a1e200e41d4b706b0287a6a1b722d006aa1d3dbccf8c6b3d826f326757f27fe54d307a7e4d9d375ed0808db9ece3a6c0878cd13e8c9203949d60', 'TalentHire Administrator', 'CLIENT_ADMIN', 'ACTIVE', NOW(), NOW()),
+      (4, 'smeram', 'admin@smeram.com', 'c0ffeec0ffeec0ffeec0ffeec0ffee12:9fd46f7e2276a1e200e41d4b706b0287a6a1b722d006aa1d3dbccf8c6b3d826f326757f27fe54d307a7e4d9d375ed0808db9ece3a6c0878cd13e8c9203949d60', 'Smeram Store Admin', 'CLIENT_ADMIN', 'ACTIVE', NOW(), NOW())
+      ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), role = VALUES(role), tenant_id = VALUES(tenant_id), updated_at = NOW();
     `);
   } else {
     await db.query(`
       INSERT INTO tenants (
-        id, name, code, contact_person, email, phone, plan, status, monthly_budget,
+        id, name, code, client_type, contact_person, email, phone, plan, status, monthly_budget,
+        facebook_page, facebook_page_id, instagram_handle, instagram_actor_id,
         whatsapp_provider, aisensy_status, zkwa_status, zkwa_api_url,
         whatsapp_number, upi_id, upi_payee_name, zoom_meeting_url, created_at, updated_at
       ) VALUES 
-      ('rta', 'Recruitment Training Academy', 'rta', 'Director of Growth', 'admin@rta.academy', '+917795783535', 'Enterprise (Growth)', 'ACTIVE', 45000.00, 'aisensy', 'CONNECTED_LIVE', 'READY_TO_CONNECT', 'http://localhost:3002', '917795783535', 'recruitmenttrainingacademy@icici', 'Recruitment Training Academy', 'https://us02web.zoom.us/j/89441202818', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-      ('talenthire', 'TalentHire Global Solutions', 'talenthire', 'Aditi Sharma', 'aditi@talenthire.io', '+919811223344', 'Growth Pro', 'ACTIVE', 25000.00, 'zkwaconnect', 'READY_TO_CONNECT', 'CONNECTED_LIVE', 'http://localhost:3002', '919811223344', 'talenthire@icici', 'TalentHire Global', 'https://us02web.zoom.us/j/89441202818', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+      ('rta', 'Recruitment Training Academy', 'rta', 'META_ADS_WHATSAPP', 'Director of Growth', 'admin@rta.academy', '+917795783535', 'Enterprise (Growth)', 'ACTIVE', 45000.00, 'Recruitment Training Academy', '109283746592019', '@rta_academy', '178414000000000', 'aisensy', 'CONNECTED_LIVE', 'READY_TO_CONNECT', 'http://localhost:3002', '917795783535', 'recruitmenttrainingacademy@icici', 'Recruitment Training Academy', 'https://us02web.zoom.us/j/89441202818', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+      ('smeram', 'Smeram Retail & E-Commerce', 'smeram', 'META_ADS_ONLY', 'Suresh Menon', 'admin@smeram.com', '+919741234567', 'Meta Ads Direct Pro', 'ACTIVE', 35000.00, 'Smeram Official Fashion & Retail', '108492019482910', '@smeram_store', '178414059281729', 'none', 'NOT_REQUIRED', 'NOT_REQUIRED', 'http://localhost:3002', '', 'smeram@icici', 'Smeram Retail Store', '', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+      ('talenthire', 'TalentHire Global Solutions', 'talenthire', 'META_ADS_WHATSAPP', 'Aditi Sharma', 'aditi@talenthire.io', '+919811223344', 'Growth Pro', 'ACTIVE', 25000.00, 'TalentHire Global', '104829104928172', '@talenthire_jobs', '', 'zkwaconnect', 'READY_TO_CONNECT', 'CONNECTED_LIVE', 'http://localhost:3002', '919811223344', 'talenthire@icici', 'TalentHire Global', 'https://us02web.zoom.us/j/89441202818', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
       ON CONFLICT (id) DO UPDATE SET 
         name = EXCLUDED.name,
+        client_type = EXCLUDED.client_type,
+        facebook_page = EXCLUDED.facebook_page,
+        facebook_page_id = EXCLUDED.facebook_page_id,
+        instagram_handle = EXCLUDED.instagram_handle,
+        instagram_actor_id = EXCLUDED.instagram_actor_id,
         whatsapp_provider = EXCLUDED.whatsapp_provider,
+        plan = EXCLUDED.plan,
+        status = EXCLUDED.status,
+        monthly_budget = EXCLUDED.monthly_budget,
         updated_at = CURRENT_TIMESTAMP;
     `);
 
@@ -396,20 +421,56 @@ async function runMigration() {
       ) VALUES 
       (1, NULL, 'superadmin@zkengine.io', 'c0ffeec0ffeec0ffeec0ffeec0ffee12:9fd46f7e2276a1e200e41d4b706b0287a6a1b722d006aa1d3dbccf8c6b3d826f326757f27fe54d307a7e4d9d375ed0808db9ece3a6c0878cd13e8c9203949d60', 'SaaS Super Admin', 'SUPERADMIN', 'ACTIVE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
       (2, 'rta', 'admin@rta.academy', 'c0ffeec0ffeec0ffeec0ffeec0ffee12:9fd46f7e2276a1e200e41d4b706b0287a6a1b722d006aa1d3dbccf8c6b3d826f326757f27fe54d307a7e4d9d375ed0808db9ece3a6c0878cd13e8c9203949d60', 'RTA Administrator', 'CLIENT_ADMIN', 'ACTIVE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-      (3, 'talenthire', 'admin@talenthire.io', 'c0ffeec0ffeec0ffeec0ffeec0ffee12:9fd46f7e2276a1e200e41d4b706b0287a6a1b722d006aa1d3dbccf8c6b3d826f326757f27fe54d307a7e4d9d375ed0808db9ece3a6c0878cd13e8c9203949d60', 'TalentHire Administrator', 'CLIENT_ADMIN', 'ACTIVE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+      (3, 'talenthire', 'admin@talenthire.io', 'c0ffeec0ffeec0ffeec0ffeec0ffee12:9fd46f7e2276a1e200e41d4b706b0287a6a1b722d006aa1d3dbccf8c6b3d826f326757f27fe54d307a7e4d9d375ed0808db9ece3a6c0878cd13e8c9203949d60', 'TalentHire Administrator', 'CLIENT_ADMIN', 'ACTIVE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+      (4, 'smeram', 'admin@smeram.com', 'c0ffeec0ffeec0ffeec0ffeec0ffee12:9fd46f7e2276a1e200e41d4b706b0287a6a1b722d006aa1d3dbccf8c6b3d826f326757f27fe54d307a7e4d9d375ed0808db9ece3a6c0878cd13e8c9203949d60', 'Smeram Store Admin', 'CLIENT_ADMIN', 'ACTIVE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
       ON CONFLICT (email) DO UPDATE SET 
         full_name = EXCLUDED.full_name,
         role = EXCLUDED.role,
+        tenant_id = EXCLUDED.tenant_id,
         updated_at = CURRENT_TIMESTAMP;
     `);
 
     await db.query(`SELECT setval(pg_get_serial_sequence('admin_users', 'id'), COALESCE((SELECT MAX(id) FROM admin_users), 1));`);
   }
 
+  // 8. Seed sample leads for Smeram if not present
+  try {
+    const smeramLeadsRes = await db.query(`SELECT COUNT(*) as count FROM leads WHERE tenant_id = 'smeram'`);
+    const smeramCount = Number(smeramLeadsRes.rows[0]?.count || 0);
+    if (smeramCount === 0) {
+      console.log(`Seeding sample Meta Ads direct retail leads for Smeram...`);
+      const sampleLeads = [
+        { phone: '919876500001', name: 'Aarav Patel', email: 'aarav.p@gmail.com', source: 'Instagram Direct', campaign: 'SMERAM_FESTIVE' },
+        { phone: '919876500002', name: 'Ananya Roy', email: 'ananya.roy@yahoo.com', source: 'Instagram Reels', campaign: 'SMERAM_REELS' },
+        { phone: '919876500003', name: 'Rohan Deshmukh', email: 'rohan.d@gmail.com', source: 'Facebook Shop', campaign: 'SMERAM_FB_PAGE' },
+        { phone: '919876500004', name: 'Pooja Hegde', email: 'pooja.h@outlook.com', source: 'Instagram Stories', campaign: 'SMERAM_STORIES' },
+        { phone: '919876500005', name: 'Vikram Sethi', email: 'vikram.sethi@gmail.com', source: 'Facebook Carousel', campaign: 'SMERAM_CAROUSEL' }
+      ];
+      for (const sl of sampleLeads) {
+        if (isMySql) {
+          await db.query(`
+            INSERT INTO leads (tenant_id, phone_number, full_name, email, lead_source, source_campaign, status, created_at, updated_at)
+            VALUES ('smeram', $1, $2, $3, $4, $5, 'REGISTERED', NOW(), NOW())
+          `, [sl.phone, sl.name, sl.email, sl.source, sl.campaign]);
+        } else {
+          await db.query(`
+            INSERT INTO leads (tenant_id, phone_number, full_name, email, lead_source, source_campaign, status, created_at, updated_at)
+            VALUES ('smeram', $1, $2, $3, $4, $5, 'REGISTERED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            ON CONFLICT (tenant_id, phone_number) DO UPDATE SET full_name = EXCLUDED.full_name;
+          `, [sl.phone, sl.name, sl.email, sl.source, sl.campaign]);
+        }
+      }
+      console.log(`  [SEEDED] 5 Smeram Meta Ads retail leads added.`);
+    }
+  } catch (err) {
+    console.warn(`Could not seed Smeram sample leads:`, err.message);
+  }
+
   console.log(`=======================================================`);
   console.log(`Migration & Patch Completed Successfully for ${db.client.toUpperCase()}!`);
   console.log(`Default Super Admin: superadmin@zkengine.io / Admin@123456`);
   console.log(`Default RTA Admin:   admin@rta.academy / Admin@123456`);
+  console.log(`Default Smeram Admin: admin@smeram.com / Admin@123456 (Meta Ads Direct)`);
   console.log(`Default TalentHire:  admin@talenthire.io / Admin@123456`);
   console.log(`=======================================================`);
 }

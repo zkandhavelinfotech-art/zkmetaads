@@ -1612,6 +1612,10 @@ app.post('/api/auth/login', handle(async (req) => {
     const token = auth.signJwt({ id: 2, email: 'admin@rta.academy', fullName: 'RTA Administrator', role: 'CLIENT_ADMIN', tenantId: 'rta' });
     return { success: true, token, role: 'client_admin', tenant: 'rta', name: 'RTA Administrator', redirectUrl: '/client/admin' };
   }
+  if (profile === 'smeram_admin' || email === 'admin@smeram.com' || email === 'marketing@smeram.com') {
+    const token = auth.signJwt({ id: 4, email: 'admin@smeram.com', fullName: 'Smeram Store Admin', role: 'CLIENT_ADMIN', tenantId: 'smeram' });
+    return { success: true, token, role: 'client_admin', tenant: 'smeram', name: 'Smeram Store Admin', redirectUrl: '/client/admin?tenant=smeram' };
+  }
   if (profile === 'talenthire_admin' || email === 'admin@talenthire.io') {
     const token = auth.signJwt({ id: 3, email: 'admin@talenthire.io', fullName: 'TalentHire Administrator', role: 'CLIENT_ADMIN', tenantId: 'talenthire' });
     return { success: true, token, role: 'client_admin', tenant: 'talenthire', name: 'TalentHire Administrator', redirectUrl: '/client/admin?tenant=talenthire' };

@@ -46,6 +46,11 @@ CREATE TABLE IF NOT EXISTS tenants (
     brand_primary_color VARCHAR(20) DEFAULT '#059669',
     brand_company_name VARCHAR(150) NULL,
     brand_tagline VARCHAR(255) NULL,
+    client_type VARCHAR(50) DEFAULT 'META_ADS_WHATSAPP',
+    facebook_page VARCHAR(255) NULL,
+    facebook_page_id VARCHAR(100) NULL,
+    instagram_handle VARCHAR(100) NULL,
+    instagram_actor_id VARCHAR(100) NULL,
     created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
     updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -244,13 +249,22 @@ SET FOREIGN_KEY_CHECKS = 1;
 
 -- Seed Tenants
 INSERT INTO tenants (
-    id, name, code, contact_person, email, phone, plan, status, monthly_budget,
+    id, name, code, client_type, contact_person, email, phone, plan, status, monthly_budget,
+    facebook_page, facebook_page_id, instagram_handle, instagram_actor_id,
     whatsapp_provider, aisensy_status, zkwa_status, zkwa_api_url,
     whatsapp_number, upi_id, upi_payee_name, zoom_meeting_url, created_at, updated_at
 ) VALUES 
-('rta', 'Recruitment Training Academy', 'rta', 'Director of Growth', 'admin@rta.academy', '+917795783535', 'Enterprise (Growth)', 'ACTIVE', 45000.00, 'aisensy', 'CONNECTED_LIVE', 'READY_TO_CONNECT', 'http://localhost:3002', '917795783535', 'recruitmenttrainingacademy@icici', 'Recruitment Training Academy', 'https://us02web.zoom.us/j/89441202818', NOW(), NOW()),
-('talenthire', 'TalentHire Global Solutions', 'talenthire', 'Aditi Sharma', 'aditi@talenthire.io', '+919811223344', 'Growth Pro', 'ACTIVE', 25000.00, 'zkwaconnect', 'READY_TO_CONNECT', 'CONNECTED_LIVE', 'http://localhost:3002', '919811223344', 'talenthire@icici', 'TalentHire Global', 'https://us02web.zoom.us/j/89441202818', NOW(), NOW())
-ON DUPLICATE KEY UPDATE name = VALUES(name), updated_at = NOW();
+('rta', 'Recruitment Training Academy', 'rta', 'META_ADS_WHATSAPP', 'Director of Growth', 'admin@rta.academy', '+917795783535', 'Enterprise (Growth)', 'ACTIVE', 45000.00, 'Recruitment Training Academy', '109283746592019', '@rta_academy', '178414000000000', 'aisensy', 'CONNECTED_LIVE', 'READY_TO_CONNECT', 'http://localhost:3002', '917795783535', 'recruitmenttrainingacademy@icici', 'Recruitment Training Academy', 'https://us02web.zoom.us/j/89441202818', NOW(), NOW()),
+('smeram', 'Smeram Retail & E-Commerce', 'smeram', 'META_ADS_ONLY', 'Suresh Menon', 'admin@smeram.com', '+919741234567', 'Meta Ads Direct Pro', 'ACTIVE', 35000.00, 'Smeram Official Fashion & Retail', '108492019482910', '@smeram_store', '178414059281729', 'none', 'NOT_REQUIRED', 'NOT_REQUIRED', 'http://localhost:3002', '', 'smeram@icici', 'Smeram Retail Store', '', NOW(), NOW()),
+('talenthire', 'TalentHire Global Solutions', 'talenthire', 'META_ADS_WHATSAPP', 'Aditi Sharma', 'aditi@talenthire.io', '+919811223344', 'Growth Pro', 'ACTIVE', 25000.00, 'TalentHire Global', '104829104928172', '@talenthire_jobs', '', 'zkwaconnect', 'READY_TO_CONNECT', 'CONNECTED_LIVE', 'http://localhost:3002', '919811223344', 'talenthire@icici', 'TalentHire Global', 'https://us02web.zoom.us/j/89441202818', NOW(), NOW())
+ON DUPLICATE KEY UPDATE 
+    name = VALUES(name),
+    client_type = VALUES(client_type),
+    facebook_page = VALUES(facebook_page),
+    facebook_page_id = VALUES(facebook_page_id),
+    instagram_handle = VALUES(instagram_handle),
+    instagram_actor_id = VALUES(instagram_actor_id),
+    updated_at = NOW();
 
 -- Seed Default Admin Users (Password: Admin@123456)
 INSERT INTO admin_users (
@@ -258,5 +272,6 @@ INSERT INTO admin_users (
 ) VALUES 
 (1, NULL, 'superadmin@zkengine.io', 'c0ffeec0ffeec0ffeec0ffeec0ffee12:9fd46f7e2276a1e200e41d4b706b0287a6a1b722d006aa1d3dbccf8c6b3d826f326757f27fe54d307a7e4d9d375ed0808db9ece3a6c0878cd13e8c9203949d60', 'SaaS Super Admin', 'SUPERADMIN', 'ACTIVE', NOW(), NOW()),
 (2, 'rta', 'admin@rta.academy', 'c0ffeec0ffeec0ffeec0ffeec0ffee12:9fd46f7e2276a1e200e41d4b706b0287a6a1b722d006aa1d3dbccf8c6b3d826f326757f27fe54d307a7e4d9d375ed0808db9ece3a6c0878cd13e8c9203949d60', 'RTA Administrator', 'CLIENT_ADMIN', 'ACTIVE', NOW(), NOW()),
-(3, 'talenthire', 'admin@talenthire.io', 'c0ffeec0ffeec0ffeec0ffeec0ffee12:9fd46f7e2276a1e200e41d4b706b0287a6a1b722d006aa1d3dbccf8c6b3d826f326757f27fe54d307a7e4d9d375ed0808db9ece3a6c0878cd13e8c9203949d60', 'TalentHire Administrator', 'CLIENT_ADMIN', 'ACTIVE', NOW(), NOW())
-ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), role = VALUES(role), updated_at = NOW();
+(3, 'talenthire', 'admin@talenthire.io', 'c0ffeec0ffeec0ffeec0ffeec0ffee12:9fd46f7e2276a1e200e41d4b706b0287a6a1b722d006aa1d3dbccf8c6b3d826f326757f27fe54d307a7e4d9d375ed0808db9ece3a6c0878cd13e8c9203949d60', 'TalentHire Administrator', 'CLIENT_ADMIN', 'ACTIVE', NOW(), NOW()),
+(4, 'smeram', 'admin@smeram.com', 'c0ffeec0ffeec0ffeec0ffeec0ffee12:9fd46f7e2276a1e200e41d4b706b0287a6a1b722d006aa1d3dbccf8c6b3d826f326757f27fe54d307a7e4d9d375ed0808db9ece3a6c0878cd13e8c9203949d60', 'Smeram Store Admin', 'CLIENT_ADMIN', 'ACTIVE', NOW(), NOW())
+ON DUPLICATE KEY UPDATE full_name = VALUES(full_name), role = VALUES(role), tenant_id = VALUES(tenant_id), updated_at = NOW();

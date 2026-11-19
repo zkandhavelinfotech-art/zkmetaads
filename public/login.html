@@ -89,11 +89,28 @@
           <div class="flex items-center gap-3">
             <span class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-sm font-bold">RTA</span>
             <div>
-              <div class="font-bold text-xs text-white group-hover:text-emerald-400 transition">RTA Client Admin</div>
+              <div class="font-bold text-xs text-white group-hover:text-emerald-400 transition flex items-center gap-1.5">
+                <span>RTA Client Admin</span>
+                <span class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.2 rounded font-mono">META + WA</span>
+              </div>
               <div class="text-[10px] text-slate-400">admin@rta.academy (Funnel Admin &amp; Ads)</div>
             </div>
           </div>
           <i class="fa-solid fa-chevron-right text-xs text-slate-500 group-hover:text-emerald-400 transition"></i>
+        </button>
+
+        <button type="button" onclick="selectProfile('smeram_admin')" class="w-full bg-wa-card hover:bg-[#2a3942] border border-sky-800/60 p-3 rounded-xl transition text-left flex items-center justify-between group">
+          <div class="flex items-center gap-3">
+            <span class="w-8 h-8 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center text-sm font-bold">SM</span>
+            <div>
+              <div class="font-bold text-xs text-white group-hover:text-sky-400 transition flex items-center gap-1.5">
+                <span>Smeram Client Admin</span>
+                <span class="text-[9px] bg-sky-950 text-sky-300 border border-sky-800 px-1.5 py-0.2 rounded font-mono">META ADS ONLY</span>
+              </div>
+              <div class="text-[10px] text-slate-400">admin@smeram.com (FB &amp; IG Direct Commerce)</div>
+            </div>
+          </div>
+          <i class="fa-solid fa-chevron-right text-xs text-slate-500 group-hover:text-sky-400 transition"></i>
         </button>
 
         <button type="button" onclick="selectProfile('superadmin')" class="w-full bg-wa-card hover:bg-[#2a3942] border border-wa p-3 rounded-xl transition text-left flex items-center justify-between group">
@@ -162,6 +179,7 @@
     const PROFILES = {
       meta_reviewer: { email: 'reviewer@meta.com', token: 'Admin@123456', redirect: '/client/admin?review_mode=1' },
       rta_admin: { email: 'admin@rta.academy', token: 'Admin@123456', redirect: '/client/admin' },
+      smeram_admin: { email: 'admin@smeram.com', token: 'Admin@123456', redirect: '/client/admin?tenant=smeram' },
       talenthire_admin: { email: 'admin@talenthire.io', token: 'Admin@123456', redirect: '/client/admin?tenant=talenthire' },
       superadmin: { email: 'superadmin@zkengine.io', token: 'Admin@123456', redirect: '/superadmin' },
       student: { email: 'student@rta.academy', token: '', redirect: '/client/home' }
