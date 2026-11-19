@@ -32,8 +32,9 @@ const metalogin = require('./lib/metalogin');
 const billing = require('./lib/billing');
 const systemMonitor = require('./lib/system-monitor');
 const campaignBuilder = require('./lib/campaign-builder');
+const targetingEngine = require('./lib/targeting-engine');
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const getAdminToken = () => process.env.ADMIN_TOKEN || '';
 const AISENSY_WEBHOOK_SECRET = process.env.AISENSY_WEBHOOK_SECRET || '';
 const PAYMENT_WEBHOOK_SECRET = process.env.PAYMENT_WEBHOOK_SECRET || '';
@@ -264,6 +265,16 @@ app.get('/api/campaigns/objectives', handle(() => campaignBuilder.getObjectives(
 app.post('/api/campaigns/create-level-1', handle((req) => campaignBuilder.createLevel1Campaign(req.body || {})));
 app.post('/api/campaigns/create-level-2', handle((req) => campaignBuilder.createLevel2AdSet(req.body.campaignId, req.body || {})));
 app.post('/api/campaigns/create-level-3', handle((req) => campaignBuilder.createLevel3Ad(req.body.adsetId, req.body || {})));
+
+// v1.2.0 Budget & Precision Targeting (Geo PINs, Advantage+ AI, Custom Audiences, Lookalikes & Bid Strategies)
+app.get('/api/targeting/geo-search', handle((req) => targetingEngine.searchGeoLocations(req.query.q)));
+app.post('/api/targeting/estimate-reach', handle((req) => targetingEngine.estimateAudienceReach(req.body || {})));
+app.get('/api/targeting/custom-audiences', handle((req) => targetingEngine.listCustomAudiences(req.query.tenantId || req.tenantId || 'smeram')));
+app.post('/api/targeting/custom-audiences', handle((req) => targetingEngine.createCustomAudience(req.body || {})));
+app.get('/api/targeting/lookalikes', handle((req) => targetingEngine.listLookalikes(req.query.tenantId || req.tenantId || 'smeram')));
+app.post('/api/targeting/lookalikes', handle((req) => targetingEngine.createLookalikeAudience(req.body || {})));
+app.post('/api/bidding/configure-strategy', handle((req) => targetingEngine.configureBidStrategy(req.body || {})));
+app.get('/api/bidding/strategies', handle(() => Object.values(targetingEngine.BID_STRATEGIES)));
 
 // Programs and next webinar dates for the landing page.
 app.get(
