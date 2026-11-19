@@ -33,8 +33,9 @@ const billing = require('./lib/billing');
 const systemMonitor = require('./lib/system-monitor');
 const campaignBuilder = require('./lib/campaign-builder');
 const targetingEngine = require('./lib/targeting-engine');
+const schedulingApprovals = require('./lib/scheduling-approvals');
 
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const getAdminToken = () => process.env.ADMIN_TOKEN || '';
 const AISENSY_WEBHOOK_SECRET = process.env.AISENSY_WEBHOOK_SECRET || '';
 const PAYMENT_WEBHOOK_SECRET = process.env.PAYMENT_WEBHOOK_SECRET || '';
@@ -275,6 +276,16 @@ app.get('/api/targeting/lookalikes', handle((req) => targetingEngine.listLookali
 app.post('/api/targeting/lookalikes', handle((req) => targetingEngine.createLookalikeAudience(req.body || {})));
 app.post('/api/bidding/configure-strategy', handle((req) => targetingEngine.configureBidStrategy(req.body || {})));
 app.get('/api/bidding/strategies', handle(() => Object.values(targetingEngine.BID_STRATEGIES)));
+
+// v1.3.0 Scheduling, Creative & Approval Gates Engine
+app.get('/api/scheduling/organic-calendar', handle((req) => schedulingApprovals.listOrganicPosts(req.query.tenantId || req.tenantId || 'smeram')));
+app.post('/api/scheduling/organic-calendar', handle((req) => schedulingApprovals.scheduleOrganicPost(req.body || {})));
+app.get('/api/scheduling/paid-delivery', handle((req) => schedulingApprovals.listPaidSchedules(req.query.tenantId || req.tenantId || 'smeram')));
+app.post('/api/scheduling/paid-delivery', handle((req) => schedulingApprovals.configurePaidSchedule(req.body || {})));
+app.post('/api/creatives/validate-safezones', handle((req) => schedulingApprovals.validateCreativeSafeZones(req.body || {})));
+app.get('/api/approvals/queue', handle((req) => schedulingApprovals.listApprovalQueue(req.query.tenantId || req.tenantId || 'smeram')));
+app.post('/api/approvals/submit', handle((req) => schedulingApprovals.submitForApproval(req.body || {})));
+app.post('/api/approvals/action', handle((req) => schedulingApprovals.processApprovalAction(req.body.requestId, req.body || {})));
 
 // Programs and next webinar dates for the landing page.
 app.get(
