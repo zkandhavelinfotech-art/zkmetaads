@@ -161,14 +161,6 @@ app.get('/api/catalog/products', (req, res) => {
   });
 });
 
-admin.get('/catalog/products', handle((req) => {
-  const tenantId = req.query.tenant || req.tenantId || 'smeram';
-  return {
-    tenantId,
-    products: catalog.getCatalogItems(tenantId),
-  };
-}));
-
 // ---------- Roadmap v0.9.0 Core APIs ----------
 // 1. Multi-Tenant SaaS Metering & Billing Engine API
 app.get('/api/billing/usage', handle((req) => billing.getCycleUsage(req.query.tenantId || req.tenantId || 'rta')));
@@ -937,6 +929,13 @@ admin.get('/audio/logs', handle(() => audio.getRecentLogs()));
 
 // Pillar 4: Native Meta Product Catalog Integration
 admin.post('/catalog/sync-meta', handle((req) => catalog.syncCatalogToMeta(req.body || {})));
+admin.get('/catalog/products', handle((req) => {
+  const tenantId = req.query.tenant || req.tenantId || 'smeram';
+  return {
+    tenantId,
+    products: catalog.getCatalogItems(tenantId),
+  };
+}));
 
 // Meta Login Product & Page Permissions API (App Review Compliant)
 admin.get('/meta/status', handle(() => metalogin.getStatus()));
