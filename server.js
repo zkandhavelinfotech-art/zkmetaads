@@ -37,6 +37,8 @@ const schedulingApprovals = require('./lib/scheduling-approvals');
 const leadsflowCrm = require('./lib/leadsflow-crm');
 const optimizer = require('./lib/algorithmic-optimizer');
 const enterpriseAnalytics = require('./lib/enterprise-analytics');
+const smeramEngine = require('./lib/smeram-engine');
+const saasOnboarding = require('./lib/saas-onboarding');
 
 const VERSION = '1.6.0';
 const getAdminToken = () => process.env.ADMIN_TOKEN || '';
@@ -121,6 +123,14 @@ for (const page of ['/login/smeram', '/smeram/login', '/smeram']) {
 }
 for (const page of ['/login/rta', '/rta/login', '/rta']) {
   app.get(page, sendVersionedHtml('login-rta.html'));
+}
+
+// 5B. SaaS Pricing & Client Onboarding Signup Pages
+for (const page of ['/pricing', '/pricing.html', '/plans']) {
+  app.get(page, sendVersionedHtml('pricing.html'));
+}
+for (const page of ['/signup', '/signup.html', '/register', '/onboard']) {
+  app.get(page, sendVersionedHtml('signup.html'));
 }
 
 // 6. Project Gap Analysis & Engineering Roadmap Hub (v0.7.0)
@@ -327,6 +337,21 @@ app.get('/api/reports/export', (req, res) => {
     res.json(result);
   }
 });
+
+// Smeram Naturals Budget Controller, AI Video Ad Studio & Multi-Format Publisher
+app.get('/api/smeram/budget', handle(() => smeramEngine.getBudgetAllocation()));
+app.post('/api/smeram/budget', handle((req) => smeramEngine.updateBudgetAllocation(req.body || {})));
+app.get('/api/smeram/videos', handle(() => smeramEngine.listVideos()));
+app.post('/api/smeram/videos', handle((req) => smeramEngine.uploadVideo(req.body || {})));
+app.delete('/api/smeram/videos/:id', handle((req) => smeramEngine.deleteVideo(req.params.id)));
+app.post('/api/smeram/publish/reel', handle((req) => smeramEngine.publishReel(req.body || {})));
+app.post('/api/smeram/publish/product', handle((req) => smeramEngine.publishSingleProductPost(req.body || {})));
+app.post('/api/smeram/publish/carousel', handle((req) => smeramEngine.publishCarouselGallery(req.body || {})));
+
+// Universal SaaS Client Onboarding & Pricing APIs
+app.get('/api/saas/plans', handle(() => saasOnboarding.getPlans()));
+app.get('/api/saas/industries', handle(() => saasOnboarding.getIndustries()));
+app.post('/api/saas/signup', handle((req) => saasOnboarding.registerClient(req.body || {})));
 
 // Programs and next webinar dates for the landing page.
 app.get(

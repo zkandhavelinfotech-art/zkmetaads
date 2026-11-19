@@ -721,6 +721,165 @@
               </table>
             </div>
           </div>
+
+          <!-- Smeram AI Video Ad Studio & Multi-Format Social Publisher -->
+          <div class="grid lg:grid-cols-2 gap-6">
+
+            <!-- Card 1: AI Video Ad Studio & Budget Allocator -->
+            <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-xl">
+              <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div class="flex items-center gap-2">
+                  <div class="w-8 h-8 rounded-lg bg-rose-950 border border-rose-700/60 flex items-center justify-center text-rose-400">
+                    <i class="fa-solid fa-video text-xs"></i>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-white text-sm">AI Video Ad &amp; Budget Allocator</h3>
+                    <div class="text-[10px] text-slate-400">Manage 9:16 vertical video creatives &amp; dedicated ₹1,000 budget</div>
+                  </div>
+                </div>
+                <span class="text-[9px] bg-rose-950 text-rose-300 border border-rose-800 px-2 py-0.5 rounded-full font-mono font-bold animate-pulse">
+                  Hero SKU Active
+                </span>
+              </div>
+
+              <!-- Budget Breakdown Control -->
+              <div class="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800 space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-semibold text-white">Daily Ad Spend Allocation</span>
+                  <span class="font-mono font-bold text-emerald-400 text-sm">₹1,908 / day</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-[11px] pt-1">
+                  <div class="bg-slate-900 p-2.5 rounded-lg border border-rose-900/60">
+                    <div class="text-rose-400 font-bold flex items-center gap-1">
+                      <i class="fa-solid fa-play text-[9px]"></i> AI Video Ad (Hero)
+                    </div>
+                    <div class="text-white font-mono font-black text-sm mt-0.5">₹1,000 <span class="text-[10px] text-slate-400 font-normal">/ day</span></div>
+                    <div class="text-[10px] text-slate-400 mt-0.5">Hair Oil 9:16 Vertical Reel</div>
+                  </div>
+                  <div class="bg-slate-900 p-2.5 rounded-lg border border-slate-800">
+                    <div class="text-sky-400 font-bold flex items-center gap-1">
+                      <i class="fa-solid fa-boxes-stacked text-[9px]"></i> Product Adsets (3)
+                    </div>
+                    <div class="text-white font-mono font-black text-sm mt-0.5">₹908 <span class="text-[10px] text-slate-400 font-normal">/ day</span></div>
+                    <div class="text-[10px] text-slate-400 mt-0.5">₹308 Ortho + ₹350 Face + ₹250 Mix</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Video Ad Player / Creative Card -->
+              <div class="border border-slate-800 rounded-xl p-3 bg-slate-950/40 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <div class="relative w-12 h-16 rounded-lg overflow-hidden bg-black shrink-0 border border-slate-700">
+                    <img src="/img/smeram/product-hair-oil.jpg" alt="Video Thumb" class="w-full h-full object-cover opacity-80" />
+                    <div class="absolute inset-0 flex items-center justify-center text-white bg-black/40">
+                      <i class="fa-solid fa-play text-xs text-rose-400"></i>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="font-bold text-xs text-white">Smeram Hair Oil (Sneha Kalka Drava)</div>
+                    <div class="text-[10px] text-emerald-400 font-mono">Format: 9:16 Vertical Reel (1080x1920)</div>
+                    <div class="text-[10px] text-slate-400">250px Top &bull; 340px Bottom Safe Zones: <span class="text-emerald-400 font-bold">VERIFIED</span></div>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-1.5 shrink-0">
+                  <a href="/img/smeram/video-hair-oil-preview.html" target="_blank" class="text-xs bg-rose-600 hover:bg-rose-500 text-white font-bold px-3 py-1.5 rounded-lg text-center transition flex items-center gap-1 shadow">
+                    <i class="fa-solid fa-eye text-[10px]"></i> Preview
+                  </a>
+                  <button type="button" onclick="deleteVideoAd('vid-smeram-hero-01')" class="text-[10px] text-slate-400 hover:text-rose-400 py-1 transition flex items-center justify-center gap-1">
+                    <i class="fa-solid fa-trash text-[9px]"></i> Delete
+                  </button>
+                </div>
+              </div>
+
+              <!-- Quick Video Upload Trigger -->
+              <div class="flex items-center gap-2 pt-1">
+                <button type="button" onclick="promptUploadVideo()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs py-2 rounded-xl border border-slate-700 transition flex items-center justify-center gap-2">
+                  <i class="fa-solid fa-cloud-arrow-up text-rose-400"></i> Upload New 9:16 Video Ad
+                </button>
+                <button type="button" onclick="syncSmeramBudget()" class="bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black text-xs py-2 px-3.5 rounded-xl transition flex items-center gap-1.5 shadow">
+                  <i class="fa-solid fa-check"></i> Sync Budget
+                </button>
+              </div>
+            </div>
+
+            <!-- Card 2: Multi-Format Social Media Publisher (Facebook & Instagram) -->
+            <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-xl">
+              <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <div class="flex items-center gap-2">
+                  <div class="w-8 h-8 rounded-lg bg-sky-950 border border-sky-700/60 flex items-center justify-center text-sky-400">
+                    <i class="fa-solid fa-share-nodes text-xs"></i>
+                  </div>
+                  <div>
+                    <h3 class="font-bold text-white text-sm">Multi-Format Social Media Publisher</h3>
+                    <div class="text-[10px] text-slate-400">Publish format-compliant content to Instagram (@smeram_naturals) &amp; Facebook</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1 text-[10px] font-mono text-emerald-400">
+                  <i class="fa-brands fa-instagram text-pink-400"></i>
+                  <i class="fa-brands fa-facebook text-blue-400"></i>
+                  Connected
+                </div>
+              </div>
+
+              <!-- 3 Format Publishing Action Cards -->
+              <div class="space-y-2.5">
+                
+                <!-- Format 1: 9:16 Instagram Reel & FB Video -->
+                <div class="bg-slate-950/60 border border-slate-800 hover:border-pink-500/50 p-3 rounded-xl flex items-center justify-between gap-3 transition">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-7 h-7 rounded-lg bg-pink-950 border border-pink-700/60 flex items-center justify-center text-pink-400 shrink-0">
+                      <i class="fa-brands fa-instagram text-xs"></i>
+                    </div>
+                    <div>
+                      <div class="font-bold text-xs text-white">Post 9:16 Video as Instagram Reel &amp; FB Video</div>
+                      <div class="text-[10px] text-slate-400">Full 9:16 vertical video reel with Hair Oil Sneha-Kalka benefits</div>
+                    </div>
+                  </div>
+                  <button type="button" onclick="publishSocialContent('reel')" class="text-xs bg-pink-600 hover:bg-pink-500 text-white font-bold px-3 py-1.5 rounded-lg shrink-0 transition flex items-center gap-1 shadow">
+                    <i class="fa-solid fa-paper-plane text-[10px]"></i> Post Reel
+                  </button>
+                </div>
+
+                <!-- Format 2: Single Product Feed Post -->
+                <div class="bg-slate-950/60 border border-slate-800 hover:border-emerald-500/50 p-3 rounded-xl flex items-center justify-between gap-3 transition">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-7 h-7 rounded-lg bg-emerald-950 border border-emerald-700/60 flex items-center justify-center text-emerald-400 shrink-0">
+                      <i class="fa-solid fa-image text-xs"></i>
+                    </div>
+                    <div>
+                      <div class="font-bold text-xs text-white">Post Single Product to Feed</div>
+                      <div class="text-[10px] text-slate-400">High-res 1:1 image post with price, benefits &amp; Shop Now CTA</div>
+                    </div>
+                  </div>
+                  <button type="button" onclick="publishSocialContent('single')" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black px-3 py-1.5 rounded-lg shrink-0 transition flex items-center gap-1 shadow">
+                    <i class="fa-solid fa-paper-plane text-[10px]"></i> Post Product
+                  </button>
+                </div>
+
+                <!-- Format 3: Multi-Product 4-Card Carousel Gallery -->
+                <div class="bg-slate-950/60 border border-slate-800 hover:border-sky-500/50 p-3 rounded-xl flex items-center justify-between gap-3 transition">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-7 h-7 rounded-lg bg-sky-950 border border-sky-700/60 flex items-center justify-center text-sky-400 shrink-0">
+                      <i class="fa-solid fa-images text-xs"></i>
+                    </div>
+                    <div>
+                      <div class="font-bold text-xs text-white">Post 4-Product Carousel Gallery</div>
+                      <div class="text-[10px] text-slate-400">Swipeable Instagram &amp; Facebook multi-card carousel gallery</div>
+                    </div>
+                  </div>
+                  <button type="button" onclick="publishSocialContent('carousel')" class="text-xs bg-sky-600 hover:bg-sky-500 text-white font-bold px-3 py-1.5 rounded-lg shrink-0 transition flex items-center gap-1 shadow">
+                    <i class="fa-solid fa-paper-plane text-[10px]"></i> Post Carousel
+                  </button>
+                </div>
+
+              </div>
+
+              <div class="text-[10px] text-slate-400 bg-slate-950/50 p-2.5 rounded-xl border border-slate-800/80 leading-relaxed">
+                <i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i> Content automatically formatted per channel: 9:16 for Reels, 1:1 square for Feed, and 4-slide cards for Carousel.
+              </div>
+            </div>
+
+          </div>
         </div>
     </section>
 

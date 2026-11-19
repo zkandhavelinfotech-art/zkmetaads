@@ -3730,6 +3730,74 @@ window.launchAllSmeramScheduledCampaigns = async function() {
   }
 };
 
+// Smeram Budget Sync & Video Studio Functions
+window.syncSmeramBudget = async function() {
+  try {
+    toast('Syncing Smeram ad budget across Meta Ads Manager...');
+    const res = await api('/api/smeram/budget', {
+      method: 'POST',
+      body: { totalDailyBudgetINR: 1908, aiVideoAdAllocationINR: 1000 }
+    });
+    toast(`✅ Budget Synced: ₹1,908/day total (₹1,000 locked for 9:16 AI Video Reel)`);
+  } catch (err) {
+    toast('Budget sync error: ' + err.message, false);
+  }
+};
+
+window.promptUploadVideo = async function() {
+  const title = prompt('Enter Video Ad Title:', 'Smeram Hair Oil Sneha Kalka Drava 9:16 Reel');
+  if (!title) return;
+  const videoUrl = prompt('Enter Video URL or File Path:', '/img/smeram/video-hair-oil-preview.html');
+  if (!videoUrl) return;
+
+  try {
+    toast('Uploading & verifying 9:16 vertical safe zones...');
+    const res = await api('/api/smeram/videos', {
+      method: 'POST',
+      body: {
+        title,
+        videoUrl,
+        aspectRatio: '9:16',
+        productSku: 'SN-HO-001',
+        budgetAllocatedINR: 1000
+      }
+    });
+    toast(`✅ ${res.message || 'Video Ad uploaded successfully!'}`);
+  } catch (err) {
+    toast('Upload error: ' + err.message, false);
+  }
+};
+
+window.deleteVideoAd = async function(videoId) {
+  if (!confirm('Are you sure you want to delete this Video Ad creative?')) return;
+  try {
+    const res = await api(`/api/smeram/videos/${videoId}`, { method: 'DELETE' });
+    toast(`🗑️ ${res.message || 'Video Ad deleted.'}`);
+  } catch (err) {
+    toast('Delete error: ' + err.message, false);
+  }
+};
+
+window.publishSocialContent = async function(format) {
+  try {
+    if (format === 'reel') {
+      toast('Publishing 9:16 Video to Instagram Reels (@smeram_naturals) & Facebook Page...');
+      const res = await api('/api/smeram/publish/reel', { method: 'POST', body: {} });
+      toast(`🚀 ${res.message || 'Instagram Reel & Facebook Video published live!'}`);
+    } else if (format === 'single') {
+      toast('Publishing high-res Product Post to Instagram & Facebook feed...');
+      const res = await api('/api/smeram/publish/product', { method: 'POST', body: { productSku: 'SN-HO-001' } });
+      toast(`🚀 ${res.message || 'Single product post published!'}`);
+    } else if (format === 'carousel') {
+      toast('Publishing 4-Product Carousel Gallery to Instagram & Facebook...');
+      const res = await api('/api/smeram/publish/carousel', { method: 'POST', body: {} });
+      toast(`🚀 ${res.message || '4-Card Carousel Gallery published live!'}`);
+    }
+  } catch (err) {
+    toast('Publishing error: ' + err.message, false);
+  }
+};
+
 // Hook Catalog Event Listeners
 $('#btn-catalog-add-product')?.addEventListener('click', () => {
   window.openProductEditModal('SN-HO-101');
