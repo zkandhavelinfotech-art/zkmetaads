@@ -137,6 +137,7 @@ function applyTenantProfileToUI(tenantId) {
   const webGroup = $('#sidebar-group-webinars');
   const autoGroup = $('#sidebar-group-automation');
   const d2cGroup = $('#sidebar-group-smeram-d2c');
+  const goLiveBtn = $('#nav-tab-golive');
 
   if (isMetaOnly) {
     if (waGroup) waGroup.classList.add('hidden');
@@ -144,12 +145,14 @@ function applyTenantProfileToUI(tenantId) {
     if (webGroup) webGroup.classList.add('hidden');
     if (autoGroup) autoGroup.classList.add('hidden');
     if (d2cGroup) d2cGroup.classList.remove('hidden');
+    if (goLiveBtn) goLiveBtn.classList.add('hidden'); // Go-Live Audit & API Campaign Test is RTA ONLY
   } else {
     if (waGroup) waGroup.classList.remove('hidden');
     if (crmGroup) crmGroup.classList.remove('hidden');
     if (webGroup) webGroup.classList.remove('hidden');
     if (autoGroup) autoGroup.classList.remove('hidden');
     if (d2cGroup) d2cGroup.classList.add('hidden');
+    if (goLiveBtn) goLiveBtn.classList.remove('hidden');
   }
 
   // Toggle Overview Panels (Smeram D2C vs RTA Omnichannel Funnel)
@@ -401,9 +404,9 @@ try { activeTab = localStorage.getItem('rtaAdminTab') || 'overview'; } catch (e)
 if (location.hash) activeTab = location.hash.slice(1);
 function showTab(tab) {
   const isSmeram = (currentTenant === 'smeram');
-  const rtaOnlyTabs = ['zkwaconnect', 'aisensy', 'messages', 'templates', 'contacts', 'leads', 'handoffs', 'payments', 'webinars', 'workflows', 'editor', 'tools'];
+  const rtaOnlyTabs = ['golive', 'zkwaconnect', 'aisensy', 'messages', 'templates', 'contacts', 'leads', 'handoffs', 'payments', 'webinars', 'workflows', 'editor', 'tools'];
   if (isSmeram && rtaOnlyTabs.includes(tab)) {
-    tab = 'catalog';
+    tab = 'overview';
   }
   if (!isSmeram && tab === 'catalog') {
     tab = 'overview';

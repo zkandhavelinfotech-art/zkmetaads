@@ -39,6 +39,7 @@ const optimizer = require('./lib/algorithmic-optimizer');
 const enterpriseAnalytics = require('./lib/enterprise-analytics');
 const smeramEngine = require('./lib/smeram-engine');
 const saasOnboarding = require('./lib/saas-onboarding');
+const apiCampaignLifecycle = require('./lib/api-campaign-lifecycle');
 
 const VERSION = '1.6.0';
 const getAdminToken = () => process.env.ADMIN_TOKEN || '';
@@ -352,6 +353,14 @@ app.post('/api/smeram/publish/carousel', handle((req) => smeramEngine.publishCar
 app.get('/api/saas/plans', handle(() => saasOnboarding.getPlans()));
 app.get('/api/saas/industries', handle(() => saasOnboarding.getIndustries()));
 app.post('/api/saas/signup', handle((req) => saasOnboarding.registerClient(req.body || {})));
+
+// Developer API Campaign Lifecycle & Meta Template Approval Module (Strictly RTA / Omnichannel)
+app.get('/api/lifecycle/campaigns', handle((req) => apiCampaignLifecycle.listCampaigns(req.query.tenantId || req.tenantId || 'rta')));
+app.post('/api/lifecycle/campaigns/draft', handle((req) => apiCampaignLifecycle.createDraft(req.body.tenantId || req.tenantId || 'rta', req.body || {})));
+app.post('/api/lifecycle/campaigns/:id/demo-test', handle((req) => apiCampaignLifecycle.runDemoTest(req.body.tenantId || req.tenantId || 'rta', req.params.id, req.body || {})));
+app.post('/api/lifecycle/campaigns/:id/launch-live', handle((req) => apiCampaignLifecycle.launchLive(req.body.tenantId || req.tenantId || 'rta', req.params.id)));
+app.post('/api/lifecycle/templates/create-and-approve', handle((req) => apiCampaignLifecycle.createTemplateWithMetaApproval(req.body.tenantId || req.tenantId || 'rta', req.body || {})));
+app.get('/api/lifecycle/templates/:name/status', handle((req) => apiCampaignLifecycle.getTemplateStatus(req.query.tenantId || req.tenantId || 'rta', req.params.name)));
 
 // Programs and next webinar dates for the landing page.
 app.get(
