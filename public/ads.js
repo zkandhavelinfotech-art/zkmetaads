@@ -487,8 +487,8 @@ function adsRenderWizard() {
 
     const currentTenantId = (typeof currentTenant !== 'undefined' ? currentTenant : 'rta');
     const isSmeram = (currentTenantId === 'smeram');
-    const fbPageName = isSmeram ? 'Smeram Official Fashion & Retail' : 'Recruitment Training Academy';
-    const igHandle = isSmeram ? '@smeram_store' : '@rta_academy';
+    const fbPageName = isSmeram ? 'Smeram Naturals' : 'Recruitment Training Academy';
+    const igHandle = isSmeram ? '@smeram_naturals' : '@rta_academy';
 
     container.innerHTML = `
       ${stepsHeader}
@@ -594,25 +594,32 @@ function adsRenderWizard() {
     const isSmeram = (curTenant === 'smeram' || ADS.data?.clientType === 'META_ADS_ONLY');
     const streams = isSmeram ? [
       {
-        code: 'CATALOG',
-        title: 'Festive Silk Sarees (D2C)',
-        subtitle: 'Pure Kanchipuram & Banarasi Sarees - Web Traffic & Sales',
-        icon: '🥻',
-        badge: 'D2C Traffic',
+        code: 'HAIR_OIL',
+        title: 'Smeram Naturals Hair Oil',
+        subtitle: 'Sneha Kalka Drava Formulation (₹1,000/d) • 1 AI Video Ad Active',
+        icon: '🌿',
+        badge: '₹349 • 380 Units',
       },
       {
-        code: 'REELS',
-        title: 'Designer Kurtis (Reels Virality)',
-        subtitle: 'Trending Everyday Kurtis - Instagram Reels & Video Reach',
-        icon: '💃',
-        badge: 'Reels Virality',
+        code: 'ORTHO_OIL',
+        title: 'Virali Thailam Ortho Joint Pain Oil',
+        subtitle: 'Siddha Herbal Relief (₹500/d) • Knee & Joint Pain Care',
+        icon: '🩹',
+        badge: '₹379 • 99 Units',
       },
       {
-        code: 'LEADS',
-        title: 'Boutique & Reseller Inquiries',
-        subtitle: 'Wholesale B2B Distribution - Meta Instant Lead Form',
-        icon: '🏪',
-        badge: 'B2B Leads',
+        code: 'FACE_PACK',
+        title: 'Ayurgold Face Pack',
+        subtitle: 'Red Sanders & Wild Turmeric (₹500/d) • Natural Skin Glow',
+        icon: '✨',
+        badge: '₹349 • 96 Units',
+      },
+      {
+        code: 'HEALTH_MIX',
+        title: 'Health Mix with Nuts',
+        subtitle: 'Sprouted Millets & Nuts (₹500/d) • Wholesome Porridge',
+        icon: '🌾',
+        badge: '₹378 • 99 Units',
       },
     ] : [
       {
@@ -969,11 +976,12 @@ function adsRenderWizard() {
     const isDirectMeta = (curTenant === 'smeram' || ADS.data?.clientType === 'META_ADS_ONLY' || (ADS.adDestination && ADS.adDestination !== 'click_to_whatsapp'));
 
     if (isDirectMeta) {
-      const fbPageName = (curTenant === 'smeram') ? 'Smeram Official Fashion & Retail' : 'Connected Facebook Page';
-      const igHandle = (curTenant === 'smeram') ? '@smeram_store' : '@brand_account';
-      const destUrl = p.destinationUrl || (ADS.stream === 'LEADS' ? 'Meta Instant Lead Form' : 'https://smeram.com/collections/festive-silk-sarees');
-      const cta = p.callToAction || (ADS.stream === 'LEADS' ? 'GET_OFFER' : ADS.stream === 'REELS' ? 'VIEW_INSTAGRAM_SHOP' : 'SHOP_NOW');
-      const posterImg = p.posterUrl || (ADS.stream === 'REELS' ? '/img/poster-smeram-reels-9x16.svg' : ADS.stream === 'LEADS' ? '/img/poster-smeram-catalog.svg' : '/img/poster-smeram-festive.svg');
+      const isSmeramClient = (curTenant === 'smeram');
+      const fbPageName = isSmeramClient ? 'Smeram Naturals' : 'Connected Facebook Page';
+      const igHandle = isSmeramClient ? '@smeram_naturals' : '@brand_account';
+      const destUrl = p.destinationUrl || (isSmeramClient ? 'https://smeram-naturals.in/product/hair-oil' : 'https://smeram-naturals.in/');
+      const cta = p.callToAction || 'SHOP_NOW';
+      const posterImg = p.posterUrl || (isSmeramClient ? '/img/smeram/product-hair-oil.jpg' : '/img/poster-fresher-masterclass.svg');
 
       container.innerHTML = `
         ${stepsHeader}
@@ -1079,7 +1087,7 @@ function adsRenderWizard() {
               <div class="p-2.5 bg-slate-800 flex items-center justify-between border-t border-slate-700">
                 <div class="truncate pr-2">
                   <div class="text-[10px] text-slate-400 font-mono uppercase truncate">${destUrl.replace(/^https?:\/\//, '')}</div>
-                  <div class="text-xs font-bold text-white truncate">${p.headline || 'Exclusive Pure Silk Sarees'}</div>
+                  <div class="text-xs font-bold text-white truncate">${p.headline || 'Smeram Hair Oil - Sneha Kalka Drava Formulation'}</div>
                 </div>
                 <button type="button" class="shrink-0 bg-white text-slate-900 font-bold text-xs px-3 py-1.5 rounded-lg shadow hover:bg-slate-100 transition">
                   ${cta.replace(/_/g, ' ')} &rarr;
@@ -1266,21 +1274,21 @@ async function handleSaveCampaignAdFromWizard() {
     stream: ADS.stream,
     adDestination: isDirectMeta ? (ADS.stream === 'LEADS' ? 'instant_lead_form' : ADS.stream === 'REELS' ? 'instagram_profile' : 'website') : (ADS.adDestination || 'click_to_whatsapp'),
     callToAction: directCta || p.callToAction || (isDirectMeta ? 'SHOP_NOW' : 'SEND_WHATSAPP_MESSAGE'),
-    destinationUrl: directUrl || p.destinationUrl || (isDirectMeta ? 'https://smeram.com' : ''),
+    destinationUrl: directUrl || p.destinationUrl || (isDirectMeta ? 'https://smeram-naturals.in/product/hair-oil' : ''),
     objective: ADS.adObjective || (isDirectMeta ? 'Traffic' : 'Engagement'),
     performanceGoal: ADS.performanceGoal || (isDirectMeta ? 'Maximise number of link clicks' : 'Maximise number of conversations'),
     audienceType: p.audienceType || 'Public',
     customAudiences: p.customAudiences || null,
     locations: p.locations || 'India',
-    dailyBudget: Number(p.dailyBudget || (isDirectMeta ? 1500 : 500)),
+    dailyBudget: Number(p.dailyBudget || (isDirectMeta ? (ADS.stream === 'HAIR_OIL' ? 1000 : 500) : 500)),
     durationDays: Number(p.durationDays || (isDirectMeta ? 14 : 7)),
     platforms: (p.platforms && p.platforms.length) ? p.platforms : ['Instagram', 'Facebook'],
-    headline: p.headline || (isDirectMeta ? 'Exclusive Pure Silk Sarees - Flat 25% Off' : 'Free Live HR Masterclass'),
+    headline: p.headline || (isDirectMeta ? 'Smeram Hair Oil - Sneha Kalka Drava Formulation' : 'Free Live HR Masterclass'),
     primaryText: p.primaryText || '',
     prefilledMessage: isDirectMeta ? '' : (p.prefilledMessage || ADS.data?.streams?.[ADS.stream]?.prefilledMessage || 'Hi, please register me!'),
     greeting: p.greeting || '',
-    posterUrl: p.posterUrl || (isDirectMeta ? (ADS.stream === 'REELS' ? '/img/poster-smeram-reels-9x16.svg' : ADS.stream === 'LEADS' ? '/img/poster-smeram-catalog.svg' : '/img/poster-smeram-festive.svg') : '/img/poster-fresher-masterclass.svg'),
-    posterVerticalUrl: p.posterVerticalUrl || (isDirectMeta ? '/img/poster-smeram-reels-9x16.svg' : '/img/poster-fresher-reels-9x16.svg'),
+    posterUrl: p.posterUrl || (isDirectMeta ? '/img/smeram/product-hair-oil.jpg' : '/img/poster-fresher-masterclass.svg'),
+    posterVerticalUrl: p.posterVerticalUrl || (isDirectMeta ? '/img/smeram/product-hair-oil.jpg' : '/img/poster-fresher-reels-9x16.svg'),
     icebreakers: isDirectMeta ? [] : adsClone(p.icebreakers || []),
     status: 'DEMO_TESTED',
     createdAt: new Date().toISOString()
@@ -2652,8 +2660,8 @@ function adsRenderCampaigns() {
   const list = ADS.campaigns || [];
   const currentTenantId = (typeof currentTenant !== 'undefined' ? currentTenant : 'rta');
   const isSmeram = (currentTenantId === 'smeram');
-  const fbPageName = isSmeram ? 'Smeram Official Fashion & Retail' : 'Recruitment Training Academy';
-  const igHandle = isSmeram ? '@smeram_store' : '@rta_academy';
+  const fbPageName = isSmeram ? 'Smeram Naturals' : 'Recruitment Training Academy';
+  const igHandle = isSmeram ? '@smeram_naturals' : '@rta_academy';
 
   el.innerHTML = `
     <div class="bg-slate-900/70 border border-slate-800 rounded-xl overflow-hidden shadow-sm">

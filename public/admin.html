@@ -182,6 +182,13 @@
             </div>
             <span class="text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-800 font-mono">CTWA</span>
           </button>
+          <button data-tab="catalog" class="sidebar-nav-item" id="nav-tab-catalog" title="E-Commerce Product Catalog, Smeram Naturals D2C Store & Advantage+ Dynamic Feeds">
+            <div class="flex items-center gap-2.5 truncate">
+              <i class="fa-solid fa-boxes-stacked w-4 text-center text-teal-400"></i>
+              <span class="truncate font-medium">Product Catalog</span>
+            </div>
+            <span class="text-[9px] bg-teal-950 text-teal-300 px-1.5 py-0.2 rounded border border-teal-800 font-mono">D2C Store</span>
+          </button>
           <a href="/meta-review.html" target="_blank" class="sidebar-nav-item text-sky-300 hover:text-white" title="Meta Login Product & App Review Verification Hub">
             <div class="flex items-center gap-2.5 truncate">
               <i class="fa-brands fa-meta w-4 text-center text-sky-400"></i>
@@ -956,6 +963,214 @@
               </ul>
             </div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Product Catalog & D2C Store (Smeram Naturals / E-Commerce Meta Ads) -->
+    <section data-panel="catalog" class="space-y-5 hidden">
+      <!-- Smeram Naturals Official Business & Brand Banner Card -->
+      <div class="bg-gradient-to-r from-emerald-950/80 via-[#0e1e17] to-slate-900 border border-emerald-800/60 rounded-2xl p-5 shadow-xl relative overflow-hidden">
+        <div class="absolute -right-10 -bottom-10 w-48 h-48 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 relative z-10 border-b border-emerald-900/60 pb-4">
+          <div class="flex items-center gap-3.5">
+            <img src="/img/smeram/smeram-logo.jpg" alt="Smeram Naturals Logo" class="w-14 h-14 rounded-2xl object-cover border-2 border-emerald-500/60 shadow-lg shadow-emerald-950/80">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h1 class="text-lg font-black text-white">Smeram Naturals</h1>
+                <span class="text-[10px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded-full font-mono border border-emerald-700 font-bold flex items-center gap-1">
+                  <i class="fa-solid fa-circle-check text-emerald-400"></i> Type 1: Meta Ads Direct
+                </span>
+                <span class="text-[10px] bg-blue-950 text-sky-300 px-2 py-0.5 rounded-full font-mono border border-blue-800">
+                  <i class="fa-brands fa-instagram text-pink-400"></i> FB Page + IG Shop (No WhatsApp API)
+                </span>
+              </div>
+              <p class="text-xs text-emerald-300 font-medium italic mt-0.5">"Nature's Goodness, Tradition's Touch."</p>
+              <div class="text-[11px] text-slate-300 mt-1 max-w-2xl leading-relaxed">
+                <strong class="text-white">Page Bio:</strong> Smeram Naturals – Bringing Nature Closer to You! 🌸 Rooted in tradition, inspired by nature. Offering natural goodness with quality and care. 🌿
+              </div>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <a href="https://smeram-naturals.in/" target="_blank" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-md shadow-emerald-950/80 transition">
+              <i class="fa-solid fa-globe"></i> Visit Store Website
+              <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+            </a>
+            <button id="btn-catalog-add-product" class="text-xs bg-slate-800 hover:bg-slate-700 text-white font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 border border-slate-700 transition">
+              <i class="fa-solid fa-plus text-emerald-400"></i> + Add Product
+            </button>
+            <button id="btn-sync-catalog-meta-now" class="text-xs bg-sky-600 hover:bg-sky-500 text-white font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow transition">
+              <i class="fa-solid fa-cloud-arrow-up"></i> Sync to Meta Commerce
+            </button>
+          </div>
+        </div>
+
+        <!-- Contact & Business Information Badges -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs pt-3.5 relative z-10 text-slate-300">
+          <div class="bg-black/40 border border-emerald-900/40 p-2.5 rounded-xl flex items-center gap-2.5">
+            <i class="fa-solid fa-building text-emerald-400 text-base"></i>
+            <div>
+              <div class="text-[10px] text-slate-400 uppercase font-mono">Company</div>
+              <div class="font-bold text-white">Smeram Industries</div>
+            </div>
+          </div>
+          <div class="bg-black/40 border border-emerald-900/40 p-2.5 rounded-xl flex items-center gap-2.5">
+            <i class="fa-solid fa-phone text-emerald-400 text-base"></i>
+            <div>
+              <div class="text-[10px] text-slate-400 uppercase font-mono">Phone / Customer Care</div>
+              <div class="font-mono font-bold text-white">+91 75399 72026</div>
+            </div>
+          </div>
+          <div class="bg-black/40 border border-emerald-900/40 p-2.5 rounded-xl flex items-center gap-2.5">
+            <i class="fa-solid fa-envelope text-emerald-400 text-base"></i>
+            <div>
+              <div class="text-[10px] text-slate-400 uppercase font-mono">Official Email</div>
+              <div class="font-mono text-slate-200 truncate">smeramindustries@gmail.com</div>
+            </div>
+          </div>
+          <div class="bg-black/40 border border-emerald-900/40 p-2.5 rounded-xl flex items-center gap-2.5">
+            <i class="fa-solid fa-location-dot text-emerald-400 text-base"></i>
+            <div>
+              <div class="text-[10px] text-slate-400 uppercase font-mono">Registered Office</div>
+              <div class="text-[11px] text-slate-200 truncate">Choodalmedu, Chennai - 600062</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Meta Ads Campaign Scheduling & Graph Dayparting Matrix (Same Day / Multi-Schedule) -->
+      <div class="bg-[#111b21] border border-[#2a3942] rounded-2xl p-4 space-y-3.5 shadow-md">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-emerald-500 to-teal-500 text-slate-950 flex items-center justify-center text-sm font-bold shadow">
+              <i class="fa-solid fa-calendar-check"></i>
+            </div>
+            <div>
+              <div class="font-extrabold text-white text-xs flex items-center gap-2">
+                <span>Meta Ads Graph Framework &bull; Day-Parting &amp; Schedule Matrix</span>
+                <span class="text-[9px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded font-mono border border-emerald-800 font-bold">ALL 4 PRODUCTS SAME-DAY SCHEDULED</span>
+              </div>
+              <div class="text-[11px] text-slate-400">
+                Audience: <strong class="text-white">Female, Location India, Age 18–40</strong> &bull; Budgets allocated by default &amp; stock quantity (Hair Oil: ₹1,000/d, Others: ₹500/d)
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl text-xs font-mono text-emerald-400 font-bold">
+              Total Day Budget: ₹2,500/day
+            </div>
+            <button id="btn-launch-all-smeram-campaigns" class="bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black px-4 py-1.5 rounded-xl text-xs flex items-center gap-1.5 shadow transition">
+              <i class="fa-solid fa-bolt"></i>
+              <span>Launch / Schedule All 4 Ads</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4-Product Dayparting Schedules Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+          <!-- Hair Oil Schedule Card -->
+          <div class="bg-slate-950/80 p-3 rounded-xl border border-emerald-900/40 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-emerald-300 truncate">🌿 Hair Oil (AI Video)</span>
+              <span class="bg-emerald-950 text-emerald-300 font-mono text-[10px] px-1.5 py-0.2 rounded border border-emerald-800 font-bold">₹1,000/d</span>
+            </div>
+            <div class="text-[11px] text-slate-400">Stock: <strong class="text-white">380 units</strong> &bull; 1 AI Video</div>
+            <div class="space-y-1 text-[10px] font-mono bg-slate-900/80 p-2 rounded-lg border border-slate-800">
+              <div class="text-emerald-400 flex items-center justify-between">
+                <span>07:00 - 10:30 IST</span> <span>Peak Morning (35%)</span>
+              </div>
+              <div class="text-emerald-400 flex items-center justify-between">
+                <span>18:30 - 23:30 IST</span> <span>Prime Evening (65%)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Virali Thailam Schedule Card -->
+          <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-amber-300 truncate">🩹 Virali Thailam</span>
+              <span class="bg-amber-950 text-amber-300 font-mono text-[10px] px-1.5 py-0.2 rounded border border-amber-800 font-bold">₹500/d</span>
+            </div>
+            <div class="text-[11px] text-slate-400">Stock: <strong class="text-white">99 units</strong> &bull; Ortho Joint</div>
+            <div class="space-y-1 text-[10px] font-mono bg-slate-900/80 p-2 rounded-lg border border-slate-800">
+              <div class="text-amber-400 flex items-center justify-between">
+                <span>06:30 - 09:30 IST</span> <span>Morning Care (40%)</span>
+              </div>
+              <div class="text-amber-400 flex items-center justify-between">
+                <span>20:00 - 23:00 IST</span> <span>Night Relief (60%)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ayurgold Facepack Schedule Card -->
+          <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sky-300 truncate">✨ Ayurgold Face Pack</span>
+              <span class="bg-sky-950 text-sky-300 font-mono text-[10px] px-1.5 py-0.2 rounded border border-sky-800 font-bold">₹500/d</span>
+            </div>
+            <div class="text-[11px] text-slate-400">Stock: <strong class="text-white">96 units</strong> &bull; Face Glow</div>
+            <div class="space-y-1 text-[10px] font-mono bg-slate-900/80 p-2 rounded-lg border border-slate-800">
+              <div class="text-sky-400 flex items-center justify-between">
+                <span>12:30 - 15:30 IST</span> <span>Lunch Browsing (40%)</span>
+              </div>
+              <div class="text-sky-400 flex items-center justify-between">
+                <span>19:30 - 23:30 IST</span> <span>Late Prime (60%)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Health Mix Schedule Card -->
+          <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-rose-300 truncate">🌾 Health Mix with Nuts</span>
+              <span class="bg-rose-950 text-rose-300 font-mono text-[10px] px-1.5 py-0.2 rounded border border-rose-800 font-bold">₹500/d</span>
+            </div>
+            <div class="text-[11px] text-slate-400">Stock: <strong class="text-white">99 units</strong> &bull; Millets &amp; Nuts</div>
+            <div class="space-y-1 text-[10px] font-mono bg-slate-900/80 p-2 rounded-lg border border-slate-800">
+              <div class="text-rose-400 flex items-center justify-between">
+                <span>07:00 - 10:30 IST</span> <span>Breakfast Rush (50%)</span>
+              </div>
+              <div class="text-rose-400 flex items-center justify-between">
+                <span>17:00 - 20:30 IST</span> <span>Family Evening (50%)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Official Product Catalog Table (Strictly without Taxable Base & GST Breakup) -->
+      <div class="bg-[#111b21] border border-[#2a3942] rounded-2xl overflow-hidden shadow-lg">
+        <div class="p-4 border-b border-[#2a3942] flex flex-wrap items-center justify-between gap-3 bg-slate-900/60">
+          <div>
+            <div class="font-bold text-white text-sm flex items-center gap-2">
+              <i class="fa-solid fa-list-check text-emerald-400"></i>
+              <span>Active Products &amp; Inventory Table</span>
+              <span class="text-[10px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded font-mono">4 Items</span>
+            </div>
+            <div class="text-xs text-slate-400">Clean retail view configured strictly for e-commerce ad management (Taxable base &amp; GST breakup removed).</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="text-[11px] text-slate-400 font-mono">Destination: <strong class="text-emerald-400">https://smeram-naturals.in/</strong></div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="bg-slate-950 text-slate-400 uppercase font-mono text-[11px] border-b border-[#2a3942]">
+                <th class="py-3 px-4">Product</th>
+                <th class="py-3 px-3">SKU &amp; HSN</th>
+                <th class="py-3 px-3">Price (Incl. GST)</th>
+                <th class="py-3 px-3">Stock</th>
+                <th class="py-3 px-3">Category</th>
+                <th class="py-3 px-3">Status</th>
+                <th class="py-3 px-4 text-right">Actions - add/edit/delete upload photos or videos</th>
+              </tr>
+            </thead>
+            <tbody id="catalog-products-tbody" class="divide-y divide-[#2a3942]/60 text-slate-200">
+              <!-- Dynamically populated by loadCatalog() in admin.js -->
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
@@ -2857,6 +3072,39 @@
   <div id="ads-placement-preview-dialog" class="fixed inset-0 z-50 hidden">
     <div data-close class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
     <div class="absolute left-1/2 top-4 sm:top-8 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-4xl max-h-[92vh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-2xl p-5 sm:p-6 text-sm shadow-2xl space-y-4 custom-scrollbar" id="ads-placement-preview-body"></div>
+  </div>
+
+  <!-- Smeram Product Edit / Photo & Video Upload Dialog -->
+  <div id="catalog-product-dialog" class="fixed inset-0 z-50 hidden">
+    <div onclick="document.getElementById('catalog-product-dialog').classList.add('hidden')" class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+    <div class="absolute left-1/2 top-4 sm:top-8 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-2xl max-h-[92vh] overflow-y-auto bg-slate-900 border border-emerald-800/80 rounded-2xl p-6 text-sm shadow-2xl space-y-4 custom-scrollbar relative z-10" id="catalog-product-dialog-body">
+      <!-- Dynamically filled by openProductModal() -->
+    </div>
+  </div>
+
+  <!-- Smeram Naturals Hair Oil - AI Video Ad Creative (9:16 Vertical) Preview Modal -->
+  <div id="catalog-ai-video-dialog" class="fixed inset-0 z-50 hidden">
+    <div onclick="document.getElementById('catalog-ai-video-dialog').classList.add('hidden')" class="absolute inset-0 bg-black/80 backdrop-blur-md"></div>
+    <div class="absolute left-1/2 top-2 sm:top-6 -translate-x-1/2 w-[calc(100%-1.5rem)] max-w-md max-h-[96vh] overflow-y-auto bg-slate-950 border border-emerald-500/60 rounded-3xl p-4 shadow-2xl relative z-10 space-y-3">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <span class="w-3 h-3 rounded-full bg-rose-500 animate-pulse"></span>
+          <span class="font-black text-white text-xs uppercase tracking-wider">AI Video Ad &bull; 9:16 Vertical Preview</span>
+        </div>
+        <button onclick="document.getElementById('catalog-ai-video-dialog').classList.add('hidden')" class="text-slate-400 hover:text-white text-base px-2 py-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="rounded-2xl overflow-hidden border border-emerald-900/60 shadow-inner">
+        <iframe src="/img/smeram/video-hair-oil-preview.html" class="w-full h-[620px] border-0 rounded-2xl" id="ai-video-iframe"></iframe>
+      </div>
+      <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1">
+        <span>Target: Female 18-40 (India)</span>
+        <a href="https://smeram-naturals.in/product/hair-oil" target="_blank" class="text-emerald-400 font-bold hover:underline flex items-center gap-1">
+          <span>Order Page Link</span> <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
+        </a>
+      </div>
+    </div>
   </div>
 
   <script src="/editor.js"></script>

@@ -142,19 +142,32 @@ app.post('/api/webhooks/gsheets', async (req, res) => {
 
 // Pillar 4: Meta Commerce Manager XML & JSON Product Feeds
 app.get('/api/catalog/products.xml', (req, res) => {
+  const tenantId = req.query.tenant || req.tenantId || (req.get('host')?.includes('smeram') ? 'smeram' : 'smeram');
   const baseUrl = `${req.protocol}://${req.get('host')}`;
-  res.type('application/xml').send(catalog.generateMetaCatalogXml({ baseUrl }));
+  res.type('application/xml').send(catalog.generateMetaCatalogXml({ baseUrl, tenantId }));
 });
 
 app.get('/api/catalog/products.json', (req, res) => {
+  const tenantId = req.query.tenant || req.tenantId || (req.get('host')?.includes('smeram') ? 'smeram' : 'smeram');
   const baseUrl = `${req.protocol}://${req.get('host')}`;
-  res.json(catalog.generateMetaCatalogJson({ baseUrl }));
+  res.json(catalog.generateMetaCatalogJson({ baseUrl, tenantId }));
 });
 
 app.get('/api/catalog/products', (req, res) => {
-  const baseUrl = `${req.protocol}://${req.get('host')}`;
-  res.json(catalog.generateMetaCatalogJson({ baseUrl }));
+  const tenantId = req.query.tenant || req.tenantId || 'smeram';
+  res.json({
+    tenantId,
+    products: catalog.getCatalogItems(tenantId),
+  });
 });
+
+admin.get('/catalog/products', handle((req) => {
+  const tenantId = req.query.tenant || req.tenantId || 'smeram';
+  return {
+    tenantId,
+    products: catalog.getCatalogItems(tenantId),
+  };
+}));
 
 // ---------- Roadmap v0.9.0 Core APIs ----------
 // 1. Multi-Tenant SaaS Metering & Billing Engine API
@@ -793,7 +806,7 @@ async function loadAdPlans(tenantId = 'rta') {
   const key = `ad_plans_${tenantId}`;
   const saved = (await settings.getValue(key, null)) || (tenantId === 'rta' ? (await settings.getValue('ad_plans', {})) : {});
   const tenantDefaults = ads.getTenantPlans(tenantId);
-  const streamOrder = isMetaOnly ? ['CATALOG', 'REELS', 'LEADS'] : config.STREAM_ORDER;
+  const streamOrder = isMetaOnly ? ['HAIR_OIL', 'ORTHO_OIL', 'FACE_PACK', 'HEALTH_MIX'] : config.STREAM_ORDER;
   return Object.fromEntries(streamOrder.map((code) => [code, { ...tenantDefaults[code], ...(saved[code] || {}) }]));
 }
 
@@ -805,12 +818,66 @@ admin.get(
     const plans = await loadAdPlans(tenantId);
     const defaults = ads.getTenantPlans(tenantId);
     const streams = {};
-    const streamOrder = isMetaOnly ? ['CATALOG', 'REELS', 'LEADS'] : config.STREAM_ORDER;
+    const streamOrder = isMetaOnly ? ['HAIR_OIL', 'ORTHO_OIL', 'FACE_PACK', 'HEALTH_MIX'] : config.STREAM_ORDER;
 
     if (isMetaOnly) {
-      streams.CATALOG = { name: 'Smeram Festive Silk Sarees', program: 'D2C Silk Sarees', prefilledMessage: '', nextWebinar: 'N/A (Direct Meta Traffic)', adDestination: 'website' };
-      streams.REELS = { name: 'Designer Kurtis Reels Virality', program: 'Instagram Viral Reels', prefilledMessage: '', nextWebinar: 'N/A (Instagram Traffic)', adDestination: 'instagram_profile' };
-      streams.LEADS = { name: 'Boutique Wholesale & Reseller Program', program: 'B2B Wholesale Inquiries', prefilledMessage: '', nextWebinar: 'N/A (Meta Instant Form)', adDestination: 'instant_lead_form' };
+      streams.HAIR_OIL = {
+        name: 'Smeram Naturals Hair Oil (AI Video)',
+        program: 'Hair Care Oil (D2C)',
+        sku: 'SN-HO-101',
+        price: 349,
+        mrp: 353,
+        stock: 380,
+        prefilledMessage: '',
+        nextWebinar: 'N/A (Direct Meta Traffic)',
+        adDestination: 'website',
+        destinationUrl: 'https://smeram-naturals.in/product/hair-oil',
+        posterUrl: '/img/smeram/product-hair-oil.jpg',
+        creativeType: 'AI_VIDEO',
+        dailyBudget: 1000
+      };
+      streams.ORTHO_OIL = {
+        name: 'Virali Thailam Ortho Joint Pain Oil',
+        program: 'Joint Pain & Orthocare',
+        sku: 'SN-JPO-101',
+        price: 379,
+        mrp: 450,
+        stock: 99,
+        prefilledMessage: '',
+        nextWebinar: 'N/A (Direct Meta Traffic)',
+        adDestination: 'website',
+        destinationUrl: 'https://smeram-naturals.in/product/virali-thailam',
+        posterUrl: '/img/smeram/product-virali-thailam.jpg',
+        dailyBudget: 500
+      };
+      streams.FACE_PACK = {
+        name: 'Ayurgold Face Pack',
+        program: 'Ayurgold Face Care',
+        sku: 'SN-FP-101',
+        price: 349,
+        mrp: 499,
+        stock: 96,
+        prefilledMessage: '',
+        nextWebinar: 'N/A (Direct Meta Traffic)',
+        adDestination: 'website',
+        destinationUrl: 'https://smeram-naturals.in/product/ayurgold-facepack',
+        posterUrl: '/img/smeram/product-ayurgold-facepack.jpg',
+        dailyBudget: 500
+      };
+      streams.HEALTH_MIX = {
+        name: 'Health Mix with Nuts (450g)',
+        program: 'Health Foods',
+        sku: 'SN-HM-101',
+        price: 378,
+        mrp: 564,
+        stock: 99,
+        prefilledMessage: '',
+        nextWebinar: 'N/A (Direct Meta Traffic)',
+        adDestination: 'website',
+        destinationUrl: 'https://smeram-naturals.in/product/health-mix',
+        posterUrl: '/img/smeram/product-health-mix.jpg',
+        dailyBudget: 500
+      };
     } else {
       for (const code of config.STREAM_ORDER) {
         const s = config.STREAMS[code];
