@@ -35,8 +35,9 @@ const campaignBuilder = require('./lib/campaign-builder');
 const targetingEngine = require('./lib/targeting-engine');
 const schedulingApprovals = require('./lib/scheduling-approvals');
 const leadsflowCrm = require('./lib/leadsflow-crm');
+const optimizer = require('./lib/algorithmic-optimizer');
 
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 const getAdminToken = () => process.env.ADMIN_TOKEN || '';
 const AISENSY_WEBHOOK_SECRET = process.env.AISENSY_WEBHOOK_SECRET || '';
 const PAYMENT_WEBHOOK_SECRET = process.env.PAYMENT_WEBHOOK_SECRET || '';
@@ -294,6 +295,12 @@ app.post('/api/leadsflow/capture', handle((req) => leadsflowCrm.captureLead(req.
 app.put('/api/leadsflow/leads/:id/stage', handle((req) => leadsflowCrm.updateLeadStage(req.params.id, req.body.stage, req.body || {})));
 app.get('/api/leadsflow/reps', handle(() => leadsflowCrm.listSalesReps()));
 app.get('/api/leadsflow/pipeline-summary', handle((req) => leadsflowCrm.getPipelineSummary(req.query.tenantId || req.tenantId || 'all')));
+
+// v1.5.0 Algorithmic Campaign Optimizer & Performance Copilot (No AI)
+app.get('/api/optimizer/health-score', handle((req) => optimizer.calculateCampaignHealthScore(req.query || {})));
+app.post('/api/optimizer/generate-copy-templates', handle((req) => optimizer.generateCopyTemplates(req.body.productKey, req.body.frameworks)));
+app.post('/api/optimizer/rebalance-budget', handle((req) => optimizer.rebalanceBudgetsAlgorithmically(req.body.adsets)));
+app.get('/api/optimizer/roas-prediction', handle((req) => optimizer.predictRoasAndPacing(req.query || {})));
 
 // Programs and next webinar dates for the landing page.
 app.get(
