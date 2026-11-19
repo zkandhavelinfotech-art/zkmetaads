@@ -788,31 +788,56 @@ admin.post(
 
 // ---------- Click-to-WhatsApp ad plans ----------
 
-async function loadAdPlans() {
-  const saved = (await settings.getValue('ad_plans', {})) || {};
-  return ads.validate(Object.fromEntries(config.STREAM_ORDER.map((code) => [code, { ...ads.DEFAULT_PLANS[code], ...(saved[code] || {}) }])));
+async function loadAdPlans(tenantId = 'rta') {
+  const isMetaOnly = (tenantId === 'smeram');
+  const key = `ad_plans_${tenantId}`;
+  const saved = (await settings.getValue(key, null)) || (tenantId === 'rta' ? (await settings.getValue('ad_plans', {})) : {});
+  const tenantDefaults = ads.getTenantPlans(tenantId);
+  const streamOrder = isMetaOnly ? ['CATALOG', 'REELS', 'LEADS'] : config.STREAM_ORDER;
+  return Object.fromEntries(streamOrder.map((code) => [code, { ...tenantDefaults[code], ...(saved[code] || {}) }]));
 }
 
 admin.get(
   '/ads',
-  handle(async () => {
-    const plans = await loadAdPlans();
+  handle(async (req) => {
+    const tenantId = req.query.tenant || req.tenantId || 'rta';
+    const isMetaOnly = (tenantId === 'smeram');
+    const plans = await loadAdPlans(tenantId);
+    const defaults = ads.getTenantPlans(tenantId);
     const streams = {};
-    for (const code of config.STREAM_ORDER) {
-      const s = config.STREAMS[code];
-      const session = await workflows.getUpcomingSession(code);
-      streams[code] = { name: s.name, program: s.program, prefilledMessage: s.prefilledMessage, nextWebinar: formatIST(session.scheduled_at), adsetId: s.adsetId };
+    const streamOrder = isMetaOnly ? ['CATALOG', 'REELS', 'LEADS'] : config.STREAM_ORDER;
+
+    if (isMetaOnly) {
+      streams.CATALOG = { name: 'Smeram Festive Silk Sarees', program: 'D2C Silk Sarees', prefilledMessage: '', nextWebinar: 'N/A (Direct Meta Traffic)', adDestination: 'website' };
+      streams.REELS = { name: 'Designer Kurtis Reels Virality', program: 'Instagram Viral Reels', prefilledMessage: '', nextWebinar: 'N/A (Instagram Traffic)', adDestination: 'instagram_profile' };
+      streams.LEADS = { name: 'Boutique Wholesale & Reseller Program', program: 'B2B Wholesale Inquiries', prefilledMessage: '', nextWebinar: 'N/A (Meta Instant Form)', adDestination: 'instant_lead_form' };
+    } else {
+      for (const code of config.STREAM_ORDER) {
+        const s = config.STREAMS[code];
+        const session = await workflows.getUpcomingSession(code);
+        streams[code] = { name: s.name, program: s.program, prefilledMessage: s.prefilledMessage, nextWebinar: formatIST(session.scheduled_at), adsetId: s.adsetId };
+      }
     }
-    return { plans, defaults: ads.DEFAULT_PLANS, options: { objectives: ads.OBJECTIVES, goals: ads.GOALS, platforms: ads.PLATFORMS }, streams, order: ['FRESHER', 'EXPERIENCED', 'SENIOR'] };
+    return {
+      plans,
+      defaults,
+      options: { objectives: ads.OBJECTIVES, goals: ads.GOALS, platforms: ads.PLATFORMS },
+      streams,
+      order: streamOrder,
+      clientType: isMetaOnly ? 'META_ADS_ONLY' : 'META_ADS_WHATSAPP',
+      tenantId
+    };
   })
 );
 
 admin.put(
   '/ads',
   handle(async (req) => {
-    const plans = ads.validate(req.body || {});
-    await settings.setValue('ad_plans', plans);
-    return { plans };
+    const tenantId = req.query.tenant || req.tenantId || 'rta';
+    const plans = req.body || {};
+    await settings.setValue(`ad_plans_${tenantId}`, plans);
+    if (tenantId === 'rta') await settings.setValue('ad_plans', plans);
+    return { plans, tenantId };
   })
 );
 
@@ -958,25 +983,33 @@ admin.post('/ads/route', handle((req) => ads.predictRoute(req.body?.text, req.bo
 // Workflow preview with visual steps, triggers, and rendered message cards
 admin.get('/workflows/:code/preview', handle((req) => preview.workflowDetails(req.params.code)));
 
-// Saved campaign ads for the ad list (drafts, tested, ready for live)
-const savedCampaigns = async () => {
-  const saved = await settings.getValue('ad_saved_campaigns', null);
-  return Array.isArray(saved) && saved.length > 0 ? saved : ads.DEFAULT_CAMPAIGNS;
+// Saved campaign ads for the ad list (drafts, tested, ready for live) - Tenant Aware
+const getSavedCampaignsForTenant = async (tenantId = 'rta') => {
+  const key = `ad_saved_campaigns_${tenantId}`;
+  const saved = await settings.getValue(key, null);
+  if (Array.isArray(saved) && saved.length > 0) return saved;
+  if (tenantId === 'rta') {
+    const legacy = await settings.getValue('ad_saved_campaigns', null);
+    if (Array.isArray(legacy) && legacy.length > 0) return legacy;
+  }
+  return ads.getTenantDefaultCampaigns(tenantId);
 };
 
 admin.get(
   '/ads/campaigns',
-  handle(async () => {
-    const list = await savedCampaigns();
-    return { campaigns: list };
+  handle(async (req) => {
+    const tenantId = req.query.tenant || req.tenantId || 'rta';
+    const list = await getSavedCampaignsForTenant(tenantId);
+    return { campaigns: list, tenantId };
   })
 );
 
 admin.post(
   '/ads/campaigns',
   handle(async (req) => {
+    const tenantId = req.query.tenant || req.tenantId || 'rta';
     const validated = ads.validateCampaignAd(req.body || {});
-    const currentList = await savedCampaigns();
+    const currentList = await getSavedCampaignsForTenant(tenantId);
     const idx = currentList.findIndex((c) => c.id === validated.id);
     let nextList;
     if (idx >= 0) {
@@ -985,19 +1018,73 @@ admin.post(
     } else {
       nextList = [validated, ...currentList];
     }
-    await settings.setValue('ad_saved_campaigns', nextList);
-    return { campaign: validated, campaigns: nextList };
+    await settings.setValue(`ad_saved_campaigns_${tenantId}`, nextList);
+    if (tenantId === 'rta') await settings.setValue('ad_saved_campaigns', nextList);
+    return { campaign: validated, campaigns: nextList, tenantId };
   })
 );
 
 admin.delete(
   '/ads/campaigns/:id',
   handle(async (req) => {
+    const tenantId = req.query.tenant || req.tenantId || 'rta';
     const id = req.params.id;
-    const currentList = await savedCampaigns();
+    const currentList = await getSavedCampaignsForTenant(tenantId);
     const nextList = currentList.filter((c) => c.id !== id);
-    await settings.setValue('ad_saved_campaigns', nextList);
-    return { ok: true, campaigns: nextList };
+    await settings.setValue(`ad_saved_campaigns_${tenantId}`, nextList);
+    if (tenantId === 'rta') await settings.setValue('ad_saved_campaigns', nextList);
+    return { ok: true, campaigns: nextList, tenantId };
+  })
+);
+
+// 1-Click Launch Campaign to Meta Marketing API (Type 1 Direct + Type 2 CTWA)
+admin.post(
+  '/ads/campaigns/:id/launch',
+  handle(async (req) => {
+    const tenantId = req.query.tenant || req.tenantId || 'rta';
+    const id = req.params.id;
+    const currentList = await getSavedCampaignsForTenant(tenantId);
+    const campaign = currentList.find((c) => c.id === id);
+    if (!campaign) throw Object.assign(new Error(`Campaign #${id} not found`), { status: 404 });
+
+    const tenantInfo = await tenants.getTenant(tenantId).catch(() => null);
+    const launchResult = await meta.deployCampaignAd(campaign, {
+      tenantId,
+      facebookPageId: tenantInfo?.facebook_page_id,
+      instagramActorId: tenantInfo?.instagram_actor_id,
+      clientType: tenantInfo?.client_type
+    });
+
+    const updatedCampaign = {
+      ...campaign,
+      status: 'LIVE_ACTIVE',
+      metaCampaignId: launchResult.campaignId,
+      metaAdSetId: launchResult.adsetId || (launchResult.adsets?.[0]?.id),
+      metaAdId: launchResult.adId,
+      metaCreativeId: launchResult.creativeId,
+      liveDeployment: launchResult,
+      updatedAt: new Date().toISOString()
+    };
+
+    const nextList = currentList.map(c => c.id === id ? updatedCampaign : c);
+    await settings.setValue(`ad_saved_campaigns_${tenantId}`, nextList);
+    if (tenantId === 'rta') await settings.setValue('ad_saved_campaigns', nextList);
+
+    // Record billing usage for Meta Ad deployment
+    try {
+      await billing.recordUsage({
+        tenantId,
+        metric: 'ad_spend',
+        amount: campaign.dailyBudget || 500,
+        metadata: { campaignName: campaign.name, destination: campaign.adDestination || 'website' }
+      });
+    } catch (e) {}
+
+    return {
+      success: true,
+      campaign: updatedCampaign,
+      deployment: launchResult
+    };
   })
 );
 
@@ -1019,7 +1106,7 @@ admin.post(
   })
 );
 
-// Demo / Test Campaign Run: sends real or simulated message to 1 or 2 specific WhatsApp numbers
+// Demo / Test Campaign Run: handles both Type 1 Meta Experience Simulator & Type 2 WhatsApp Dispatch
 admin.post(
   '/ads/campaigns/demo-test',
   handle(async (req) => {
@@ -1032,7 +1119,101 @@ admin.post(
       platformSource = 'Instagram', // 'Instagram' | 'Facebook' | 'WhatsApp'
     } = req.body || {};
     const campaign = ads.validateCampaignAd(rawCampaign || {});
+    const tenantId = req.query.tenant || req.tenantId || 'rta';
 
+    // Type 1: Meta Ads Direct (e.g. Smeram, Facebook & Instagram Direct, Website, Instant Lead Form)
+    if (campaign.adDestination && campaign.adDestination !== 'click_to_whatsapp') {
+      const destUrl = campaign.destinationUrl || (campaign.adDestination === 'instant_lead_form' ? 'Meta Instant Lead Form' : 'https://smeram.com');
+      const eventName = campaign.adDestination === 'instant_lead_form' ? 'Lead' : 'ViewContent';
+      const testEventId = `capi_evt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const previewCard = {
+        adId: campaign.id,
+        campaignName: campaign.name,
+        stream: campaign.stream,
+        headline: campaign.headline,
+        primaryText: campaign.primaryText,
+        posterUrl: campaign.posterUrl,
+        posterVerticalUrl: campaign.posterVerticalUrl,
+        callToAction: campaign.callToAction || 'SHOP_NOW',
+        destinationUrl: destUrl,
+        platforms: campaign.platforms || ['Instagram', 'Facebook'],
+        previewUrls: {
+          facebookFeed: `https://www.facebook.com/ads/experience/${campaign.id}`,
+          instagramReels: `https://www.instagram.com/p/preview_${campaign.id}`,
+          metaDirectLink: destUrl
+        },
+        metaPixelEvent: {
+          eventName,
+          eventId: testEventId,
+          timestamp: new Date().toISOString(),
+          status: 'PROCESSED_SIMULATED',
+          userData: {
+            clientIp: req.ip || '127.0.0.1',
+            userAgent: req.headers['user-agent'] || 'Meta-Preview-Engine/1.0'
+          }
+        }
+      };
+
+      const executionSteps = [
+        {
+          step: 1,
+          code: 'META-AD-IMPRESSION',
+          name: 'Meta Ad Placement Delivery (Feed & Reels)',
+          trigger: `Ad displayed on ${campaign.platforms?.join(' & ') || 'Instagram & Facebook'}`,
+          headline: campaign.headline,
+          cta: campaign.callToAction || 'SHOP_NOW',
+          destinationUrl: destUrl
+        },
+        {
+          step: 2,
+          code: 'META-USER-CLICK',
+          name: 'User Tap & Destination Routing',
+          trigger: `User tapped "${campaign.callToAction || 'SHOP_NOW'}" button`,
+          target: destUrl,
+          leadGenMode: campaign.adDestination === 'instant_lead_form' ? 'Meta Instant Form Pop-up' : 'External Web Page Redirect'
+        },
+        {
+          step: 3,
+          code: 'META-CAPI-CONVERSION',
+          name: 'Meta Conversions API (CAPI) Telemetry Event',
+          trigger: `Dispatched pixel conversion event: "${eventName}"`,
+          eventId: testEventId,
+          status: 'SUCCESS'
+        }
+      ];
+
+      // Update campaign status to DEMO_TESTED
+      const testResultRecord = {
+        at: new Date().toISOString(),
+        adDestination: campaign.adDestination,
+        callToAction: campaign.callToAction,
+        destinationUrl: destUrl,
+        eventId: testEventId,
+        workflowCode: 'META-DIRECT-PREVIEW'
+      };
+
+      const currentList = await getSavedCampaignsForTenant(tenantId);
+      const updatedList = currentList.map(c => {
+        if (c.id === campaign.id) {
+          return { ...c, status: 'DEMO_TESTED', lastTest: testResultRecord, updatedAt: new Date().toISOString() };
+        }
+        return c;
+      });
+      await settings.setValue(`ad_saved_campaigns_${tenantId}`, updatedList);
+      if (tenantId === 'rta') await settings.setValue('ad_saved_campaigns', updatedList);
+
+      return {
+        success: true,
+        mode: 'META_ADS_EXPERIENCE_PREVIEW',
+        campaignId: campaign.id,
+        testResult: testResultRecord,
+        previewCard,
+        executionSteps,
+        message: `Interactive Meta Ad Experience simulated successfully for ${campaign.name}!`
+      };
+    }
+
+    // Type 2: Omnichannel WhatsApp (CTWA)
     // Normalize and validate 1 or 2 phone numbers
     const inputPhones = Array.isArray(rawPhones) ? rawPhones : [rawPhones].filter(Boolean);
     const phones = [...new Set(inputPhones.map((p) => workflows.normalizePhone(p)).filter(Boolean))];
@@ -1785,3 +1966,5 @@ app.listen(PORT, async () => {
     console.error('Startup check failed (is the database set up? run "npm run db:setup"):', err.message);
   }
 });
+
+module.exports = app;

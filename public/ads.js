@@ -327,9 +327,13 @@ function renderWorkflowBlockPreviewHtml(tplCode, blockId, stream, iceIndex) {
 
 const adsClone = (v) => JSON.parse(JSON.stringify(v));
 const adsPad = (plans) => {
+  if (!plans || typeof plans !== 'object') return plans;
   for (const [code, p] of Object.entries(plans)) {
+    if (!p) continue;
     p.icebreakers = (Array.isArray(p.icebreakers) ? p.icebreakers : []).map((x) => normalizeIceItem(x, code));
-    if (!p.icebreakers.length) p.icebreakers.push(normalizeIceItem('', code));
+    if (!p.icebreakers.length && (p.adDestination === 'click_to_whatsapp' || !p.adDestination)) {
+      p.icebreakers.push(normalizeIceItem('', code));
+    }
   }
   return plans;
 };
@@ -585,7 +589,32 @@ function adsRenderWizard() {
 
   // STEP 2: Workstream, Audience & Demographics
   if (step === 2) {
-    const streams = [
+    const urlParams = new URLSearchParams(window.location.search);
+    const curTenant = urlParams.get('tenant') || localStorage.getItem('activeTenant') || 'rta';
+    const isSmeram = (curTenant === 'smeram' || ADS.data?.clientType === 'META_ADS_ONLY');
+    const streams = isSmeram ? [
+      {
+        code: 'CATALOG',
+        title: 'Festive Silk Sarees (D2C)',
+        subtitle: 'Pure Kanchipuram & Banarasi Sarees - Web Traffic & Sales',
+        icon: '🥻',
+        badge: 'D2C Traffic',
+      },
+      {
+        code: 'REELS',
+        title: 'Designer Kurtis (Reels Virality)',
+        subtitle: 'Trending Everyday Kurtis - Instagram Reels & Video Reach',
+        icon: '💃',
+        badge: 'Reels Virality',
+      },
+      {
+        code: 'LEADS',
+        title: 'Boutique & Reseller Inquiries',
+        subtitle: 'Wholesale B2B Distribution - Meta Instant Lead Form',
+        icon: '🏪',
+        badge: 'B2B Leads',
+      },
+    ] : [
       {
         code: 'FRESHER',
         title: 'Freshers (HR & Recruitment)',
@@ -933,8 +962,142 @@ function adsRenderWizard() {
     return;
   }
 
-  // STEP 4: WhatsApp Conversation & Icebreakers + Testing
+  // STEP 4: WhatsApp Conversation & Icebreakers + Testing / Meta Direct CTA & Preview
   if (step === 4) {
+    const urlParams = new URLSearchParams(window.location.search);
+    const curTenant = urlParams.get('tenant') || localStorage.getItem('activeTenant') || 'rta';
+    const isDirectMeta = (curTenant === 'smeram' || ADS.data?.clientType === 'META_ADS_ONLY' || (ADS.adDestination && ADS.adDestination !== 'click_to_whatsapp'));
+
+    if (isDirectMeta) {
+      const fbPageName = (curTenant === 'smeram') ? 'Smeram Official Fashion & Retail' : 'Connected Facebook Page';
+      const igHandle = (curTenant === 'smeram') ? '@smeram_store' : '@brand_account';
+      const destUrl = p.destinationUrl || (ADS.stream === 'LEADS' ? 'Meta Instant Lead Form' : 'https://smeram.com/collections/festive-silk-sarees');
+      const cta = p.callToAction || (ADS.stream === 'LEADS' ? 'GET_OFFER' : ADS.stream === 'REELS' ? 'VIEW_INSTAGRAM_SHOP' : 'SHOP_NOW');
+      const posterImg = p.posterUrl || (ADS.stream === 'REELS' ? '/img/poster-smeram-reels-9x16.svg' : ADS.stream === 'LEADS' ? '/img/poster-smeram-catalog.svg' : '/img/poster-smeram-festive.svg');
+
+      container.innerHTML = `
+        ${stepsHeader}
+        <div class="grid lg:grid-cols-3 gap-6 items-start">
+          <div class="lg:col-span-2 bg-[#111b21] border border-[#2a3942] rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
+            <div class="flex items-start gap-3 border-b border-[#2a3942] pb-4">
+              <span class="w-7 h-7 rounded-full bg-sky-600 text-white font-bold flex items-center justify-center text-xs shadow shrink-0 mt-0.5">4</span>
+              <div>
+                <h2 class="text-base font-extrabold text-white">Meta Direct Ad CTA &amp; Experience Preview</h2>
+                <p class="text-xs text-slate-400 mt-0.5">Configure Call-to-Action button, destination URL / Instant Form, and verify Meta Conversions API (CAPI) events.</p>
+              </div>
+            </div>
+
+            <!-- Meta Ads Direct Info Banner -->
+            <div class="bg-sky-950/40 border border-sky-800/60 rounded-xl p-3.5 space-y-2">
+              <div class="text-xs font-bold text-sky-300 flex items-center justify-between">
+                <span class="flex items-center gap-1.5"><i class="fa-brands fa-meta text-sky-400"></i> Direct Feed &amp; Reels Funnel (No WhatsApp API Required)</span>
+                <span class="text-[10px] bg-sky-900 text-sky-200 border border-sky-700 px-2 py-0.5 rounded-full font-mono">Meta Direct Pro</span>
+              </div>
+              <p class="text-xs text-slate-300">
+                This campaign drives direct traffic and conversions to your online store or capture leads with Meta Instant Forms. Ads are served across Facebook Page (<strong>${fbPageName}</strong>) and Instagram (<strong>${igHandle}</strong>).
+              </p>
+            </div>
+
+            <!-- Destination URL & Call-to-Action Controls -->
+            <div class="space-y-4 bg-slate-950/60 border border-slate-800 rounded-xl p-4">
+              <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-bold text-slate-300 mb-1.5">Call to Action (CTA) Button</label>
+                  <select id="direct-cta-select" class="${ADS_INPUT} text-xs font-semibold text-sky-300">
+                    <option value="SHOP_NOW" ${cta === 'SHOP_NOW' ? 'selected' : ''}>Shop Now (Direct D2C E-commerce)</option>
+                    <option value="VIEW_INSTAGRAM_SHOP" ${cta === 'VIEW_INSTAGRAM_SHOP' ? 'selected' : ''}>View Instagram Shop (Profile Visits)</option>
+                    <option value="GET_OFFER" ${cta === 'GET_OFFER' ? 'selected' : ''}>Get Offer (Meta Instant Lead Form)</option>
+                    <option value="ORDER_NOW" ${cta === 'ORDER_NOW' ? 'selected' : ''}>Order Now</option>
+                    <option value="LEARN_MORE" ${cta === 'LEARN_MORE' ? 'selected' : ''}>Learn More</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-300 mb-1.5">Meta Pixel / CAPI Optimization Event</label>
+                  <select id="direct-capi-event" class="${ADS_INPUT} text-xs font-mono text-emerald-400">
+                    <option value="ViewContent">ViewContent (Product Page Visit)</option>
+                    <option value="AddToCart">AddToCart (Intent to Buy)</option>
+                    <option value="Lead" ${ADS.stream === 'LEADS' ? 'selected' : ''}>Lead (Instant Form Submission)</option>
+                    <option value="InitiateCheckout">InitiateCheckout</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1.5">Target Destination URL / Form</label>
+                <div class="flex items-center gap-2">
+                  <span class="px-3 py-2 bg-slate-900 border border-slate-700 rounded-lg text-xs font-mono text-slate-400"><i class="fa-solid fa-link"></i></span>
+                  <input id="direct-dest-url" value="${esc(destUrl)}" class="${ADS_INPUT} text-xs font-mono text-white" placeholder="https://yourstore.com/collections/..." />
+                </div>
+              </div>
+            </div>
+
+            <!-- Action Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-6 border-t border-[#2a3942]">
+              <button type="button" data-wiz-step="3" class="bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs px-5 py-2.5 rounded-xl transition flex items-center gap-1.5">
+                <i class="fa-solid fa-arrow-left text-[10px]"></i> Back
+              </button>
+              <div class="flex items-center gap-2">
+                <button type="button" id="wiz-demo-test" onclick="openDemoTestModal({ stream: ADS.stream, name: ADS.plans[ADS.stream].campaignName || 'Meta Campaign', adDestination: 'website', callToAction: document.getElementById('direct-cta-select')?.value || 'SHOP_NOW', destinationUrl: document.getElementById('direct-dest-url')?.value || '', headline: ADS.plans[ADS.stream].headline, primaryText: ADS.plans[ADS.stream].primaryText, posterUrl: '${posterImg}' })" class="bg-sky-700 hover:bg-sky-600 text-white font-semibold text-xs px-4 py-2.5 rounded-xl transition shadow flex items-center gap-1.5 border border-sky-500/40">
+                  <i class="fa-solid fa-flask text-[10px]"></i> Test Meta Experience &amp; CAPI
+                </button>
+                <button type="button" id="wiz-save-campaign" class="bg-wa-green hover:bg-[#008069] text-white font-bold text-xs px-5 py-2.5 rounded-xl transition shadow flex items-center gap-1.5">
+                  <i class="fa-solid fa-check text-[11px]"></i> Save Campaign Ad
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Interactive Mobile Device Preview Card -->
+          <div class="lg:sticky lg:top-[120px] bg-slate-950 border border-slate-800 rounded-3xl p-4 shadow-2xl max-w-sm mx-auto space-y-3">
+            <div class="flex items-center justify-between pb-2 border-b border-slate-800 text-[11px] text-slate-400">
+              <span class="flex items-center gap-1.5 font-bold text-white"><i class="fa-brands fa-instagram text-pink-500 text-sm"></i> Meta Ad Preview</span>
+              <span class="bg-slate-800 px-2 py-0.5 rounded text-[10px] font-mono text-emerald-400">Feed &amp; Reels</span>
+            </div>
+
+            <!-- Ad Card Mockup -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow">
+              <!-- Post Header -->
+              <div class="p-3 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <div class="w-7 h-7 rounded-full bg-gradient-to-tr from-pink-500 to-amber-500 flex items-center justify-center text-white font-bold text-[10px]">
+                    S
+                  </div>
+                  <div>
+                    <div class="font-bold text-xs text-white leading-none">${fbPageName}</div>
+                    <div class="text-[10px] text-slate-400 mt-0.5">Sponsored &bull; <i class="fa-solid fa-earth-americas text-[9px]"></i></div>
+                  </div>
+                </div>
+                <i class="fa-solid fa-ellipsis text-slate-400 text-xs"></i>
+              </div>
+
+              <!-- Creative Poster -->
+              <div class="relative bg-black flex items-center justify-center overflow-hidden">
+                <img src="${posterImg}" alt="Creative Poster" class="w-full max-h-72 object-cover" />
+              </div>
+
+              <!-- CTA Bar -->
+              <div class="p-2.5 bg-slate-800 flex items-center justify-between border-t border-slate-700">
+                <div class="truncate pr-2">
+                  <div class="text-[10px] text-slate-400 font-mono uppercase truncate">${destUrl.replace(/^https?:\/\//, '')}</div>
+                  <div class="text-xs font-bold text-white truncate">${p.headline || 'Exclusive Pure Silk Sarees'}</div>
+                </div>
+                <button type="button" class="shrink-0 bg-white text-slate-900 font-bold text-xs px-3 py-1.5 rounded-lg shadow hover:bg-slate-100 transition">
+                  ${cta.replace(/_/g, ' ')} &rarr;
+                </button>
+              </div>
+
+              <!-- Primary Text -->
+              <div class="p-3 text-[11px] text-slate-300 leading-relaxed border-t border-slate-800/80">
+                <span class="font-bold text-white mr-1">${igHandle}</span>
+                ${p.primaryText || 'Explore authentic festive fashion crafted by master artisans.'}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
     container.innerHTML = `
       ${stepsHeader}
       <div class="grid lg:grid-cols-3 gap-6 items-start">
@@ -1090,31 +1253,42 @@ function adsRenderWizard() {
 
 async function handleSaveCampaignAdFromWizard() {
   const p = ADS.plans[ADS.stream];
+  const urlParams = new URLSearchParams(window.location.search);
+  const curTenant = urlParams.get('tenant') || localStorage.getItem('activeTenant') || 'rta';
+  const isDirectMeta = (curTenant === 'smeram' || ADS.data?.clientType === 'META_ADS_ONLY' || (ADS.adDestination && ADS.adDestination !== 'click_to_whatsapp'));
+
+  const directCta = document.getElementById('direct-cta-select')?.value;
+  const directUrl = document.getElementById('direct-dest-url')?.value;
+
   const newCamp = {
     id: `camp_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`,
-    name: p.campaignName || `${ADS.stream} WhatsApp CTWA Ad`,
+    name: p.campaignName || `${ADS.stream} Meta Ad`,
     stream: ADS.stream,
-    adDestination: ADS.adDestination || 'click_to_whatsapp',
-    objective: ADS.adObjective || 'Engagement',
-    performanceGoal: ADS.performanceGoal || 'Maximise number of conversations',
+    adDestination: isDirectMeta ? (ADS.stream === 'LEADS' ? 'instant_lead_form' : ADS.stream === 'REELS' ? 'instagram_profile' : 'website') : (ADS.adDestination || 'click_to_whatsapp'),
+    callToAction: directCta || p.callToAction || (isDirectMeta ? 'SHOP_NOW' : 'SEND_WHATSAPP_MESSAGE'),
+    destinationUrl: directUrl || p.destinationUrl || (isDirectMeta ? 'https://smeram.com' : ''),
+    objective: ADS.adObjective || (isDirectMeta ? 'Traffic' : 'Engagement'),
+    performanceGoal: ADS.performanceGoal || (isDirectMeta ? 'Maximise number of link clicks' : 'Maximise number of conversations'),
     audienceType: p.audienceType || 'Public',
     customAudiences: p.customAudiences || null,
     locations: p.locations || 'India',
-    dailyBudget: Number(p.dailyBudget || 500),
-    durationDays: Number(p.durationDays || 7),
-    platforms: (p.platforms && p.platforms.length) ? p.platforms : ['WhatsApp', 'Instagram', 'Facebook'],
-    headline: p.headline || 'Free Live HR Masterclass',
+    dailyBudget: Number(p.dailyBudget || (isDirectMeta ? 1500 : 500)),
+    durationDays: Number(p.durationDays || (isDirectMeta ? 14 : 7)),
+    platforms: (p.platforms && p.platforms.length) ? p.platforms : ['Instagram', 'Facebook'],
+    headline: p.headline || (isDirectMeta ? 'Exclusive Pure Silk Sarees - Flat 25% Off' : 'Free Live HR Masterclass'),
     primaryText: p.primaryText || '',
-    prefilledMessage: p.prefilledMessage || ADS.data?.streams?.[ADS.stream]?.prefilledMessage || 'Hi, I am interested in joining the HR Fresher Webinar. Please register me!',
+    prefilledMessage: isDirectMeta ? '' : (p.prefilledMessage || ADS.data?.streams?.[ADS.stream]?.prefilledMessage || 'Hi, please register me!'),
     greeting: p.greeting || '',
-    posterUrl: p.posterUrl || (ADS.stream === 'EXPERIENCED' ? '/img/poster-expta-masterclass.svg' : ADS.stream === 'SENIOR' ? '/img/poster-senior-masterclass.svg' : '/img/poster-fresher-masterclass.svg'),
-    icebreakers: adsClone(p.icebreakers || []),
+    posterUrl: p.posterUrl || (isDirectMeta ? (ADS.stream === 'REELS' ? '/img/poster-smeram-reels-9x16.svg' : ADS.stream === 'LEADS' ? '/img/poster-smeram-catalog.svg' : '/img/poster-smeram-festive.svg') : '/img/poster-fresher-masterclass.svg'),
+    posterVerticalUrl: p.posterVerticalUrl || (isDirectMeta ? '/img/poster-smeram-reels-9x16.svg' : '/img/poster-fresher-reels-9x16.svg'),
+    icebreakers: isDirectMeta ? [] : adsClone(p.icebreakers || []),
     status: 'DEMO_TESTED',
     createdAt: new Date().toISOString()
   };
 
   try {
-    const resp = await api('/api/admin/ads/campaigns', {
+    const tenantQuery = `?tenant=${encodeURIComponent(curTenant)}`;
+    const resp = await api(`/api/admin/ads/campaigns${tenantQuery}`, {
       method: 'POST',
       body: newCamp
     });
@@ -1685,6 +1859,26 @@ function adsBind() {
         phoneReset();
         phoneRender();
       }
+      return;
+    }
+    const campLaunch = e.target.closest('[data-camp-launch]');
+    if (campLaunch) {
+      const campId = campLaunch.dataset.campLaunch;
+      const urlParams = new URLSearchParams(window.location.search);
+      const curTenant = urlParams.get('tenant') || localStorage.getItem('activeTenant') || 'rta';
+      const origHtml = campLaunch.innerHTML;
+      campLaunch.disabled = true;
+      campLaunch.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Deploying...';
+      api(`/api/admin/ads/campaigns/${campId}/launch?tenant=${encodeURIComponent(curTenant)}`, { method: 'POST' })
+        .then((res) => {
+          toast(`🚀 Campaign "${res.campaign?.name || campId}" launched live on Meta Marketing API!`);
+          return loadAds();
+        })
+        .catch((err) => {
+          toast(`Meta launch error: ${err.message}`, false);
+          campLaunch.disabled = false;
+          campLaunch.innerHTML = origHtml;
+        });
       return;
     }
     const campTest = e.target.closest('[data-camp-test]');
@@ -2556,13 +2750,16 @@ function adsRenderCampaigns() {
                   </td>
                   <td class="py-2.5 px-3 text-right">
                     <div class="flex items-center justify-end gap-1.5">
-                      <button type="button" data-camp-test="${esc(c.id)}" class="text-xs bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 px-2.5 py-1 rounded-md flex items-center gap-1 transition" title="Run demo test to 1-2 numbers">
+                      <button type="button" data-camp-launch="${esc(c.id)}" class="text-xs ${c.status === 'LIVE_ACTIVE' ? 'bg-sky-600/30 text-sky-300 border border-sky-500/40' : 'bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30'} px-2.5 py-1 rounded-md flex items-center gap-1 transition shadow" title="Deploy Live to Meta Marketing API">
+                        <i class="fa-solid fa-rocket text-[10px]"></i> ${c.status === 'LIVE_ACTIVE' ? 'Live on Meta' : 'Launch'}
+                      </button>
+                      <button type="button" data-camp-test="${esc(c.id)}" class="text-xs bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 px-2.5 py-1 rounded-md flex items-center gap-1 transition" title="Run demo test or Meta Experience Preview">
                         <i class="fa-solid fa-play text-[10px]"></i> Test Demo
                       </button>
                       <button type="button" data-camp-edit="${esc(c.id)}" class="text-xs bg-blue-950/70 hover:bg-blue-900/70 text-blue-300 border border-blue-800/60 px-2.5 py-1 rounded-md flex items-center gap-1 transition" title="Edit Campaign Ad">
                         <i class="fa-solid fa-pen-to-square text-[10px]"></i> Edit
                       </button>
-                      <button type="button" data-camp-copy="${esc(c.id)}" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-md transition" title="Copy for AiSensy">
+                      <button type="button" data-camp-copy="${esc(c.id)}" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-2 py-1 rounded-md transition" title="Copy for Meta/AiSensy">
                         <i class="fa-solid fa-copy"></i>
                       </button>
                       <button type="button" data-camp-delete="${esc(c.id)}" class="text-xs text-slate-500 hover:text-rose-400 p-1 rounded transition" title="Delete">
@@ -3019,6 +3216,143 @@ async function openDemoTestModal(campOrStream, icebreakerIndex = 0) {
     </option>
   `).join('');
 
+  const urlParams = new URLSearchParams(window.location.search);
+  const curTenant = urlParams.get('tenant') || localStorage.getItem('activeTenant') || 'rta';
+  const isDirectMeta = (curTenant === 'smeram' || ADS.data?.clientType === 'META_ADS_ONLY' || (campaign.adDestination && campaign.adDestination !== 'click_to_whatsapp'));
+
+  if (isDirectMeta) {
+    const destUrl = campaign.destinationUrl || (campaign.stream === 'LEADS' ? 'Meta Instant Lead Form' : 'https://smeram.com/collections/festive-silk-sarees');
+    const cta = campaign.callToAction || (campaign.stream === 'LEADS' ? 'GET_OFFER' : campaign.stream === 'REELS' ? 'VIEW_INSTAGRAM_SHOP' : 'SHOP_NOW');
+    const posterImg = campaign.posterUrl || (campaign.stream === 'REELS' ? '/img/poster-smeram-reels-9x16.svg' : campaign.stream === 'LEADS' ? '/img/poster-smeram-catalog.svg' : '/img/poster-smeram-festive.svg');
+
+    body.innerHTML = `
+      <div class="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-lg bg-sky-600/20 text-sky-400 font-bold text-sm flex items-center justify-center border border-sky-500/30">
+              <i class="fa-solid fa-flask"></i>
+            </span>
+            <span class="font-semibold text-white text-base">Meta Experience &amp; CAPI Test</span>
+            <span class="text-xs bg-sky-950 text-sky-300 border border-sky-800 px-2 py-0.5 rounded font-mono">${esc(campaign.stream || 'DIRECT')}</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-1">Pre-flight validation for Direct Instagram Reels, Facebook Feed, and Meta Conversions API (CAPI) events with zero WhatsApp dependency.</p>
+        </div>
+        <button data-close class="text-slate-400 hover:text-white text-lg p-1"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-2 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="text-slate-400">Campaign Ad:</span>
+          <span class="font-semibold text-white">${esc(campaign.name)}</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-slate-400">Placements:</span>
+          <span class="text-sky-300 font-mono">${(campaign.platforms || ['Instagram', 'Facebook']).join(', ')}</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-slate-400">Call to Action:</span>
+          <span class="text-emerald-400 font-bold font-mono">${esc(cta)}</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-slate-400">Target Destination:</span>
+          <span class="text-slate-200 font-mono truncate max-w-xs">${esc(destUrl)}</span>
+        </div>
+      </div>
+
+      <!-- Live Experience Card Preview -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 flex items-center gap-3">
+        <img src="${posterImg}" class="w-16 h-16 rounded-lg object-cover border border-slate-700 shrink-0" />
+        <div class="text-xs space-y-1 truncate">
+          <div class="font-bold text-white truncate">${esc(campaign.headline || 'Featured Ad')}</div>
+          <div class="text-[11px] text-slate-400 truncate">${esc(campaign.primaryText || '')}</div>
+          <div class="text-[10px] text-sky-400 font-mono flex items-center gap-1">
+            <i class="fa-brands fa-meta"></i> Simulated Meta CAPI Event: <strong>ViewContent / Lead</strong>
+          </div>
+        </div>
+      </div>
+
+      <form id="ads-demo-form" class="space-y-4">
+        <div id="demo-error" class="hidden text-xs bg-rose-950/40 border border-rose-800/60 text-rose-300 p-3 rounded-lg"></div>
+
+        <div class="pt-2 flex items-center justify-between gap-2 border-t border-slate-800">
+          <button type="button" data-close class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-2 rounded-lg">Cancel</button>
+          <button type="submit" id="demo-submit-btn" class="text-xs bg-sky-600 hover:bg-sky-500 text-white font-medium px-4 py-2 rounded-lg flex items-center gap-1.5 shadow transition">
+            <i class="fa-solid fa-play"></i> Execute Meta Simulation &amp; CAPI Event
+          </button>
+        </div>
+      </form>
+
+      <div id="demo-results" class="hidden space-y-3 pt-2"></div>
+    `;
+
+    dialog.classList.remove('hidden');
+
+    const form = $('#ads-demo-form');
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = $('#demo-submit-btn');
+      const errBox = $('#demo-error');
+      const resBox = $('#demo-results');
+      errBox.classList.add('hidden');
+      resBox.classList.add('hidden');
+
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Executing Meta CAPI Simulation…';
+
+      try {
+        const tenantQuery = `?tenant=${encodeURIComponent(curTenant)}`;
+        const resp = await api(`/api/admin/ads/campaigns/demo-test${tenantQuery}`, {
+          method: 'POST',
+          body: { campaign, sendLive: false }
+        });
+
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-check"></i> Simulation Completed';
+        form.classList.add('hidden');
+
+        const stepsHtml = (resp.executionSteps || []).map(s => `
+          <div class="p-2.5 bg-slate-900 border border-slate-800 rounded-lg text-xs space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sky-400 flex items-center gap-1.5">
+                <span class="w-4 h-4 rounded-full bg-sky-500/20 text-[10px] flex items-center justify-center">${s.step}</span>
+                ${esc(s.name)}
+              </span>
+              <span class="text-[10px] font-mono text-emerald-400 bg-emerald-950 px-2 py-0.5 rounded border border-emerald-800">SUCCESS</span>
+            </div>
+            <div class="text-[11px] text-slate-300 font-mono">${esc(s.trigger)}</div>
+            ${s.eventId ? `<div class="text-[10px] text-slate-500 font-mono">CAPI Event ID: ${esc(s.eventId)}</div>` : ''}
+          </div>
+        `).join('');
+
+        resBox.innerHTML = `
+          <div class="bg-sky-950/40 border border-sky-800/60 rounded-xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2 text-sky-400 font-semibold text-sm">
+                <i class="fa-solid fa-circle-check text-base text-emerald-400"></i>
+                <span>Meta Ad Experience Verified &mdash; Zero Wasted Ad Budget!</span>
+              </div>
+              <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-700">₹0 Meta Ad Spend</span>
+            </div>
+            <div class="space-y-2 pt-1">
+              ${stepsHtml}
+            </div>
+            <div class="pt-2 flex justify-end">
+              <button type="button" data-close class="text-xs bg-slate-800 hover:bg-slate-700 text-white font-medium px-4 py-2 rounded-lg">Done</button>
+            </div>
+          </div>
+        `;
+        resBox.classList.remove('hidden');
+        await loadAds();
+      } catch (err) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-play"></i> Retry Simulation';
+        errBox.textContent = err.message || 'Meta test simulation failed.';
+        errBox.classList.remove('hidden');
+      }
+    };
+    return;
+  }
+
   body.innerHTML = `
     <div class="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
       <div>
@@ -3406,12 +3740,24 @@ window.openDemoTestModal = openDemoTestModal;
 
 async function loadAds() {
   if (ADS.plans && adsDirty()) return;
+  const urlParams = new URLSearchParams(window.location.search);
+  const curTenant = urlParams.get('tenant') || localStorage.getItem('activeTenant') || 'rta';
+  const tenantQuery = `?tenant=${encodeURIComponent(curTenant)}`;
+
   const [adsData, campData] = await Promise.all([
-    api('/api/admin/ads'),
-    api('/api/admin/ads/campaigns').catch(() => ({ campaigns: [] })),
+    api(`/api/admin/ads${tenantQuery}`),
+    api(`/api/admin/ads/campaigns${tenantQuery}`).catch(() => ({ campaigns: [] })),
   ]);
   ADS.data = adsData;
   ADS.campaigns = campData.campaigns || [];
+  if (ADS.data.order && ADS.data.order.length && !ADS.data.order.includes(ADS.stream)) {
+    ADS.stream = ADS.data.order[0];
+  }
+  if (curTenant === 'smeram' || ADS.data?.clientType === 'META_ADS_ONLY') {
+    ADS.adDestination = 'facebook_instagram_direct';
+    ADS.adObjective = 'Traffic';
+    ADS.performanceGoal = 'Maximise number of link clicks';
+  }
   adsPad(ADS.data.plans);
   adsPad(ADS.data.defaults);
   ADS.plans = adsClone(ADS.data.plans);

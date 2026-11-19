@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" width="800" height="800">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2a0818"/>
+      <stop offset="50%" stop-color="#4a0e2e"/>
+      <stop offset="100%" stop-color="#14040d"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffe259"/>
+      <stop offset="100%" stop-color="#ffa751"/>
+    </linearGradient>
+    <linearGradient id="roseGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ff758c"/>
+      <stop offset="100%" stop-color="#ff7eb3"/>
+    </linearGradient>
+    <linearGradient id="silkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#73194a"/>
+      <stop offset="100%" stop-color="#3b0a24"/>
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="800" height="800" fill="url(#bgGrad)" />
+
+  <!-- Traditional Ornamental Border & Circles -->
+  <circle cx="720" cy="100" r="180" fill="#ffa751" opacity="0.08" />
+  <circle cx="80" cy="720" r="160" fill="#ff758c" opacity="0.06" />
+  <rect x="50" y="50" width="700" height="700" rx="24" fill="none" stroke="#d4af37" stroke-width="2" opacity="0.4" stroke-dasharray="12 6" />
+  <rect x="60" y="60" width="680" height="680" rx="20" fill="none" stroke="#ffe259" stroke-width="1" opacity="0.2" />
+
+  <!-- Top Brand Header -->
+  <g transform="translate(90, 95)">
+    <rect x="0" y="0" width="48" height="48" rx="12" fill="url(#goldGrad)" />
+    <text x="24" y="32" font-family="'Cinzel', 'Playfair Display', Georgia, serif" font-size="24" font-weight="900" fill="#2a0818" text-anchor="middle">S</text>
+    
+    <text x="62" y="24" font-family="'Cinzel', 'Playfair Display', Georgia, serif" font-size="20" font-weight="800" fill="#ffffff" letter-spacing="2">SMERAM</text>
+    <text x="62" y="42" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#ffa751" letter-spacing="2">EXCLUSIVE SILK &amp; FASHION</text>
+
+    <!-- Silk Mark Certified Pill -->
+    <rect x="420" y="6" width="200" height="34" rx="17" fill="url(#goldGrad)" filter="url(#glow)" />
+    <text x="520" y="28" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="900" fill="#2a0818" text-anchor="middle" letter-spacing="1">★ 100% PURE SILK MARK</text>
+  </g>
+
+  <!-- Main Headline Block -->
+  <g transform="translate(90, 195)">
+    <text x="0" y="30" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="800" fill="url(#roseGrad)" letter-spacing="4">FESTIVE &amp; BRIDAL SPECIAL</text>
+    <text x="0" y="78" font-family="'Playfair Display', Georgia, serif" font-size="44" font-weight="900" fill="#ffffff" letter-spacing="1">Pure Kanchipuram</text>
+    <text x="0" y="128" font-family="'Playfair Display', Georgia, serif" font-size="44" font-weight="900" fill="url(#goldGrad)" letter-spacing="1">Handloom Sarees</text>
+    <text x="0" y="165" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="400" fill="#fbcfe8" letter-spacing="0.5">Woven with authentic silver &amp; gold zari by heritage master weavers.</text>
+  </g>
+
+  <!-- Feature Cards Grid (2x2) -->
+  <g transform="translate(90, 395)">
+    <!-- Card 1: Authentic Weave -->
+    <rect x="0" y="0" width="295" height="88" rx="14" fill="url(#silkGrad)" stroke="#d4af37" stroke-width="1.2" opacity="0.9" />
+    <text x="20" y="34" font-size="22">🥻</text>
+    <text x="56" y="32" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="800" fill="#ffffff">Heritage Craftsmanship</text>
+    <text x="56" y="52" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#fbcfe8">Real Zari &amp; Traditional Motifs</text>
+
+    <!-- Card 2: Festive Offer -->
+    <rect x="325" y="0" width="295" height="88" rx="14" fill="url(#silkGrad)" stroke="#ff758c" stroke-width="1.2" opacity="0.9" />
+    <text x="345" y="34" font-size="22">🎁</text>
+    <text x="381" y="32" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="800" fill="#ffffff">Flat 25% Festive Off</text>
+    <text x="381" y="52" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#fbcfe8">Limited Period Festive Price</text>
+
+    <!-- Card 3: Free Shipping -->
+    <rect x="0" y="105" width="295" height="88" rx="14" fill="url(#silkGrad)" stroke="#d4af37" stroke-width="1.2" opacity="0.9" />
+    <text x="20" y="139" font-size="22">🚚</text>
+    <text x="56" y="137" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="800" fill="#ffffff">Free Express Shipping</text>
+    <text x="56" y="157" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#fbcfe8">All Metros &amp; Pan-India Delivery</text>
+
+    <!-- Card 4: Quality Guaranteed -->
+    <rect x="325" y="105" width="295" height="88" rx="14" fill="url(#silkGrad)" stroke="#ff758c" stroke-width="1.2" opacity="0.9" />
+    <text x="345" y="139" font-size="22">✨</text>
+    <text x="381" y="137" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="800" fill="#ffffff">Easy 7-Day Returns</text>
+    <text x="381" y="157" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="500" fill="#fbcfe8">100% Satisfaction or Refund</text>
+  </g>
+
+  <!-- Bottom CTA Banner -->
+  <g transform="translate(90, 620)">
+    <rect x="0" y="0" width="620" height="74" rx="20" fill="url(#goldGrad)" filter="url(#glow)" />
+    
+    <!-- Meta/Instagram Badge -->
+    <text x="30" y="44" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="800" fill="#2a0818" letter-spacing="1">D2C EXCLUSIVE ON SMERAM.COM</text>
+    
+    <g transform="translate(440, 14)">
+      <rect x="0" y="0" width="160" height="46" rx="14" fill="#2a0818" />
+      <text x="80" y="29" font-family="system-ui, -apple-system, sans-serif" font-size="13" font-weight="900" fill="#ffe259" text-anchor="middle" letter-spacing="1">SHOP NOW →</text>
+    </g>
+  </g>
+</svg>

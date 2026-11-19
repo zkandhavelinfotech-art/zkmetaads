@@ -101,7 +101,7 @@ function formatDate(iso) {
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-let CURRENT_CLIENTS = [];
+let CURRENT_CLIENTS = [...DEFAULT_FALLBACK_CLIENTS];
 let currentClientFilter = 'ALL';
 
 function renderClientsTable() {
@@ -110,11 +110,16 @@ function renderClientsTable() {
 
   const filtered = CURRENT_CLIENTS.filter(c => {
     if (currentClientFilter === 'ALL') return true;
-    return (c.clientType || 'META_ADS_WHATSAPP') === currentClientFilter;
+    const type = (c.clientType || 'META_ADS_WHATSAPP').toUpperCase();
+    return type === currentClientFilter;
   });
 
-  const countEl = document.getElementById('count-all-clients');
-  if (countEl) countEl.textContent = CURRENT_CLIENTS.length;
+  const countAll = document.getElementById('count-all-clients');
+  if (countAll) countAll.textContent = CURRENT_CLIENTS.length;
+  const countMeta = document.getElementById('count-meta-clients');
+  if (countMeta) countMeta.textContent = CURRENT_CLIENTS.filter(c => (c.clientType || '').toUpperCase() === 'META_ADS_ONLY').length;
+  const countWa = document.getElementById('count-wa-clients');
+  if (countWa) countWa.textContent = CURRENT_CLIENTS.filter(c => (c.clientType || '').toUpperCase() !== 'META_ADS_ONLY').length;
 
   if (!filtered.length) {
     tbodyCli.innerHTML = '<tr><td colspan="9" class="text-center py-6 text-slate-500">No client accounts match this filter.</td></tr>';
@@ -341,6 +346,7 @@ document.getElementById('form-new-order')?.addEventListener('submit', async (e) 
 });
 
 // Initial boot
+renderClientsTable();
 loadOverview();
 
 // ---------- Gateway & API Token Manager Logic ----------
