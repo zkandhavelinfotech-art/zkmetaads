@@ -412,6 +412,18 @@ function showTab(tab) {
     tab = 'overview';
   }
 
+  // Ensure viewport instantly scrolls to the very top
+  const resetScrollToTop = () => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    if (document.documentElement) document.documentElement.scrollTop = 0;
+    if (document.body) document.body.scrollTop = 0;
+    const appMain = document.getElementById('app-main');
+    if (appMain) appMain.scrollTop = 0;
+    const panel = document.querySelector(`[data-panel="${tab}"]`);
+    if (panel) panel.scrollTop = 0;
+  };
+  resetScrollToTop();
+
   activeTab = tab;
   try { localStorage.setItem('rtaAdminTab', tab); } catch (e) {}
   document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('tab-active', b.dataset.tab === tab));
@@ -419,6 +431,10 @@ function showTab(tab) {
   updateBreadcrumbs(tab);
   closeSidebar();
   refresh();
+
+  // Re-verify scroll at 0 after DOM panel paint
+  requestAnimationFrame(resetScrollToTop);
+  setTimeout(resetScrollToTop, 25);
 }
 document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
 
@@ -2353,31 +2369,141 @@ function setHandoffCount(n) {
 // ---------- webinars ----------
 
 let attendanceSession = null;
+let rawSessionsData = [];
+let currentWebinarStreamFilter = '';
+let currentWebinarStatusFilter = '';
+
+function renderSessionsTable() {
+  let sessions = rawSessionsData || [];
+  if (currentWebinarStreamFilter) {
+    sessions = sessions.filter((s) => s.stream === currentWebinarStreamFilter);
+  }
+  if (currentWebinarStatusFilter) {
+    sessions = sessions.filter((s) => s.status === currentWebinarStatusFilter);
+  }
+
+  const tbody = $('#sessions-body');
+  if (!tbody) return;
+
+  if (!sessions.length) {
+    tbody.innerHTML = `<tr><td colspan="7" class="text-center text-slate-400 py-10">
+      <div class="flex flex-col items-center justify-center gap-2">
+        <i class="fa-solid fa-calendar-xmark text-slate-600 text-3xl mb-1"></i>
+        <div class="font-semibold text-slate-300 text-sm">No webinar sessions match the selected filter</div>
+        <div class="text-xs text-slate-500">Upcoming sessions are automatically re-planned as per recruitment stream schedules.</div>
+      </div>
+    </td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = sessions
+    .map((s) => {
+      const canFollowUp = ['LIVE', 'ENDED'].includes(s.status) || (s.status === 'SCHEDULED' && new Date(s.scheduled_at) < new Date());
+      const isPast = new Date(s.scheduled_at) < new Date();
+      const streamInfo = {
+        FRESHER: { name: 'Freshers Masterclass', sched: 'Daily 7:00 PM IST' },
+        EXPERIENCED: { name: 'Experienced Growth', sched: 'Tue/Thu/Sat 8:00 PM IST' },
+        SENIOR: { name: 'Senior HR 7+', sched: 'Sun 11:00 AM IST' }
+      }[s.stream] || { name: s.stream, sched: 'Scheduled Slot' };
+
+      return `<tr class="border-b border-slate-800/60 hover:bg-slate-800/30 transition">
+        <td class="py-3.5 px-4 align-middle">
+          <div class="flex items-center gap-2.5">
+            <div>
+              <div class="flex items-center gap-2">
+                ${streamBadge(s.stream)}
+                <span class="font-bold text-white text-xs">${esc(streamInfo.name)}</span>
+              </div>
+              <div class="text-[10px] text-slate-400 mt-0.5 flex items-center gap-1 font-mono">
+                <i class="fa-regular fa-clock text-[9px] text-slate-500"></i> ${esc(streamInfo.sched)}
+              </div>
+            </div>
+          </div>
+        </td>
+        <td class="py-3.5 px-4 align-middle text-xs">
+          <div class="font-mono text-white flex items-center gap-1.5 font-semibold">
+            <i class="fa-regular fa-calendar-check text-indigo-400 text-xs"></i>
+            <span>${esc(s.scheduled_ist || fmt(s.scheduled_at))}</span>
+          </div>
+          <div class="text-[10px] ${isPast ? 'text-amber-400/90' : 'text-emerald-400/90'} mt-0.5 font-medium flex items-center gap-1">
+            ${isPast ? '<i class="fa-solid fa-clock-rotate-left"></i> Past slot' : '<i class="fa-solid fa-hourglass-start"></i> Upcoming live'}
+          </div>
+        </td>
+        <td class="py-3.5 px-4 align-middle">
+          ${statusBadge(s.status)}
+        </td>
+        <td class="py-3.5 px-4 align-middle text-center">
+          <span class="inline-flex items-center gap-1.5 font-bold text-white bg-slate-800/80 px-2.5 py-1 rounded-full text-xs border border-slate-700/60">
+            <i class="fa-solid fa-users text-slate-400 text-[10px]"></i>
+            ${s.registered || 0}
+          </span>
+        </td>
+        <td class="py-3.5 px-4 align-middle text-center">
+          <span class="inline-flex items-center gap-1.5 font-bold ${(s.attended || 0) > 0 ? 'text-emerald-300 bg-emerald-950/80 border border-emerald-800/60' : 'text-slate-400 bg-slate-800/80 border border-slate-700/60'} px-2.5 py-1 rounded-full text-xs">
+            <i class="fa-solid fa-user-check ${(s.attended || 0) > 0 ? 'text-emerald-400' : 'text-slate-500'} text-[10px]"></i>
+            ${s.attended || 0}
+          </span>
+        </td>
+        <td class="py-3.5 px-4 align-middle">
+          <div class="flex items-center gap-1.5">
+            <input data-link="${s.id}" value="${esc(s.join_link || '')}" placeholder="https://us02web.zoom.us/j/..." class="bg-slate-950 border border-slate-700/90 rounded-lg px-2.5 py-1 text-xs text-white font-mono w-48 sm:w-56 focus:outline-none focus:border-indigo-500 shadow-inner" ${s.status === 'COMPLETED' ? 'disabled' : ''}/>
+            ${s.status !== 'COMPLETED' && s.status !== 'CANCELLED' ? `<button data-save-link="${s.id}" title="Save custom join link for this session" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2 py-1 rounded-lg text-xs transition border border-slate-700"><i class="fa-solid fa-floppy-disk"></i></button>` : ''}
+            ${s.join_link ? `<a href="${esc(s.join_link)}" target="_blank" rel="noopener" title="Test launch Zoom link" class="bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-800 text-indigo-300 px-2 py-1 rounded-lg text-xs transition"><i class="fa-solid fa-arrow-up-right-from-square"></i></a>` : ''}
+          </div>
+        </td>
+        <td class="py-3.5 px-4 align-middle text-right">
+          <div class="flex items-center justify-end gap-1.5">
+            ${s.status === 'SCHEDULED' ? `<button data-reschedule="${s.id}" data-at="${esc(s.scheduled_at)}" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 py-1 rounded-lg font-medium transition inline-flex items-center gap-1"><i class="fa-regular fa-calendar-days text-slate-400"></i><span>Reschedule</span></button>` : ''}
+            ${canFollowUp ? `<button data-attendance="${s.id}" class="text-xs bg-blue-600 hover:bg-blue-500 text-white px-2.5 py-1 rounded-lg font-semibold shadow transition inline-flex items-center gap-1"><i class="fa-solid fa-clipboard-user"></i><span>Attendance</span></button>
+            <button data-complete="${s.id}" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded-lg font-semibold shadow transition inline-flex items-center gap-1"><i class="fa-solid fa-paper-plane"></i><span>Run follow-ups</span></button>` : ''}
+            ${s.status === 'SCHEDULED' ? `<button data-cancel="${s.id}" class="text-xs text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 px-2.5 py-1 rounded-lg transition inline-flex items-center gap-1"><i class="fa-solid fa-ban text-[10px]"></i><span>Cancel</span></button>` : ''}
+            ${s.status === 'COMPLETED' ? `<span class="text-[11px] text-emerald-400 font-mono inline-flex items-center gap-1 bg-emerald-950/70 border border-emerald-800/60 px-2.5 py-0.5 rounded-full"><i class="fa-solid fa-circle-check"></i> Follow-ups Sent</span>` : ''}
+          </div>
+        </td>
+      </tr>`;
+    })
+    .join('');
+}
 
 async function loadSessions() {
   const sessions = await api('/api/admin/sessions');
-  $('#sessions-body').innerHTML = sessions.length
-    ? sessions
-        .map((s) => {
-          const canFollowUp = ['LIVE', 'ENDED'].includes(s.status) || (s.status === 'SCHEDULED' && new Date(s.scheduled_at) < new Date());
-          return `<tr>
-            <td>${streamBadge(s.stream)}</td>
-            <td>${esc(s.scheduled_ist)}</td>
-            <td>${statusBadge(s.status)}</td>
-            <td>${s.registered}</td>
-            <td>${s.attended}</td>
-            <td><input data-link="${s.id}" value="${esc(s.join_link || '')}" placeholder="https://..." class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-xs w-52" ${s.status === 'COMPLETED' ? 'disabled' : ''}/></td>
-            <td class="space-x-1">
-              ${s.status !== 'COMPLETED' && s.status !== 'CANCELLED' ? `<button data-save-link="${s.id}" class="text-xs bg-slate-800 hover:bg-slate-700 px-2 py-1 rounded">Save link</button>` : ''}
-              ${s.status === 'SCHEDULED' ? `<button data-reschedule="${s.id}" data-at="${esc(s.scheduled_at)}" class="text-xs bg-slate-800 hover:bg-slate-700 px-2 py-1 rounded">Reschedule</button>` : ''}
-              ${canFollowUp ? `<button data-attendance="${s.id}" class="text-xs bg-blue-700 hover:bg-blue-600 px-2 py-1 rounded">Attendance</button>
-              <button data-complete="${s.id}" class="text-xs bg-emerald-700 hover:bg-emerald-600 px-2 py-1 rounded">Run follow-ups</button>` : ''}
-              ${s.status === 'SCHEDULED' ? `<button data-cancel="${s.id}" class="text-xs text-rose-300 hover:text-rose-200 px-2 py-1">Cancel</button>` : ''}
-            </td></tr>`;
-        })
-        .join('')
-    : empty(7);
+  rawSessionsData = Array.isArray(sessions) ? sessions : [];
+
+  // Update 4 KPI Metric Cards
+  const upcomingCount = rawSessionsData.filter((s) => s.status === 'SCHEDULED' || s.status === 'LIVE').length;
+  const totalReg = rawSessionsData.reduce((sum, s) => sum + (s.registered || 0), 0);
+  const totalAtt = rawSessionsData.reduce((sum, s) => sum + (s.attended || 0), 0);
+  const rate = totalReg ? Math.round((totalAtt / totalReg) * 100) + '%' : '0%';
+
+  if ($('#stat-upcoming-sessions')) $('#stat-upcoming-sessions').textContent = upcomingCount;
+  if ($('#stat-total-registrations')) $('#stat-total-registrations').textContent = totalReg.toLocaleString('en-IN');
+  if ($('#stat-total-attended')) $('#stat-total-attended').textContent = totalAtt.toLocaleString('en-IN');
+  if ($('#stat-attendance-rate')) $('#stat-attendance-rate').textContent = rate;
+
+  renderSessionsTable();
 }
+
+// Webinar stream filter pills listener
+document.addEventListener('click', (e) => {
+  const pill = e.target.closest('#webinar-stream-filters button[data-filter-stream]');
+  if (pill) {
+    const stream = pill.dataset.filterStream;
+    currentWebinarStreamFilter = stream;
+    document.querySelectorAll('#webinar-stream-filters button').forEach((b) => {
+      const active = (b.dataset.filterStream === stream);
+      b.className = `webinar-filter-pill px-3 py-1.5 rounded-lg font-medium transition ${active ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700'}`;
+    });
+    renderSessionsTable();
+  }
+});
+
+// Webinar status filter dropdown listener
+document.addEventListener('change', (e) => {
+  if (e.target && e.target.id === 'webinar-status-filter') {
+    currentWebinarStatusFilter = e.target.value;
+    renderSessionsTable();
+  }
+});
 
 $('#sessions-body').addEventListener('click', async (e) => {
   const b = e.target.closest('button');

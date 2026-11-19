@@ -2582,36 +2582,204 @@
       </div>
     </section>
 
-    <!-- Webinars -->
-    <section data-panel="webinars" class="space-y-4 hidden">
-      <!-- Automated Zoom Webhook Notice & Custom Meeting URL -->
-      <div class="bg-blue-950/40 border border-blue-800/60 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center text-sm font-bold">
-            <i class="fa-solid fa-video"></i>
-          </div>
-          <div>
-            <div class="font-bold text-white flex items-center gap-2">
-              Automated Zoom Attendance Webhook Active
-              <span class="bg-blue-900/80 text-blue-300 text-[10px] px-2 py-0.5 rounded border border-blue-700 font-mono">/api/webhooks/zoom</span>
+    <!-- Webinars & Sessions (Masterclasses & Zoom) -->
+    <section data-panel="webinars" class="space-y-6 hidden">
+      <!-- Top Hero Header Banner -->
+      <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-indigo-950/70 via-slate-900/90 to-slate-950 border border-indigo-800/40 p-5 sm:p-6 shadow-xl">
+        <div class="absolute -right-12 -top-12 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center text-base font-bold shadow-inner">
+                <i class="fa-solid fa-video"></i>
+              </div>
+              <h2 class="text-lg sm:text-xl font-bold text-white tracking-tight flex items-center gap-2">
+                Masterclasses &amp; Live Zoom Sessions
+              </h2>
+              <span class="inline-flex items-center gap-1.5 bg-emerald-950/80 text-emerald-300 text-[11px] font-semibold font-mono px-2.5 py-0.5 rounded-full border border-emerald-700/60 shadow-sm">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                Zoom S2S Connected
+              </span>
             </div>
-            <div class="text-slate-400 text-[11px] mt-0.5">
-              Zoom automatically marks participants as <b>ATTENDED</b> in real time. Default meeting: <a href="https://us02web.zoom.us/j/89441202818" target="_blank" class="text-blue-300 underline font-mono">#89441202818</a>
-            </div>
+            <p class="text-xs text-slate-300 max-w-3xl leading-relaxed">
+              Automated candidate session scheduling across 3 recruitment career streams, real-time participant ingestion via Server-to-Server Zoom Webhooks, and automatic post-webinar follow-ups (WF-13A offer &amp; WF-13B no-show).
+            </p>
           </div>
-        </div>
-        <div class="flex items-center gap-2">
-          <button id="btn-quick-zoom-link" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow transition flex items-center gap-1.5">
-            <i class="fa-solid fa-link"></i> Apply Zoom Link to All Sessions
-          </button>
+
+          <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button id="btn-quick-zoom-link" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3.5 py-2 rounded-xl text-xs font-semibold shadow-lg shadow-indigo-600/20 transition flex items-center gap-2 active:scale-95">
+              <i class="fa-solid fa-link text-indigo-200"></i>
+              <span>Apply Zoom Link to All</span>
+            </button>
+            <a href="https://us02web.zoom.us/j/89441202818" target="_blank" rel="noopener" class="bg-slate-900/90 hover:bg-slate-800 text-slate-200 hover:text-white border border-slate-700/80 px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-2 shadow-sm">
+              <i class="fa-solid fa-arrow-up-right-from-square text-sky-400 text-[11px]"></i>
+              <span>Open Meeting (#89441202818)</span>
+            </a>
+            <button onclick="loadSessions()" title="Refresh Session List" class="bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/80 p-2 rounded-xl text-xs transition">
+              <i class="fa-solid fa-rotate"></i>
+            </button>
+          </div>
         </div>
       </div>
-      <p class="text-xs text-slate-400">Sessions are created automatically from each stream's schedule. After a webinar: paste attendee numbers or let Zoom Webhook record attendance automatically.</p>
-      <div class="bg-slate-900/60 border border-slate-800 rounded-xl overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead class="text-slate-400 text-xs"><tr><th>Stream</th><th>When (IST)</th><th>Status</th><th>Registered</th><th>Attended</th><th>Join link</th><th>Actions</th></tr></thead>
-          <tbody id="sessions-body"></tbody>
-        </table>
+
+      <!-- 4 KPI Metrics Stats Grid -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <!-- Upcoming Sessions -->
+        <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4 relative overflow-hidden group hover:border-indigo-600/40 transition">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-400">Scheduled Sessions</span>
+            <div class="w-7 h-7 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center text-xs">
+              <i class="fa-solid fa-calendar-check"></i>
+            </div>
+          </div>
+          <div class="text-2xl font-bold text-white mt-1.5" id="stat-upcoming-sessions">-</div>
+          <div class="text-[11px] text-slate-500 mt-1 flex items-center gap-1">
+            <span class="text-indigo-400 font-medium">3 Stream Schedules</span>
+            <span>&bull;</span>
+            <span>Recurring auto-plan</span>
+          </div>
+        </div>
+
+        <!-- Total Registrations -->
+        <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4 relative overflow-hidden group hover:border-emerald-600/40 transition">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-400">Candidate Registrations</span>
+            <div class="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center text-xs">
+              <i class="fa-solid fa-user-check"></i>
+            </div>
+          </div>
+          <div class="text-2xl font-bold text-white mt-1.5" id="stat-total-registrations">-</div>
+          <div class="text-[11px] text-slate-500 mt-1 flex items-center gap-1">
+            <span class="text-emerald-400 font-medium">Inbound Leads</span>
+            <span>&bull;</span>
+            <span>Active funneled</span>
+          </div>
+        </div>
+
+        <!-- Verified Attendees -->
+        <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4 relative overflow-hidden group hover:border-sky-600/40 transition">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-400">Live Attendees</span>
+            <div class="w-7 h-7 rounded-lg bg-sky-500/10 text-sky-400 flex items-center justify-center text-xs">
+              <i class="fa-solid fa-users"></i>
+            </div>
+          </div>
+          <div class="text-2xl font-bold text-white mt-1.5" id="stat-total-attended">-</div>
+          <div class="text-[11px] text-slate-500 mt-1 flex items-center gap-1">
+            <span class="text-sky-400 font-medium" id="stat-attendance-rate">-</span>
+            <span>overall turnout</span>
+          </div>
+        </div>
+
+        <!-- Real-time Zoom Webhook -->
+        <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-4 relative overflow-hidden group hover:border-purple-600/40 transition">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-slate-400">Zoom S2S Webhook</span>
+            <div class="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center text-xs">
+              <i class="fa-solid fa-satellite-dish"></i>
+            </div>
+          </div>
+          <div class="text-base font-bold text-emerald-400 mt-2 flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+            <span>Listening Active</span>
+          </div>
+          <div class="text-[11px] text-slate-500 mt-1 truncate font-mono">
+            /api/webhooks/zoom
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Zoom Webhook Integration Info Card -->
+      <div class="bg-slate-900/50 border border-slate-800 rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center text-sm font-bold">
+              <i class="fa-solid fa-circle-nodes"></i>
+            </div>
+            <div>
+              <div class="font-bold text-white flex items-center gap-2">
+                Automated Zoom S2S Webhook Ingestion Engine
+                <span class="bg-blue-900/60 text-blue-300 text-[10px] px-2 py-0.5 rounded border border-blue-700/60 font-mono">Webhook URL</span>
+              </div>
+              <div class="text-slate-400 text-[11px] mt-0.5">
+                Captures <code class="text-sky-300 font-mono text-[10px]">meeting.participant_joined</code> &amp; marks candidate leads as <b>ATTENDED</b> automatically.
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="flex items-center bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-slate-300 font-mono text-xs">
+              <span class="text-slate-500 mr-1.5">Endpoint:</span>
+              <span id="webhook-zoom-url-text">/api/webhooks/zoom</span>
+            </div>
+            <button onclick="navigator.clipboard?.writeText(window.location.origin + '/api/webhooks/zoom'); toast('Zoom webhook URL copied to clipboard!');" title="Copy Full Webhook URL" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded-lg text-xs transition">
+              <i class="fa-solid fa-copy"></i>
+            </button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[11px] pt-1 border-t border-slate-800/80">
+          <div class="bg-slate-950/60 rounded-lg p-2.5 border border-slate-800/60">
+            <div class="text-slate-400 font-semibold mb-0.5">1. Pre-Webinar Reminders</div>
+            <div class="text-slate-500">Automated WhatsApp messages sent at 24h, 2h, 1h, 15m &amp; Live Now (WF-06 to WF-10).</div>
+          </div>
+          <div class="bg-slate-950/60 rounded-lg p-2.5 border border-slate-800/60">
+            <div class="text-slate-400 font-semibold mb-0.5">2. Real-time Attendance</div>
+            <div class="text-slate-500">Auto-recorded from Zoom participant join events, or manually uploaded via paste modal.</div>
+          </div>
+          <div class="bg-slate-950/60 rounded-lg p-2.5 border border-slate-800/60">
+            <div class="text-slate-400 font-semibold mb-0.5">3. Instant Post-Session Follow-ups</div>
+            <div class="text-slate-500">Attendees receive offer sequence (WF-13A), while no-shows receive catch-up replay (WF-13B).</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter Controls & Session Management -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900/60 border border-slate-800 rounded-xl p-3">
+        <!-- Stream Filter Pills -->
+        <div class="flex flex-wrap items-center gap-1.5 text-xs" id="webinar-stream-filters">
+          <button data-filter-stream="" class="webinar-filter-pill px-3 py-1.5 rounded-lg font-medium transition bg-indigo-600 text-white shadow-sm">
+            All Streams
+          </button>
+          <button data-filter-stream="FRESHER" class="webinar-filter-pill px-3 py-1.5 rounded-lg font-medium transition bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700">
+            Freshers (Daily 7:00 PM)
+          </button>
+          <button data-filter-stream="EXPERIENCED" class="webinar-filter-pill px-3 py-1.5 rounded-lg font-medium transition bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700">
+            Experienced TA (Tue/Thu/Sat 8:00 PM)
+          </button>
+          <button data-filter-stream="SENIOR" class="webinar-filter-pill px-3 py-1.5 rounded-lg font-medium transition bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700">
+            Senior 7+ (Sun 11:00 AM)
+          </button>
+        </div>
+
+        <!-- Status Filter & Search -->
+        <div class="flex items-center gap-2 text-xs">
+          <select id="webinar-status-filter" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500 cursor-pointer">
+            <option value="">All Statuses</option>
+            <option value="SCHEDULED">Scheduled</option>
+            <option value="LIVE">Live Now</option>
+            <option value="COMPLETED">Completed</option>
+            <option value="CANCELLED">Cancelled</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Masterclasses & Sessions Table -->
+      <div class="bg-slate-900/70 border border-slate-800 rounded-xl overflow-hidden shadow-xl">
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="bg-slate-950 border-b border-slate-800 text-slate-300 text-xs">
+                <th class="py-3.5 px-4 text-left font-semibold">Recruitment Stream</th>
+                <th class="py-3.5 px-4 text-left font-semibold">Schedule (IST)</th>
+                <th class="py-3.5 px-4 text-left font-semibold">Status</th>
+                <th class="py-3.5 px-4 text-center font-semibold">Registered</th>
+                <th class="py-3.5 px-4 text-center font-semibold">Attended</th>
+                <th class="py-3.5 px-4 text-left font-semibold">Join Link (Zoom / Meet)</th>
+                <th class="py-3.5 px-4 text-right font-semibold">Session Actions</th>
+              </tr>
+            </thead>
+            <tbody id="sessions-body" class="divide-y divide-slate-800/80"></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
