@@ -98,12 +98,25 @@
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-wa pb-4">
         <div>
           <h2 class="text-lg font-bold text-white flex items-center gap-2">
-            <i class="fa-solid fa-building-user text-emerald-400"></i> Client Academies &amp; Workspaces
+            <i class="fa-solid fa-building-user text-emerald-400"></i> Client Workspaces &amp; Solution Tiers
           </h2>
-          <p class="text-xs text-slate-400">Manage client accounts, isolated Meta ad sets, and AiSensy integration keys.</p>
+          <p class="text-xs text-slate-400">Manage Meta Ads Direct (FB+IG Only - e.g. Smeram) and Omnichannel WhatsApp Funnel accounts (e.g. RTA).</p>
         </div>
         <button id="btn-add-client" class="bg-wa-green hover:bg-[#008069] text-white font-bold text-xs px-3.5 py-2 rounded-xl transition shadow flex items-center gap-1.5">
           <i class="fa-solid fa-plus"></i> Add New Client
+        </button>
+      </div>
+
+      <!-- Solution Type Filter Tabs -->
+      <div class="flex items-center gap-2 text-xs flex-wrap" id="cli-type-filter-group">
+        <button type="button" onclick="filterClientsTable('ALL', this)" class="cli-filter-btn px-3 py-1.5 rounded-lg font-bold bg-slate-800 text-white border border-slate-700">
+          All Clients (<span id="count-all-clients">3</span>)
+        </button>
+        <button type="button" onclick="filterClientsTable('META_ADS_ONLY', this)" class="cli-filter-btn px-3 py-1.5 rounded-lg font-semibold bg-sky-950/60 text-sky-300 border border-sky-800 hover:bg-sky-900/60 transition flex items-center gap-1.5">
+          <i class="fa-brands fa-meta text-sky-400"></i> Meta Ads Only (e.g. Smeram)
+        </button>
+        <button type="button" onclick="filterClientsTable('META_ADS_WHATSAPP', this)" class="cli-filter-btn px-3 py-1.5 rounded-lg font-semibold bg-emerald-950/60 text-emerald-300 border border-emerald-800 hover:bg-emerald-900/60 transition flex items-center gap-1.5">
+          <i class="fa-brands fa-whatsapp text-emerald-400"></i> Omnichannel WhatsApp (e.g. RTA)
         </button>
       </div>
 
@@ -111,18 +124,19 @@
         <table class="w-full text-xs">
           <thead class="text-slate-400 border-b border-wa">
             <tr>
-              <th>Client / Academy Name</th>
-              <th>Contact Person</th>
+              <th>Client / Brand Name</th>
+              <th>Solution Tier</th>
+              <th>Connected Meta Pages / Accounts</th>
               <th>Contact Info</th>
               <th>Subscription Plan</th>
               <th>Status</th>
               <th>Total Leads</th>
-              <th>AiSensy API</th>
+              <th>WhatsApp API</th>
               <th>Action</th>
             </tr>
           </thead>
           <tbody id="clients-table-body">
-            <tr><td colspan="8" class="text-center py-6 text-slate-500">Loading clients...</td></tr>
+            <tr><td colspan="9" class="text-center py-6 text-slate-500">Loading clients...</td></tr>
           </tbody>
         </table>
       </div>
@@ -187,6 +201,7 @@
             <label class="block font-semibold text-slate-300 mb-1">Target Client Workspace</label>
             <select id="wl-tenant-select" class="w-full bg-slate-900 border border-wa rounded-xl px-3 py-2 text-white">
               <option value="rta">Recruitment Training Academy (RTA)</option>
+              <option value="smeram">Smeram Retail &amp; E-Commerce</option>
               <option value="talenthire">TalentHire Global Solutions</option>
             </select>
           </div>
@@ -327,7 +342,14 @@
       <form id="form-new-client" class="space-y-3.5 text-xs">
         <div>
           <label class="block font-semibold text-slate-300 mb-1">Academy / Business Name</label>
-          <input id="new-cli-name" required placeholder="e.g. Apex Tech Academy" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white" />
+          <input id="new-cli-name" required placeholder="e.g. Smeram Retail Store / Apex Tech Academy" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Client Solution Tier / Architecture</label>
+          <select id="new-cli-type" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white font-semibold text-sky-400">
+            <option value="META_ADS_WHATSAPP">Omnichannel Meta Ads + WhatsApp API (e.g. RTA Coaching &amp; Lead Gen)</option>
+            <option value="META_ADS_ONLY">Meta Ads Direct: Facebook &amp; Instagram Only (e.g. Smeram Retail - No WhatsApp needed)</option>
+          </select>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -336,26 +358,37 @@
           </div>
           <div>
             <label class="block font-semibold text-slate-300 mb-1">Official Email</label>
-            <input id="new-cli-email" type="email" required placeholder="admin@apextech.com" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white" />
+            <input id="new-cli-email" type="email" required placeholder="admin@clientstore.com" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white" />
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block font-semibold text-slate-300 mb-1">WhatsApp Business Phone</label>
+            <label class="block font-semibold text-slate-300 mb-1">Connected Facebook Page</label>
+            <input id="new-cli-fb-page" placeholder="e.g. Smeram Official Fashion &amp; Retail" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1">Instagram Account Handle</label>
+            <input id="new-cli-ig-handle" placeholder="e.g. @smeram_store" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white font-mono" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1">WhatsApp Business Phone <span class="text-slate-500 font-normal">(Optional for Meta-only)</span></label>
             <input id="new-cli-phone" placeholder="+919876543210" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white font-mono" />
           </div>
           <div>
             <label class="block font-semibold text-slate-300 mb-1">Subscription Plan</label>
             <select id="new-cli-plan" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white">
-              <option value="Growth Pro">Growth Pro (₹12,999/mo)</option>
+              <option value="Meta Ads Direct Pro">Meta Ads Direct Pro (₹8,999/mo - Smeram)</option>
+              <option value="Growth Pro">Growth Pro Omnichannel (₹12,999/mo - RTA)</option>
               <option value="Starter Pilot">Starter Pilot (₹4,999/mo)</option>
               <option value="Enterprise Scale">Enterprise Scale (₹29,999/mo)</option>
             </select>
           </div>
         </div>
         <div>
-          <label class="block font-semibold text-slate-300 mb-1">AiSensy API Key (Optional)</label>
-          <input id="new-cli-aisensy" placeholder="Live Project API Key" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white font-mono" />
+          <label class="block font-semibold text-slate-300 mb-1">AiSensy / ZKWA Key <span class="text-slate-500 font-normal">(Only for WhatsApp tiers)</span></label>
+          <input id="new-cli-aisensy" placeholder="Live Project API Key (leave empty for Meta Ads Only)" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white font-mono" />
         </div>
         <div>
           <label class="block font-semibold text-slate-300 mb-1">Monthly Meta Ad Budget (₹ INR)</label>

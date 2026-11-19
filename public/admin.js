@@ -26,6 +26,98 @@ if (!currentTenant) {
   try { currentTenant = localStorage.getItem('tenantId') || 'rta'; } catch (e) { currentTenant = 'rta'; }
 }
 
+const TENANT_PROFILES = {
+  rta: {
+    id: 'rta',
+    name: 'Recruitment Training',
+    subtitle: 'RTA Omnichannel Funnel',
+    type: 'META_ADS_WHATSAPP',
+    typeLabel: 'Omnichannel (Meta + WA)',
+    typeClass: 'bg-emerald-950 text-emerald-300 border-emerald-800',
+    typeIcon: 'fa-brands fa-whatsapp text-emerald-400',
+    logo: '/img/rta-logo.png',
+    waStatusText: 'Active',
+  },
+  smeram: {
+    id: 'smeram',
+    name: 'Smeram Retail',
+    subtitle: 'Meta Ads Direct (FB+IG)',
+    type: 'META_ADS_ONLY',
+    typeLabel: 'Meta Ads Direct (FB+IG)',
+    typeClass: 'bg-sky-950 text-sky-300 border-sky-800',
+    typeIcon: 'fa-brands fa-meta text-sky-400',
+    logo: '/img/rta-logo.png',
+    waStatusText: '(Not Required)',
+  },
+  talenthire: {
+    id: 'talenthire',
+    name: 'TalentHire Solutions',
+    subtitle: 'Enterprise Workspace',
+    type: 'META_ADS_WHATSAPP',
+    typeLabel: 'Omnichannel (Meta + WA)',
+    typeClass: 'bg-emerald-950 text-emerald-300 border-emerald-800',
+    typeIcon: 'fa-brands fa-whatsapp text-emerald-400',
+    logo: '/img/rta-logo.png',
+    waStatusText: 'Active',
+  }
+};
+
+function applyTenantProfileToUI(tenantId) {
+  const profile = TENANT_PROFILES[tenantId] || {
+    id: tenantId,
+    name: tenantId.toUpperCase(),
+    subtitle: 'Client Workspace',
+    type: 'META_ADS_WHATSAPP',
+    typeLabel: 'Active Client',
+    typeClass: 'bg-slate-800 text-slate-300 border-slate-700',
+    typeIcon: 'fa-solid fa-building',
+    logo: '/img/rta-logo.png',
+    waStatusText: '',
+  };
+
+  const nameEl = $('#sidebar-tenant-name');
+  if (nameEl) nameEl.textContent = profile.name;
+
+  const subEl = $('#sidebar-tenant-subtitle');
+  if (subEl) subEl.textContent = profile.subtitle;
+
+  const switcherEl = $('#tenant-switcher');
+  if (switcherEl && switcherEl.value !== tenantId) {
+    switcherEl.value = tenantId;
+  }
+
+  const badgeEl = $('#tenant-type-badge');
+  if (badgeEl) {
+    badgeEl.className = `hidden md:inline-flex items-center gap-1 ${profile.typeClass} border px-2 py-0.5 rounded-full text-[10px] font-bold font-mono`;
+    badgeEl.innerHTML = `<i class="${profile.typeIcon}"></i> ${profile.typeLabel}`;
+  }
+
+  const waBadge = $('#sidebar-wa-status-badge');
+  if (waBadge) {
+    waBadge.textContent = profile.waStatusText || '';
+    if (profile.type === 'META_ADS_ONLY') {
+      waBadge.className = 'text-[9px] font-mono font-semibold text-sky-400';
+    } else {
+      waBadge.className = 'text-[9px] font-mono font-normal text-slate-500';
+    }
+  }
+}
+
+window.switchWorkspaceTenant = function(newTenant) {
+  currentTenant = newTenant;
+  try { localStorage.setItem('tenantId', newTenant); } catch (e) {}
+  applyTenantProfileToUI(newTenant);
+  toast(`Switched workspace to ${newTenant.toUpperCase()}`);
+  const url = new URL(window.location.href);
+  url.searchParams.set('tenant', newTenant);
+  window.history.replaceState({}, '', url.toString());
+  if (typeof refresh === 'function') refresh();
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+  applyTenantProfileToUI(currentTenant);
+});
+
 let token = '';
 try {
   token = localStorage.getItem('jwtToken') || localStorage.getItem('rtaAdminToken') || localStorage.getItem('adminToken') || '';
@@ -330,7 +422,7 @@ async function loadGoLive() {
   $('#gl-items').innerHTML = d.items
     .map((i) => `<div class="flex items-start gap-3 border border-slate-800 rounded-lg px-3 py-2">
       <i class="fa-solid ${i.ok ? 'fa-circle-check text-emerald-400' : i.optional ? 'fa-circle-minus text-slate-500' : 'fa-circle-xmark text-rose-400'} mt-0.5"></i>
-      <div class="min-w-0"><div class="text-sm ${i.ok ? 'text-slate-300' : 'text-white'}">${esc(i.label)}${i.optional ? ' <span class="text-[11px] text-slate-500">optional</span>' : ''}</div>
+      <div class="min-w-0"><div class="text-sm ${i.ok ? 'text-slate-300' : 'text-white'}">${esc(i.label)}${i.optional ? ' <span class="text-[11px] text-slate-500">optional</span>' : ''}${i.note ? ` <span class="text-[11px] text-sky-400 font-mono">(${esc(i.note)})</span>` : ''}</div>
         ${i.ok ? '' : `<div class="text-xs text-slate-400 mt-0.5">${esc(i.fix)}${i.detail ? `<br><span class="text-amber-300">Missing: ${esc(i.detail)}</span>` : ''}</div>`}</div>
     </div>`)
     .join('');

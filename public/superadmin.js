@@ -38,6 +38,117 @@ function formatDate(iso) {
 }
 
 let CURRENT_CLIENTS = [];
+let currentClientFilter = 'ALL';
+
+function renderClientsTable() {
+  const tbodyCli = document.getElementById('clients-table-body');
+  if (!tbodyCli) return;
+
+  const filtered = CURRENT_CLIENTS.filter(c => {
+    if (currentClientFilter === 'ALL') return true;
+    return (c.clientType || 'META_ADS_WHATSAPP') === currentClientFilter;
+  });
+
+  const countEl = document.getElementById('count-all-clients');
+  if (countEl) countEl.textContent = CURRENT_CLIENTS.length;
+
+  if (!filtered.length) {
+    tbodyCli.innerHTML = '<tr><td colspan="9" class="text-center py-6 text-slate-500">No client accounts match this filter.</td></tr>';
+    return;
+  }
+
+  tbodyCli.innerHTML = filtered.map(c => {
+    const isMetaOnly = (c.clientType === 'META_ADS_ONLY');
+    const tierBadge = isMetaOnly
+      ? `<span class="inline-flex items-center gap-1 bg-sky-950 text-sky-300 border border-sky-800 px-2 py-0.5 rounded text-[10px] font-bold">
+           <i class="fa-brands fa-meta text-sky-400"></i> Meta Ads Only (FB+IG)
+         </span>`
+      : `<span class="inline-flex items-center gap-1 bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded text-[10px] font-bold">
+           <i class="fa-brands fa-whatsapp text-emerald-400"></i> Meta + WhatsApp
+         </span>`;
+
+    const metaPages = `
+      <div class="space-y-0.5">
+        <div class="text-slate-200 font-medium flex items-center gap-1">
+          <i class="fa-brands fa-facebook text-blue-400 text-xs"></i>
+          <span>${c.facebookPage || 'Facebook Page Connected'}</span>
+        </div>
+        <div class="text-[10px] text-pink-400 font-mono flex items-center gap-1">
+          <i class="fa-brands fa-instagram text-pink-400"></i>
+          <span>${c.instagramHandle || '@brand_store'}</span>
+        </div>
+      </div>
+    `;
+
+    const waApiCell = isMetaOnly
+      ? `<span class="text-slate-400 font-mono text-[11px] flex items-center gap-1">
+           <i class="fa-solid fa-circle-minus text-[8px] text-slate-500"></i>
+           Not Required
+         </span>
+         <span class="text-[9px] text-slate-500 block">Direct FB/IG traffic</span>`
+      : `<span class="inline-block ${c.aisensyStatus === 'CONNECTED_LIVE' ? 'text-emerald-400' : 'text-amber-400'} font-mono text-[11px] flex items-center gap-1">
+           <i class="fa-solid fa-circle text-[8px] ${c.aisensyStatus === 'CONNECTED_LIVE' ? 'text-emerald-400' : 'text-amber-400'}"></i>
+           ${c.aisensyStatus || 'SIMULATED'}
+         </span>
+         <span class="text-[9px] text-slate-500 block">WhatsApp Funnel</span>`;
+
+    const targetAdminUrl = c.code === 'smeram'
+      ? `/admin.html?tenant=smeram`
+      : (c.adminUrl || `/admin.html?tenant=${c.code}`);
+
+    return `
+      <tr class="hover:bg-slate-900/50 transition">
+        <td>
+          <div class="font-bold text-white flex items-center gap-2">
+            <span class="w-6 h-6 rounded ${isMetaOnly ? 'bg-sky-950 text-sky-400 border border-sky-800' : 'bg-emerald-950 text-emerald-400 border border-emerald-800'} flex items-center justify-center font-bold text-[10px]">${(c.name || 'C').substring(0, 2).toUpperCase()}</span>
+            <span>${c.name}</span>
+          </div>
+          <div class="text-[10px] text-slate-500 font-mono mt-0.5">${c.code} &middot; Created ${formatDate(c.createdAt)}</div>
+        </td>
+        <td>${tierBadge}</td>
+        <td>${metaPages}</td>
+        <td>
+          <div class="text-slate-200">${c.contactPerson || '-'} &middot; <span class="text-[10px] text-slate-400">${c.email || '-'}</span></div>
+          <div class="text-[10px] text-slate-400 font-mono">${c.phone || (isMetaOnly ? 'No WA Required' : '-')}</div>
+        </td>
+        <td>
+          <span class="inline-block bg-slate-800 text-slate-200 px-2 py-0.5 rounded text-[11px] font-medium border border-slate-700">${c.plan}</span>
+          <div class="text-[10px] text-slate-400 mt-0.5">Budget: ${formatInr(c.monthlyBudget)}/mo</div>
+        </td>
+        <td>
+          <span class="inline-block ${c.status === 'ACTIVE' ? 'bg-emerald-950 text-emerald-400 border-emerald-800' : 'bg-amber-950 text-amber-300 border-amber-800'} px-2 py-0.5 rounded text-[10px] font-bold border">
+            ${c.status}
+          </span>
+        </td>
+        <td class="font-mono font-bold text-slate-200">${(c.leadCount || 0).toLocaleString()}</td>
+        <td>${waApiCell}</td>
+        <td>
+          <div class="flex items-center gap-2">
+            <a href="${targetAdminUrl}" class="bg-wa-green hover:bg-[#008069] text-white px-2.5 py-1 rounded text-[11px] font-semibold transition flex items-center gap-1 shadow">
+              <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i> Workspace
+            </a>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+window.filterClientsTable = function(type, btn) {
+  currentClientFilter = type;
+  document.querySelectorAll('.cli-filter-btn').forEach(b => {
+    b.classList.remove('bg-slate-800', 'text-white', 'border-slate-700', 'bg-sky-800', 'bg-emerald-800');
+    b.classList.add('opacity-70');
+  });
+  if (btn) {
+    btn.classList.remove('opacity-70');
+    btn.classList.add('opacity-100');
+    if (type === 'ALL') btn.classList.add('bg-slate-800', 'text-white');
+    if (type === 'META_ADS_ONLY') btn.classList.add('bg-sky-800', 'text-white');
+    if (type === 'META_ADS_WHATSAPP') btn.classList.add('bg-emerald-800', 'text-white');
+  }
+  renderClientsTable();
+};
 
 async function loadOverview() {
   try {
@@ -52,50 +163,7 @@ async function loadOverview() {
     CURRENT_CLIENTS = data.clients || [];
 
     // Render Clients Table
-    const tbodyCli = document.getElementById('clients-table-body');
-    if (!CURRENT_CLIENTS.length) {
-      tbodyCli.innerHTML = '<tr><td colspan="8" class="text-center py-6 text-slate-500">No client accounts yet. Click "Add New Client" to provision one.</td></tr>';
-    } else {
-      tbodyCli.innerHTML = CURRENT_CLIENTS.map(c => `
-        <tr class="hover:bg-slate-900/50 transition">
-          <td>
-            <div class="font-bold text-white flex items-center gap-2">
-              <span class="w-6 h-6 rounded bg-emerald-950 text-emerald-400 flex items-center justify-center font-bold text-[10px]">${(c.name || 'C').substring(0, 2).toUpperCase()}</span>
-              <span>${c.name}</span>
-            </div>
-            <div class="text-[10px] text-slate-500 font-mono mt-0.5">${c.code} &middot; Created ${formatDate(c.createdAt)}</div>
-          </td>
-          <td>${c.contactPerson || '-'}</td>
-          <td>
-            <div class="text-slate-200">${c.email || '-'}</div>
-            <div class="text-[10px] text-slate-400 font-mono">${c.phone || '-'}</div>
-          </td>
-          <td>
-            <span class="inline-block bg-slate-800 text-slate-200 px-2 py-0.5 rounded text-[11px] font-medium border border-slate-700">${c.plan}</span>
-            <div class="text-[10px] text-slate-400 mt-0.5">Budget: ${formatInr(c.monthlyBudget)}/mo</div>
-          </td>
-          <td>
-            <span class="inline-block ${c.status === 'ACTIVE' ? 'bg-emerald-950 text-emerald-400 border-emerald-800' : 'bg-amber-950 text-amber-300 border-amber-800'} px-2 py-0.5 rounded text-[10px] font-bold border">
-              ${c.status}
-            </span>
-          </td>
-          <td class="font-mono font-bold text-slate-200">${(c.leadCount || 0).toLocaleString()}</td>
-          <td>
-            <span class="inline-block ${c.aisensyStatus === 'CONNECTED_LIVE' ? 'text-emerald-400' : 'text-amber-400'} font-mono text-[11px] flex items-center gap-1">
-              <i class="fa-solid fa-circle text-[8px] ${c.aisensyStatus === 'CONNECTED_LIVE' ? 'text-emerald-400' : 'text-amber-400'}"></i>
-              ${c.aisensyStatus}
-            </span>
-          </td>
-          <td>
-            <div class="flex items-center gap-2">
-              <a href="${c.adminUrl || '/client/admin'}" class="bg-wa-green hover:bg-[#008069] text-white px-2.5 py-1 rounded text-[11px] font-semibold transition flex items-center gap-1 shadow">
-                <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i> Switch to Workspace
-              </a>
-            </div>
-          </td>
-        </tr>
-      `).join('');
-    }
+    renderClientsTable();
 
     // Populate client selector in new order modal
     const selOrdCli = document.getElementById('new-ord-client');
@@ -154,6 +222,9 @@ document.getElementById('form-new-client')?.addEventListener('submit', async (e)
   e.preventDefault();
   const payload = {
     name: document.getElementById('new-cli-name').value.trim(),
+    clientType: document.getElementById('new-cli-type')?.value || 'META_ADS_WHATSAPP',
+    facebookPage: document.getElementById('new-cli-fb-page')?.value.trim() || '',
+    instagramHandle: document.getElementById('new-cli-ig-handle')?.value.trim() || '',
     contactPerson: document.getElementById('new-cli-contact').value.trim(),
     email: document.getElementById('new-cli-email').value.trim(),
     phone: document.getElementById('new-cli-phone').value.trim(),

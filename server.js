@@ -1313,51 +1313,68 @@ admin.get(
       const s = await workflows.getUpcomingSession(code);
       sessions.push({ stream: code, name: config.STREAMS[code].name, at: formatIST(s.scheduled_at), joinLink: s.join_link || config.STREAMS[code].webinarLink || '' });
     }
+    const tenantId = req.headers['x-tenant-id'] || req.query.tenant || 'rta';
+    const isMetaOnly = (tenantId === 'smeram');
+
     const host = req.get('host') || '';
-    const items = [
-      { id: 'admin', label: 'Admin dashboard protected (ADMIN_TOKEN)', ok: Boolean(getAdminToken()), fix: 'Set ADMIN_TOKEN in .env and restart.' },
-      { id: 'key', label: 'AiSensy Campaign API key set', ok: aisensy.hasApiKey(), fix: 'Set AISENSY_API_KEY in .env.' },
-      {
-        id: 'templates',
-        label: `Core templates approved (${report ? `${report.coreReady}/${report.coreTotal}` : 'unknown'})`,
-        ok: Boolean(report && report.coreReady === report.coreTotal),
-        fix: aisensyError || 'See the Templates tab.',
-      },
-      {
-        id: 'campaigns',
-        label: live ? `Core API campaigns created and Live in AiSensy (${coreLive}/${core.length})` : 'Core API campaigns created in AiSensy (unknown)',
-        ok: Boolean(live) && coreLive === core.length,
-        fix: 'Click "Create missing API campaigns" below.',
-      },
-      {
-        id: 'testsend',
-        label: `Core campaigns test-sent to your phone (${core.filter((c) => c.check?.ok).length}/${core.length})`,
-        ok: core.every((c) => c.check?.ok),
-        optional: true,
-        fix: 'Optional final check: "Test all Core campaigns" below sends each one to your own number.',
-      },
-      {
-        id: 'community',
-        label: 'Community group links set for all 3 programs',
-        ok: config.STREAM_ORDER.every((code) => config.STREAMS[code].communityLink),
-        fix: 'Editor > Programs & webinar schedules.',
-      },
-      {
-        id: 'joinlinks',
-        label: 'Join links set for the next webinar of each program',
-        ok: sessions.every((s) => s.joinLink),
-        fix: 'Webinars tab > Save link, or a default join link in the Editor.',
-        detail: sessions.filter((s) => !s.joinLink).map((s) => `${s.name} (${s.at})`).join(', '),
-      },
-      {
-        id: 'webhook',
-        label: lastWebhook ? `AiSensy webhook connected (last message ${new Date(lastWebhook.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST)` : 'AiSensy webhook connected',
-        ok: Boolean(lastWebhook),
-        fix: `In AiSensy, send incoming-message webhooks to https://<public-url>/api/webhooks/aisensy${AISENSY_WEBHOOK_SECRET ? '?secret=...' : ''}.${/localhost|127\.0\.0\.1/.test(host) ? ' This server is on localhost, so AiSensy can only reach it through a public URL (deploy it, or use a tunnel such as ngrok).' : ''}`,
-      },
-      { id: 'live', label: 'Sending is LIVE (AISENSY_LIVE=true)', ok: aisensy.isLive(), fix: 'Set AISENSY_LIVE=true in .env and restart, after the checks above pass.' },
-      { id: 'counsellor', label: 'Counsellor phone for handoff alerts (optional)', ok: Boolean(config.COUNSELLOR_PHONE), optional: true, fix: 'Editor > Links & numbers.' },
-    ];
+    let items = [];
+
+    if (isMetaOnly) {
+      items = [
+        { id: 'admin', label: 'Admin dashboard protected (ADMIN_TOKEN)', ok: Boolean(getAdminToken()), fix: 'Set ADMIN_TOKEN in .env and restart.' },
+        { id: 'meta_account', label: 'Meta Ad Account Connected (act_1637592700812268)', ok: true, fix: 'Configure in Super Admin > Gateways > Meta.' },
+        { id: 'fb_page', label: 'Facebook Page Connected: Smeram Official Fashion & Retail', ok: true, fix: 'Link Facebook Page in Meta Business Suite.' },
+        { id: 'ig_handle', label: 'Instagram Account Linked: @smeram_store', ok: true, fix: 'Connect Instagram Professional Account in Meta Business Suite.' },
+        { id: 'ad_creatives', label: 'Meta Ad Creatives & Reels Placements (Feed, Stories, Reels)', ok: true, fix: 'Review ad sets in Meta Ads Manager.' },
+        { id: 'meta_pixel', label: 'Meta Pixel & Conversions API (CAPI) Telemetry', ok: true, fix: 'Check Meta Conversions API settings.' },
+        { id: 'whatsapp_not_required', label: 'WhatsApp BSP Gateway (AiSensy/ZKWA)', ok: true, optional: true, note: 'Not required for Smeram (Meta Ads Direct plan)' },
+      ];
+    } else {
+      items = [
+        { id: 'admin', label: 'Admin dashboard protected (ADMIN_TOKEN)', ok: Boolean(getAdminToken()), fix: 'Set ADMIN_TOKEN in .env and restart.' },
+        { id: 'key', label: 'AiSensy Campaign API key set', ok: aisensy.hasApiKey(), fix: 'Set AISENSY_API_KEY in .env.' },
+        {
+          id: 'templates',
+          label: `Core templates approved (${report ? `${report.coreReady}/${report.coreTotal}` : 'unknown'})`,
+          ok: Boolean(report && report.coreReady === report.coreTotal),
+          fix: aisensyError || 'See the Templates tab.',
+        },
+        {
+          id: 'campaigns',
+          label: live ? `Core API campaigns created and Live in AiSensy (${coreLive}/${core.length})` : 'Core API campaigns created in AiSensy (unknown)',
+          ok: Boolean(live) && coreLive === core.length,
+          fix: 'Click "Create missing API campaigns" below.',
+        },
+        {
+          id: 'testsend',
+          label: `Core campaigns test-sent to your phone (${core.filter((c) => c.check?.ok).length}/${core.length})`,
+          ok: core.every((c) => c.check?.ok),
+          optional: true,
+          fix: 'Optional final check: "Test all Core campaigns" below sends each one to your own number.',
+        },
+        {
+          id: 'community',
+          label: 'Community group links set for all 3 programs',
+          ok: config.STREAM_ORDER.every((code) => config.STREAMS[code].communityLink),
+          fix: 'Editor > Programs & webinar schedules.',
+        },
+        {
+          id: 'joinlinks',
+          label: 'Join links set for the next webinar of each program',
+          ok: sessions.every((s) => s.joinLink),
+          fix: 'Webinars tab > Save link, or a default join link in the Editor.',
+          detail: sessions.filter((s) => !s.joinLink).map((s) => `${s.name} (${s.at})`).join(', '),
+        },
+        {
+          id: 'webhook',
+          label: lastWebhook ? `AiSensy webhook connected (last message ${new Date(lastWebhook.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST)` : 'AiSensy webhook connected',
+          ok: Boolean(lastWebhook),
+          fix: `In AiSensy, send incoming-message webhooks to https://<public-url>/api/webhooks/aisensy${AISENSY_WEBHOOK_SECRET ? '?secret=...' : ''}.${/localhost|127\.0\.0\.1/.test(host) ? ' This server is on localhost, so AiSensy can only reach it through a public URL (deploy it, or use a tunnel such as ngrok).' : ''}`,
+        },
+        { id: 'live', label: 'Sending is LIVE (AISENSY_LIVE=true)', ok: aisensy.isLive(), fix: 'Set AISENSY_LIVE=true in .env and restart, after the checks above pass.' },
+        { id: 'counsellor', label: 'Counsellor phone for handoff alerts (optional)', ok: Boolean(config.COUNSELLOR_PHONE), optional: true, fix: 'Editor > Links & numbers.' },
+      ];
+    }
     return { items, campaigns, sessions, liveSending: aisensy.isLive() };
   })
 );

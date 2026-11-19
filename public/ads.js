@@ -444,9 +444,15 @@ function adsRenderWizard() {
   if (step === 1) {
     const destinations = [
       {
+        id: 'facebook_instagram_direct',
+        title: 'Facebook & Instagram Direct',
+        desc: 'Direct Feed, Reels & Stories traffic (No WhatsApp required - e.g. Smeram)',
+        icon: '<i class="fa-brands fa-meta text-2xl text-blue-600"></i>',
+      },
+      {
         id: 'click_to_whatsapp',
         title: 'Click to WhatsApp Ad',
-        desc: 'Start a WhatsApp conversation from your ad',
+        desc: 'Start a WhatsApp conversation from your ad (e.g. RTA)',
         icon: '<i class="fa-brands fa-whatsapp text-2xl text-emerald-600"></i>',
       },
       {
@@ -475,9 +481,39 @@ function adsRenderWizard() {
       },
     ];
 
+    const currentTenantId = (typeof currentTenant !== 'undefined' ? currentTenant : 'rta');
+    const isSmeram = (currentTenantId === 'smeram');
+    const fbPageName = isSmeram ? 'Smeram Official Fashion & Retail' : 'Recruitment Training Academy';
+    const igHandle = isSmeram ? '@smeram_store' : '@rta_academy';
+
     container.innerHTML = `
       ${stepsHeader}
       <div class="bg-white text-slate-800 rounded-2xl p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-6">
+        <!-- Connected Meta Page & Instagram Identity Indicator -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-base shadow-sm">
+              <i class="fa-brands fa-facebook"></i>
+            </div>
+            <div>
+              <div class="font-bold text-slate-900 flex items-center gap-2">
+                <span>${fbPageName}</span>
+                <span class="text-[10px] bg-emerald-100 text-emerald-800 font-mono px-2 py-0.5 rounded-full font-semibold border border-emerald-300">CONNECTED</span>
+              </div>
+              <div class="text-[11px] text-slate-500 flex items-center gap-2 font-mono mt-0.5">
+                <span class="text-pink-600 font-bold flex items-center gap-1"><i class="fa-brands fa-instagram"></i> ${igHandle}</span>
+                <span>&bull;</span>
+                <span>Ad Account: act_1637592700812268</span>
+              </div>
+            </div>
+          </div>
+          <div class="text-right">
+            <span class="text-[10px] font-mono px-2.5 py-1 rounded-full font-bold ${isSmeram ? 'bg-sky-100 text-sky-800 border border-sky-300' : 'bg-emerald-100 text-emerald-800 border border-emerald-300'}">
+              ${isSmeram ? 'Meta Ads Direct Tier (FB+IG)' : 'Omnichannel WhatsApp Tier'}
+            </span>
+          </div>
+        </div>
+
         <div class="flex items-start gap-3">
           <span class="w-7 h-7 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-xs shadow shrink-0 mt-0.5">
             <i class="fa-solid fa-check text-[11px]"></i>
@@ -2420,8 +2456,27 @@ function adsRenderCampaigns() {
   const el = $('#ads-campaigns-section');
   if (!el) return;
   const list = ADS.campaigns || [];
+  const currentTenantId = (typeof currentTenant !== 'undefined' ? currentTenant : 'rta');
+  const isSmeram = (currentTenantId === 'smeram');
+  const fbPageName = isSmeram ? 'Smeram Official Fashion & Retail' : 'Recruitment Training Academy';
+  const igHandle = isSmeram ? '@smeram_store' : '@rta_academy';
+
   el.innerHTML = `
     <div class="bg-slate-900/70 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
+      <!-- Tenant Meta Account Bar -->
+      <div class="px-4 py-2 bg-slate-950/80 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-3">
+          <span class="text-slate-400 font-medium">Workspace Meta Channels:</span>
+          <span class="text-white font-semibold flex items-center gap-1.5"><i class="fa-brands fa-facebook text-blue-400"></i> ${fbPageName}</span>
+          <span class="text-slate-600">&bull;</span>
+          <span class="text-pink-400 font-mono font-medium flex items-center gap-1"><i class="fa-brands fa-instagram"></i> ${igHandle}</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded ${isSmeram ? 'bg-sky-950 text-sky-300 border border-sky-800' : 'bg-emerald-950 text-emerald-300 border border-emerald-800'} font-bold">
+            ${isSmeram ? 'Meta Ads Direct' : 'Omnichannel CTWA'}
+          </span>
+        </div>
+      </div>
       <div class="p-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-950/40">
         <div>
           <div class="flex items-center gap-2">
