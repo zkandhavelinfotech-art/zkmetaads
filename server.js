@@ -34,8 +34,9 @@ const systemMonitor = require('./lib/system-monitor');
 const campaignBuilder = require('./lib/campaign-builder');
 const targetingEngine = require('./lib/targeting-engine');
 const schedulingApprovals = require('./lib/scheduling-approvals');
+const leadsflowCrm = require('./lib/leadsflow-crm');
 
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 const getAdminToken = () => process.env.ADMIN_TOKEN || '';
 const AISENSY_WEBHOOK_SECRET = process.env.AISENSY_WEBHOOK_SECRET || '';
 const PAYMENT_WEBHOOK_SECRET = process.env.PAYMENT_WEBHOOK_SECRET || '';
@@ -286,6 +287,13 @@ app.post('/api/creatives/validate-safezones', handle((req) => schedulingApproval
 app.get('/api/approvals/queue', handle((req) => schedulingApprovals.listApprovalQueue(req.query.tenantId || req.tenantId || 'smeram')));
 app.post('/api/approvals/submit', handle((req) => schedulingApprovals.submitForApproval(req.body || {})));
 app.post('/api/approvals/action', handle((req) => schedulingApprovals.processApprovalAction(req.body.requestId, req.body || {})));
+
+// v1.4.0 Lead Engine & ZKLeadsFlow CRM (Deterministic 100-Pt Scoring, Pipeline Stages & CAPI Loop - No AI)
+app.get('/api/leadsflow/leads', handle((req) => leadsflowCrm.listLeads(req.query.tenantId || req.tenantId || 'all', req.query)));
+app.post('/api/leadsflow/capture', handle((req) => leadsflowCrm.captureLead(req.body || {})));
+app.put('/api/leadsflow/leads/:id/stage', handle((req) => leadsflowCrm.updateLeadStage(req.params.id, req.body.stage, req.body || {})));
+app.get('/api/leadsflow/reps', handle(() => leadsflowCrm.listSalesReps()));
+app.get('/api/leadsflow/pipeline-summary', handle((req) => leadsflowCrm.getPipelineSummary(req.query.tenantId || req.tenantId || 'all')));
 
 // Programs and next webinar dates for the landing page.
 app.get(
