@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enterprise Multi-Tenant SaaS Architecture &amp; System Blueprint | ZK MetaAds Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'dark',
+      themeVariables: {
+        darkMode: true,
+        background: '#0b141a',
+        primaryColor: '#10b981',
+        primaryTextColor: '#f8fafc',
+        primaryBorderColor: '#059669',
+        lineColor: '#38bdf8',
+        secondaryColor: '#1e293b',
+        tertiaryColor: '#0f172a'
+      }
+    });
+  </script>
+  <style>
+    @keyframes pulseSlow {
+      0%, 100% { opacity: 0.9; }
+      50% { opacity: 0.4; }
+    }
+    .pulse-glow { animation: pulseSlow 3s infinite ease-in-out; }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #0f172a; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+  </style>
+</head>
+<body class="bg-[#0b141a] text-slate-100 font-sans antialiased min-h-screen custom-scrollbar pb-16">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-50 bg-[#111b21]/95 backdrop-blur border-b border-[#2a3942] px-4 sm:px-8 py-3 flex items-center justify-between shadow-xl">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-500 to-sky-500 text-slate-950 flex items-center justify-center font-black text-lg shadow-md shadow-emerald-950/60">
+        <i class="fa-solid fa-sitemap"></i>
+      </div>
+      <div>
+        <div class="font-extrabold text-white text-sm flex items-center gap-2">
+          <span>ZK MetaAds Engine &bull; System Architecture Blueprint</span>
+          <span class="text-[9px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded font-mono border border-emerald-800 font-bold">RELEASE v1.0.0 GA</span>
+        </div>
+        <div class="text-[11px] text-slate-400">Enterprise Dual-Tier Architecture: Type 1 Meta Ads Direct (Smeram Naturals) &amp; Type 2 Omnichannel WhatsApp (RTA)</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <a href="/roadmap.html" class="text-xs bg-slate-800 hover:bg-slate-700 text-sky-300 font-semibold px-3 py-1.5 rounded-lg border border-slate-700 transition flex items-center gap-1.5">
+        <i class="fa-solid fa-map"></i> <span>Roadmap Hub</span>
+      </a>
+      <a href="/admin.html" class="text-xs bg-slate-800 hover:bg-slate-700 text-emerald-400 font-semibold px-3 py-1.5 rounded-lg border border-slate-700 transition flex items-center gap-1.5">
+        <i class="fa-solid fa-gauge-high"></i> <span>Admin Portal</span>
+      </a>
+      <a href="/superadmin.html" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black px-3.5 py-1.5 rounded-lg transition shadow flex items-center gap-1.5">
+        <i class="fa-solid fa-building-user"></i> <span>Super Admin</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-8 pt-6 space-y-8">
+
+    <!-- Hero Architecture Banner -->
+    <div class="bg-gradient-to-r from-emerald-950/70 via-slate-900 to-sky-950/70 border border-emerald-800/60 rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
+      <div class="absolute -right-12 -top-12 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
+        <div class="space-y-2 max-w-3xl">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-[10px] bg-emerald-900/60 text-emerald-300 border border-emerald-700 px-2.5 py-0.5 rounded-full font-mono font-bold uppercase tracking-wider">
+              High-Availability Multi-Tenant SaaS
+            </span>
+            <span class="text-[10px] bg-sky-900/60 text-sky-300 border border-sky-700 px-2.5 py-0.5 rounded-full font-mono font-bold">
+              Meta Graph API v22.0 Certified
+            </span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-black text-white leading-tight">
+            Comprehensive System Architecture &amp; Solution Tiers
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            The platform provides complete multi-tenant isolation, automated ad spend metering, Advantage+ product catalog synchronization, and dual client execution paths: <strong class="text-emerald-400">Type 1 Meta Ads Direct (FB+IG D2C E-Commerce)</strong> for clients requiring zero WhatsApp costs (e.g. Smeram Naturals), and <strong class="text-sky-400">Type 2 Omnichannel WhatsApp Funnels</strong> for high-converting conversational education and lead-generation academies (e.g. RTA).
+          </p>
+        </div>
+        <div class="bg-black/50 border border-slate-800 rounded-2xl p-4 shrink-0 text-center space-y-1.5 shadow-xl">
+          <div class="text-[10px] uppercase font-mono text-slate-400">System Availability</div>
+          <div class="text-2xl font-black text-emerald-400 font-mono">99.98%</div>
+          <div class="text-[11px] text-slate-400">Node.js + Postgres + Redis</div>
+          <div class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-mono font-bold mt-1">2 Active Tenants Running</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dual Architecture Solution Tier Matrix -->
+    <section class="space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-extrabold text-white flex items-center gap-2">
+            <i class="fa-solid fa-code-compare text-sky-400"></i>
+            Dual Solution Tiers: Type 1 vs. Type 2 Architecture
+          </h2>
+          <p class="text-xs text-slate-400">Clear separation of concerns between D2C retail e-commerce and conversational EdTech</p>
+        </div>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-6">
+        <!-- Tier 1: Smeram Naturals -->
+        <div class="bg-[#111b21] border-2 border-emerald-500/50 rounded-2xl p-6 space-y-4 shadow-xl relative overflow-hidden">
+          <div class="absolute top-0 right-0 bg-emerald-600 text-slate-950 text-[10px] font-black uppercase px-3 py-1 rounded-bl-xl font-mono">
+            Type 1: D2C E-Commerce
+          </div>
+          <div class="flex items-center gap-3 pt-1">
+            <img src="/img/smeram/smeram-logo.jpg" class="w-12 h-12 rounded-2xl object-cover border-2 border-emerald-400 shadow">
+            <div>
+              <h3 class="font-black text-white text-base">Smeram Naturals &bull; Meta Ads Direct Pro</h3>
+              <div class="text-[11px] text-emerald-400 font-medium">Smeram Industries &bull; Chennai &bull; smeram-naturals.in</div>
+            </div>
+          </div>
+
+          <div class="space-y-2.5 text-xs">
+            <div class="flex justify-between py-1 border-b border-slate-800/80">
+              <span class="text-slate-400">Client Category:</span>
+              <span class="font-bold text-white">Ayurvedic Hair &amp; Personal Care, D2C Retail</span>
+            </div>
+            <div class="flex justify-between py-1 border-b border-slate-800/80">
+              <span class="text-slate-400">Meta Channels:</span>
+              <span class="text-sky-300 font-mono font-semibold">Facebook Page + Instagram Shop / Feed</span>
+            </div>
+            <div class="flex justify-between py-1 border-b border-slate-800/80">
+              <span class="text-slate-400">WhatsApp API:</span>
+              <span class="text-slate-400 font-mono font-bold bg-slate-900 px-2 py-0.5 rounded border border-slate-800">NOT REQUIRED (₹0 / Free)</span>
+            </div>
+            <div class="flex justify-between py-1 border-b border-slate-800/80">
+              <span class="text-slate-400">Meta Graph Objectives:</span>
+              <span class="font-mono text-emerald-300 font-bold">OUTCOME_TRAFFIC (Link Clicks &amp; Purchases)</span>
+            </div>
+            <div class="flex justify-between py-1 border-b border-slate-800/80">
+              <span class="text-slate-400">Ad Set Delivery Strategy:</span>
+              <span class="font-bold text-amber-300">Same-Day Day-Parting (Graph API Framework)</span>
+            </div>
+            <div class="flex justify-between py-1 border-b border-slate-800/80">
+              <span class="text-slate-400">Conversion Windows:</span>
+              <span class="text-slate-200">Morning (07:00-10:30) &amp; Evening Prime (18:30-23:30)</span>
+            </div>
+            <div class="flex justify-between py-1 border-b border-slate-800/80">
+              <span class="text-slate-400">Daily Budget Pool:</span>
+              <span class="font-mono text-white font-black text-sm">₹2,500 / day</span>
+            </div>
+            <div class="flex justify-between py-1 border-b border-slate-800/80">
+              <span class="text-slate-400">Hero Product &amp; Creative:</span>
+              <span class="text-rose-400 font-bold flex items-center gap-1"><i class="fa-solid fa-play text-[10px]"></i> Smeram Hair Oil (9:16 AI Video Ad)</span>
+            </div>
+            <div class="flex justify-between py-1">
+              <span class="text-slate-400">Direct Ad Destination:</span>
+              <a href="https://smeram-naturals.in/" target="_blank" class="text-emerald-400 font-bold hover:underline flex items-center gap-1 font-mono">
+                <span>smeram-naturals.in</span> <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
+              </a>
+            </div>
+          </div>
+
+          <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 flex items-center justify-between text-xs">
+            <span class="text-slate-400">Clean Product Catalog:</span>
+            <span class="text-emerald-400 font-bold"><i class="fa-solid fa-check"></i> 7 Columns (Taxable Base &amp; GST Breakup Removed)</span>
+          </div>
+        </div>
+
+        <!-- Tier 2: RTA Omnichannel WhatsApp -->
+        <div class="bg-[#111b21] border-2 border-sky-500/50 rounded-2xl p-6 space-y-4 shadow-xl relative overflow-hidden">
+          <div class="absolute top-0 right-0 bg-sky-600 text-slate-950 text-[10px] font-black uppercase px-3 py-1 rounded-bl-xl font-mono">
+            Type 2: Omnichannel WhatsApp
+          </div>
+          <div class="flex items-center gap-3 pt-1">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-sky-600 to-indigo-600 flex items-center justify-center text-white text-xl shadow">
+              <i class="fa-solid fa-graduation-cap"></i>
+            </div>
+            <div>
+              <h3 class="font-black text-white text-base">Recruitment Training Academy (RTA)</h3>
+              <div class="text-[11px] text-sky-400 font-medium">Growth Academy &bull; rta.academy &bull; +91 77957 83535</div>
+            </div>
+          </div>
+
+          <div class="space-y-2.5 text-xs">
+            <div class="flex justify-between py-1 border-b border-slate-800/80">
+              <span class="text-slate-400">Client Category:</span>
+              <span class="font-bold text-white">EdTech Academy, HR &amp; Recruiter Career Acceleration</span>
+            </div>
+            <div class="flex justify-between py-1 border-b border-slate-800/80">
+              <span class="text-slate-400">Meta Channels:</span>
+              <span class="text-sky-300 font-mono font-semibold">Facebook + Instagram + WhatsApp WABA</span>
+            </div>
+            <div class="flex justify-between py-1 border-b border-slate-800/80">
+              <span class="text-slate-400">WhatsApp API:</span>
+              <span class="text-emerald-400 font-mono font-bold bg-emerald-950 px-2 py-0.5 rounded border border-emerald-800">ZKWAConnect Cloud API + AiSensy</span>
+            </div>
+            <div class="flex justify-between py-1 border-b border-slate-800/80">
+              <span class="text-slate-400">Meta Graph Objectives:</span>
+              <span class="font-mono text-sky-300 font-bold">OUTCOME_ENGAGEMENT (CTWA Conversations)</span>
+            </div>
+            <div class="flex justify-between py-1 border-b border-slate-800/80">
+              <span class="text-slate-400">Ad Set Delivery Strategy:</span>
+              <span class="font-bold text-indigo-300">24H Dynamic Auto-Budget Balancer</span>
+            </div>
+            <div class="flex justify-between py-1 border-b border-slate-800/80">
+              <span class="text-slate-400">Automation Workflows:</span>
+              <span class="text-slate-200 font-mono">22 Bot Stages (WF-01 to WF-20, S2S Zoom, UPI)</span>
+            </div>
+            <div class="flex justify-between py-1 border-b border-slate-800/80">
+              <span class="text-slate-400">Daily Budget Pool:</span>
+              <span class="font-mono text-white font-black text-sm">₹1,500 / day</span>
+            </div>
+            <div class="flex justify-between py-1 border-b border-slate-800/80">
+              <span class="text-slate-400">Webinar System:</span>
+              <span class="text-indigo-400 font-bold">Zoom Server-to-Server OAuth 2.0 Dynamic Meetings</span>
+            </div>
+            <div class="flex justify-between py-1">
+              <span class="text-slate-400">Direct Ad Destination:</span>
+              <span class="text-emerald-400 font-mono font-bold">wa.me/917795783535 (Pre-filled Icebreakers)</span>
+            </div>
+          </div>
+
+          <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 flex items-center justify-between text-xs">
+            <span class="text-slate-400">Candidate CRM &amp; Pipeline:</span>
+            <span class="text-sky-400 font-bold"><i class="fa-solid fa-users"></i> 1,248 Leads Managed &bull; Direct UPI QR</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Visual Architecture Flowchart (Mermaid) -->
+    <section class="bg-[#111b21] border border-[#2a3942] rounded-2xl p-6 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-base font-extrabold text-white flex items-center gap-2">
+            <i class="fa-solid fa-diagram-project text-emerald-400"></i>
+            End-to-End System Architecture &amp; Data Pipeline
+          </h2>
+          <p class="text-xs text-slate-400">Visual topology depicting client workspaces, Meta Marketing API dispatch, and audience routing</p>
+        </div>
+        <span class="text-[10px] bg-slate-800 text-slate-300 font-mono px-2 py-1 rounded">Interactive Vector Flow</span>
+      </div>
+
+      <div class="overflow-x-auto p-4 bg-[#070d11] rounded-xl border border-[#1e293b]">
+        <pre class="mermaid text-xs">
+graph TD
+  subgraph SaaS_Control_Plane["1. SaaS Multi-Tenant Control Plane"]
+    SA["Super Admin Dashboard<br/>(/superadmin.html)"]
+    TENANTS[("PostgreSQL Multi-Tenant DB<br/>tenants & billing tables")]
+    METERING["Multi-Tenant Metering Engine<br/>(4% Meta Ad Spend Surcharge)"]
+    SA --> TENANTS
+    METERING --> TENANTS
+  end
+
+  subgraph Client_Workspace_Portals["2. Client Workspace Admin Portals"]
+    SMERAM_PORTAL["Smeram Naturals Admin<br/>(/admin.html?tenant=smeram)"]
+    RTA_PORTAL["RTA Academy Admin<br/>(/admin.html?tenant=rta)"]
+    TENANTS --> SMERAM_PORTAL
+    TENANTS --> RTA_PORTAL
+  end
+
+  subgraph Type_1_Meta_Direct["3. Type 1: Meta Ads Direct Pro (Smeram Naturals)"]
+    CATALOG["Product Catalog Engine<br/>• Hair Oil (₹1000/d, AI Video)<br/>• Virali Thailam (₹500/d)<br/>• Face Pack (₹500/d)<br/>• Health Mix (₹500/d)"]
+    DAYPARTING["Meta Graph Day-Parting<br/>• Morning (07:00-10:30)<br/>• Lunch (12:30-15:30)<br/>• Evening Prime (18:30-23:30)"]
+    COMMERCE_FEEDS["Advantage+ Feeds<br/>• XML RSS 2.0<br/>• JSON Batch API"]
+    AI_VIDEO["9:16 AI Video Creative<br/>(Siddha Hair Growth)"]
+    
+    SMERAM_PORTAL --> CATALOG
+    SMERAM_PORTAL --> DAYPARTING
+    CATALOG --> COMMERCE_FEEDS
+    CATALOG --> AI_VIDEO
+  end
+
+  subgraph Type_2_Omnichannel_WA["4. Type 2: Omnichannel WhatsApp (RTA Academy)"]
+    CTWA["Meta CTWA Ad Wizard<br/>(Fresher, Exp TA, Senior)"]
+    BALANCER["Dynamic Budget Balancer<br/>(Shift Budget to Winning Cohorts)"]
+    WABA["ZKWAConnect + AiSensy<br/>(Direct Cloud API WABA)"]
+    BOT["22 Bot Workflows<br/>(WF-01 to WF-20)"]
+    ZOOM["Zoom S2S OAuth Hub<br/>(Personalized Meeting Links)"]
+
+    RTA_PORTAL --> CTWA
+    RTA_PORTAL --> BALANCER
+    CTWA --> WABA
+    WABA --> BOT
+    BOT --> ZOOM
+  end
+
+  subgraph Meta_Cloud_Ecosystem["5. Official Meta Cloud Ecosystem"]
+    META_GRAPH["Meta Graph API v22.0<br/>(POST /act_id/campaigns)"]
+    FB_PAGE["Designated Facebook Pages<br/>• Smeram Naturals<br/>• RTA Academy"]
+    IG_SHOP["Instagram Business Profiles<br/>• @smeram_naturals<br/>• @rta_academy"]
+    COMMERCE_MGR["Meta Commerce Manager<br/>(Advantage+ Catalog Sync)"]
+
+    DAYPARTING --> META_GRAPH
+    CTWA --> META_GRAPH
+    COMMERCE_FEEDS --> COMMERCE_MGR
+    META_GRAPH --> FB_PAGE
+    META_GRAPH --> IG_SHOP
+  end
+
+  subgraph Customer_Destinations["6. End-Consumer Conversion Destinations"]
+    D2C_STORE["Smeram Naturals D2C Store<br/>(https://smeram-naturals.in/)<br/>Direct Online Purchase"]
+    WA_CHAT["Direct WhatsApp Chat<br/>(wa.me/917795783535)<br/>Webinar Registration & UPI"]
+
+    FB_PAGE --> D2C_STORE
+    IG_SHOP --> D2C_STORE
+    AI_VIDEO --> D2C_STORE
+    FB_PAGE --> WA_CHAT
+    IG_SHOP --> WA_CHAT
+  end
+
+  classDef green fill:#064e3b,stroke:#059669,stroke-width:2px,color:#fff;
+  classDef blue fill:#0c4a6e,stroke:#0284c7,stroke-width:2px,color:#fff;
+  classDef dark fill:#0f172a,stroke:#334155,stroke-width:1px,color:#cbd5e1;
+
+  class CATALOG,DAYPARTING,COMMERCE_FEEDS,AI_VIDEO,D2C_STORE green;
+  class CTWA,BALANCER,WABA,BOT,ZOOM,WA_CHAT blue;
+  class SA,TENANTS,METERING,SMERAM_PORTAL,RTA_PORTAL,META_GRAPH,FB_PAGE,IG_SHOP,COMMERCE_MGR dark;
+        </pre>
+      </div>
+    </section>
+
+    <!-- Smeram Naturals 4 Products Day-Parting Schedule Matrix -->
+    <section class="bg-[#111b21] border border-[#2a3942] rounded-2xl p-6 space-y-4 shadow-xl">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-base font-extrabold text-white flex items-center gap-2">
+            <i class="fa-solid fa-clock text-amber-400"></i>
+            Meta Graph Day-Parting Execution Framework (Smeram Naturals)
+          </h2>
+          <p class="text-xs text-slate-400">All 4 products scheduled on the same day with distinct peak e-commerce conversion windows &amp; stock-proportional budgets</p>
+        </div>
+        <div class="text-xs font-mono bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl text-emerald-400 font-bold">
+          Target Audience: Female, Location India, Age 18–40
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
+        <!-- 1. Hair Oil -->
+        <div class="bg-slate-950 p-4 rounded-xl border border-emerald-900/60 space-y-3">
+          <div class="flex items-center gap-2.5">
+            <img src="/img/smeram/product-hair-oil.jpg" class="w-10 h-12 rounded-lg object-cover border border-emerald-500/40">
+            <div>
+              <div class="font-bold text-white leading-tight">🌿 Smeram Hair Oil</div>
+              <div class="text-[10px] text-emerald-400 font-mono">Hero SKU &bull; 380 Units</div>
+            </div>
+          </div>
+          <div class="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800 space-y-1 font-mono text-[11px]">
+            <div class="flex justify-between text-slate-300"><span>Daily Budget:</span> <strong class="text-white">₹1,000 / day</strong></div>
+            <div class="flex justify-between text-slate-300"><span>Creative:</span> <strong class="text-rose-400">1 AI Video (9:16)</strong></div>
+            <div class="flex justify-between text-slate-300"><span>Price:</span> <strong class="text-emerald-400">₹349 (MRP ₹353)</strong></div>
+          </div>
+          <div class="space-y-1 text-[10px] font-mono">
+            <div class="text-emerald-400 flex justify-between"><span>07:00 - 10:30 IST</span> <span>Morning Peak (35%)</span></div>
+            <div class="text-slate-500 flex justify-between"><span>10:30 - 18:30 IST</span> <span>Slump Standby (0%)</span></div>
+            <div class="text-emerald-400 flex justify-between"><span>18:30 - 23:30 IST</span> <span>Prime Peak (65%)</span></div>
+          </div>
+          <a href="/img/smeram/video-hair-oil-preview.html" target="_blank" class="block w-full text-center bg-rose-600 hover:bg-rose-500 text-white font-bold py-1.5 rounded-lg text-[11px] transition">
+            <i class="fa-solid fa-play text-[9px]"></i> Preview AI Video Ad
+          </a>
+        </div>
+
+        <!-- 2. Virali Thailam -->
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
+          <div class="flex items-center gap-2.5">
+            <img src="/img/smeram/product-virali-thailam.jpg" class="w-10 h-12 rounded-lg object-cover border border-slate-700">
+            <div>
+              <div class="font-bold text-white leading-tight">🩹 Virali Thailam</div>
+              <div class="text-[10px] text-amber-400 font-mono">Ortho Joint &bull; 99 Units</div>
+            </div>
+          </div>
+          <div class="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800 space-y-1 font-mono text-[11px]">
+            <div class="flex justify-between text-slate-300"><span>Daily Budget:</span> <strong class="text-white">₹500 / day</strong></div>
+            <div class="flex justify-between text-slate-300"><span>Creative:</span> <strong class="text-sky-300">Image Asset</strong></div>
+            <div class="flex justify-between text-slate-300"><span>Price:</span> <strong class="text-amber-400">₹379 (MRP ₹450)</strong></div>
+          </div>
+          <div class="space-y-1 text-[10px] font-mono">
+            <div class="text-amber-400 flex justify-between"><span>06:30 - 09:30 IST</span> <span>Morning Care (40%)</span></div>
+            <div class="text-slate-500 flex justify-between"><span>09:30 - 20:00 IST</span> <span>Standby (0%)</span></div>
+            <div class="text-amber-400 flex justify-between"><span>20:00 - 23:00 IST</span> <span>Night Relief (60%)</span></div>
+          </div>
+          <a href="https://smeram-naturals.in/product/virali-thailam" target="_blank" class="block w-full text-center bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-1.5 rounded-lg text-[11px] transition">
+            <i class="fa-solid fa-cart-shopping text-[9px]"></i> View Product Page
+          </a>
+        </div>
+
+        <!-- 3. Ayurgold Face Pack -->
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
+          <div class="flex items-center gap-2.5">
+            <img src="/img/smeram/product-ayurgold-facepack.jpg" class="w-10 h-12 rounded-lg object-cover border border-slate-700">
+            <div>
+              <div class="font-bold text-white leading-tight">✨ Ayurgold Face Pack</div>
+              <div class="text-[10px] text-sky-400 font-mono">Face Glow &bull; 96 Units</div>
+            </div>
+          </div>
+          <div class="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800 space-y-1 font-mono text-[11px]">
+            <div class="flex justify-between text-slate-300"><span>Daily Budget:</span> <strong class="text-white">₹500 / day</strong></div>
+            <div class="flex justify-between text-slate-300"><span>Creative:</span> <strong class="text-sky-300">Image Asset</strong></div>
+            <div class="flex justify-between text-slate-300"><span>Price:</span> <strong class="text-sky-400">₹349 (MRP ₹499)</strong></div>
+          </div>
+          <div class="space-y-1 text-[10px] font-mono">
+            <div class="text-sky-400 flex justify-between"><span>12:30 - 15:30 IST</span> <span>Lunch Browsing (40%)</span></div>
+            <div class="text-slate-500 flex justify-between"><span>15:30 - 19:30 IST</span> <span>Standby (0%)</span></div>
+            <div class="text-sky-400 flex justify-between"><span>19:30 - 23:30 IST</span> <span>Late Prime (60%)</span></div>
+          </div>
+          <a href="https://smeram-naturals.in/product/ayurgold-facepack" target="_blank" class="block w-full text-center bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-1.5 rounded-lg text-[11px] transition">
+            <i class="fa-solid fa-cart-shopping text-[9px]"></i> View Product Page
+          </a>
+        </div>
+
+        <!-- 4. Health Mix -->
+        <div class="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
+          <div class="flex items-center gap-2.5">
+            <img src="/img/smeram/product-health-mix.jpg" class="w-10 h-12 rounded-lg object-cover border border-slate-700">
+            <div>
+              <div class="font-bold text-white leading-tight">🌾 Health Mix with Nuts</div>
+              <div class="text-[10px] text-rose-400 font-mono">Health Foods &bull; 99 Units</div>
+            </div>
+          </div>
+          <div class="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800 space-y-1 font-mono text-[11px]">
+            <div class="flex justify-between text-slate-300"><span>Daily Budget:</span> <strong class="text-white">₹500 / day</strong></div>
+            <div class="flex justify-between text-slate-300"><span>Creative:</span> <strong class="text-sky-300">Image Asset</strong></div>
+            <div class="flex justify-between text-slate-300"><span>Price:</span> <strong class="text-rose-400">₹378 (MRP ₹564)</strong></div>
+          </div>
+          <div class="space-y-1 text-[10px] font-mono">
+            <div class="text-rose-400 flex justify-between"><span>07:00 - 10:30 IST</span> <span>Breakfast Rush (50%)</span></div>
+            <div class="text-slate-500 flex justify-between"><span>10:30 - 17:00 IST</span> <span>Standby (0%)</span></div>
+            <div class="text-rose-400 flex justify-between"><span>17:00 - 20:30 IST</span> <span>Family Evening (50%)</span></div>
+          </div>
+          <a href="https://smeram-naturals.in/product/health-mix" target="_blank" class="block w-full text-center bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-1.5 rounded-lg text-[11px] transition">
+            <i class="fa-solid fa-cart-shopping text-[9px]"></i> View Product Page
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Clean Product Catalog Table Specimen (Taxable Base & GST Breakup Removed) -->
+    <section class="bg-[#111b21] border border-[#2a3942] rounded-2xl overflow-hidden shadow-xl space-y-0">
+      <div class="p-5 border-b border-[#2a3942] flex flex-wrap items-center justify-between gap-3 bg-slate-900/70">
+        <div>
+          <h2 class="text-base font-extrabold text-white flex items-center gap-2">
+            <i class="fa-solid fa-boxes-stacked text-emerald-400"></i>
+            Production Product Catalog Table (Exact 7 Clean Columns)
+          </h2>
+          <p class="text-xs text-slate-400">Taxable Base &amp; GST Breakup strictly omitted per user request. Direct Order Now CTA enabled.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="/api/catalog/products.xml?tenant=smeram" target="_blank" class="text-xs bg-slate-800 hover:bg-slate-700 text-sky-300 px-3 py-1.5 rounded-lg border border-slate-700 transition font-mono flex items-center gap-1">
+            <i class="fa-solid fa-rss text-amber-400"></i> XML RSS Feed
+          </a>
+          <a href="/api/catalog/products.json?tenant=smeram" target="_blank" class="text-xs bg-slate-800 hover:bg-slate-700 text-emerald-300 px-3 py-1.5 rounded-lg border border-slate-700 transition font-mono flex items-center gap-1">
+            <i class="fa-solid fa-code text-sky-400"></i> JSON Batch API
+          </a>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs border-collapse">
+          <thead>
+            <tr class="bg-slate-950 text-slate-400 uppercase font-mono text-[11px] border-b border-[#2a3942]">
+              <th class="py-3 px-4">Product</th>
+              <th class="py-3 px-3">SKU &amp; HSN</th>
+              <th class="py-3 px-3">Price (Incl. GST)</th>
+              <th class="py-3 px-3">Stock</th>
+              <th class="py-3 px-3">Category</th>
+              <th class="py-3 px-3">Status</th>
+              <th class="py-3 px-4 text-right">Actions - add/edit/delete upload photos or videos</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[#2a3942]/60 text-slate-200">
+            <!-- Product 1 -->
+            <tr class="hover:bg-slate-900/50">
+              <td class="py-3 px-4">
+                <div class="flex items-start gap-3">
+                  <img src="/img/smeram/product-hair-oil.jpg" class="w-12 h-14 object-cover rounded-xl border border-emerald-500/40">
+                  <div class="space-y-1">
+                    <div class="font-bold text-white text-xs">🌿 Smeram Naturals Hair Oil</div>
+                    <div class="flex flex-wrap items-center gap-1">
+                      <span class="text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.2 rounded font-bold border border-emerald-800">Smeram Naturals</span>
+                      <span class="text-[9px] bg-slate-800 text-slate-300 px-1.5 py-0.2 rounded">📋 Instructions</span>
+                      <span class="text-[9px] bg-slate-800 text-slate-300 px-1.5 py-0.2 rounded">⭐ Benefits</span>
+                      <span class="text-[9px] bg-slate-800 text-amber-300 px-1.5 py-0.2 rounded">🏷️ Free shipping</span>
+                      <a href="/img/smeram/video-hair-oil-preview.html" target="_blank" class="text-[9px] bg-rose-950 text-rose-300 border border-rose-800 px-1.5 py-0.2 rounded font-bold flex items-center gap-1">
+                        <i class="fa-solid fa-play text-[8px] text-rose-400"></i> 1 AI Video Ad
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td class="py-3 px-3 align-middle font-mono">
+                <div class="font-bold text-white">SN-HO-101</div>
+                <div class="text-[10px] text-slate-400">HSN: 33049990</div>
+              </td>
+              <td class="py-3 px-3 align-middle">
+                <div class="flex items-baseline gap-1.5">
+                  <span class="font-black text-white text-sm">₹349</span>
+                  <del class="text-[11px] text-slate-500 font-mono">₹353</del>
+                </div>
+                <div class="text-[9px] text-emerald-400 font-mono">Incl. GST</div>
+              </td>
+              <td class="py-3 px-3 align-middle">
+                <span class="bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded font-mono font-bold text-xs border border-emerald-800">380 units</span>
+              </td>
+              <td class="py-3 px-3 align-middle font-medium text-slate-300">Hair Care Oil</td>
+              <td class="py-3 px-3 align-middle">
+                <span class="bg-slate-800 text-amber-300 px-2 py-0.5 rounded font-mono text-[11px] border border-slate-700">Draft</span>
+              </td>
+              <td class="py-3 px-4 align-middle text-right">
+                <div class="flex items-center justify-end gap-1.5">
+                  <a href="/admin.html?tenant=smeram#catalog" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 rounded-lg border border-slate-700">✏️ Edit</a>
+                  <a href="https://smeram-naturals.in/product/hair-oil" target="_blank" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black px-2.5 py-1 rounded-lg shadow">🛒 Shop Now</a>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Product 2 -->
+            <tr class="hover:bg-slate-900/50">
+              <td class="py-3 px-4">
+                <div class="flex items-start gap-3">
+                  <img src="/img/smeram/product-virali-thailam.jpg" class="w-12 h-14 object-cover rounded-xl border border-slate-700">
+                  <div class="space-y-1">
+                    <div class="font-bold text-white text-xs">🩹 Smeram Naturals - Virali Thailam Ortho Joint Pain Oil</div>
+                    <div class="flex flex-wrap items-center gap-1">
+                      <span class="text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.2 rounded font-bold border border-emerald-800">Smeram Naturals</span>
+                      <span class="text-[9px] bg-slate-800 text-slate-300 px-1.5 py-0.2 rounded">📋 Instructions</span>
+                      <span class="text-[9px] bg-slate-800 text-slate-300 px-1.5 py-0.2 rounded">⭐ Benefits</span>
+                      <span class="text-[9px] bg-slate-800 text-amber-300 px-1.5 py-0.2 rounded">🏷️ Free shipping</span>
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td class="py-3 px-3 align-middle font-mono">
+                <div class="font-bold text-white">SN-JPO-101</div>
+                <div class="text-[10px] text-slate-400">HSN: 33049990</div>
+              </td>
+              <td class="py-3 px-3 align-middle">
+                <div class="flex items-baseline gap-1.5">
+                  <span class="font-black text-white text-sm">₹379</span>
+                  <del class="text-[11px] text-slate-500 font-mono">₹450</del>
+                </div>
+                <div class="text-[9px] text-emerald-400 font-mono">Incl. GST</div>
+              </td>
+              <td class="py-3 px-3 align-middle">
+                <span class="bg-amber-950 text-amber-300 px-2 py-0.5 rounded font-mono font-bold text-xs border border-amber-800">99 units</span>
+              </td>
+              <td class="py-3 px-3 align-middle font-medium text-slate-300">Joint Pain &amp; Orthocare</td>
+              <td class="py-3 px-3 align-middle">
+                <span class="bg-slate-800 text-amber-300 px-2 py-0.5 rounded font-mono text-[11px] border border-slate-700">Draft</span>
+              </td>
+              <td class="py-3 px-4 align-middle text-right">
+                <div class="flex items-center justify-end gap-1.5">
+                  <a href="/admin.html?tenant=smeram#catalog" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 rounded-lg border border-slate-700">✏️ Edit</a>
+                  <a href="https://smeram-naturals.in/product/virali-thailam" target="_blank" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black px-2.5 py-1 rounded-lg shadow">🛒 Shop Now</a>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Product 3 -->
+            <tr class="hover:bg-slate-900/50">
+              <td class="py-3 px-4">
+                <div class="flex items-start gap-3">
+                  <img src="/img/smeram/product-ayurgold-facepack.jpg" class="w-12 h-14 object-cover rounded-xl border border-slate-700">
+                  <div class="space-y-1">
+                    <div class="font-bold text-white text-xs">✨ Smeram Naturals - Ayurgold Face pack</div>
+                    <div class="flex flex-wrap items-center gap-1">
+                      <span class="text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.2 rounded font-bold border border-emerald-800">Smeram Naturals</span>
+                      <span class="text-[9px] bg-slate-800 text-slate-300 px-1.5 py-0.2 rounded">📋 Instructions</span>
+                      <span class="text-[9px] bg-slate-800 text-slate-300 px-1.5 py-0.2 rounded">⭐ Benefits</span>
+                      <span class="text-[9px] bg-slate-800 text-amber-300 px-1.5 py-0.2 rounded">🏷️ Free shipping</span>
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td class="py-3 px-3 align-middle font-mono">
+                <div class="font-bold text-white">SN-FP-101</div>
+                <div class="text-[10px] text-slate-400">HSN: 33049990</div>
+              </td>
+              <td class="py-3 px-3 align-middle">
+                <div class="flex items-baseline gap-1.5">
+                  <span class="font-black text-white text-sm">₹349</span>
+                  <del class="text-[11px] text-slate-500 font-mono">₹499</del>
+                </div>
+                <div class="text-[9px] text-emerald-400 font-mono">Incl. GST</div>
+              </td>
+              <td class="py-3 px-3 align-middle">
+                <span class="bg-sky-950 text-sky-300 px-2 py-0.5 rounded font-mono font-bold text-xs border border-sky-800">96 units</span>
+              </td>
+              <td class="py-3 px-3 align-middle font-medium text-slate-300">Ayurgold Face Care</td>
+              <td class="py-3 px-3 align-middle">
+                <span class="bg-slate-800 text-amber-300 px-2 py-0.5 rounded font-mono text-[11px] border border-slate-700">Draft</span>
+              </td>
+              <td class="py-3 px-4 align-middle text-right">
+                <div class="flex items-center justify-end gap-1.5">
+                  <a href="/admin.html?tenant=smeram#catalog" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 rounded-lg border border-slate-700">✏️ Edit</a>
+                  <a href="https://smeram-naturals.in/product/ayurgold-facepack" target="_blank" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black px-2.5 py-1 rounded-lg shadow">🛒 Shop Now</a>
+                </div>
+              </td>
+            </tr>
+
+            <!-- Product 4 -->
+            <tr class="hover:bg-slate-900/50">
+              <td class="py-3 px-4">
+                <div class="flex items-start gap-3">
+                  <img src="/img/smeram/product-health-mix.jpg" class="w-12 h-14 object-cover rounded-xl border border-slate-700">
+                  <div class="space-y-1">
+                    <div class="font-bold text-white text-xs">🌾 Smeram Naturals - Health Mix with Nuts</div>
+                    <div class="flex flex-wrap items-center gap-1">
+                      <span class="text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.2 rounded font-bold border border-emerald-800">Smeram Naturals</span>
+                      <span class="text-[9px] bg-slate-800 text-slate-300 px-1.5 py-0.2 rounded">📋 Instructions</span>
+                      <span class="text-[9px] bg-slate-800 text-slate-300 px-1.5 py-0.2 rounded">⭐ Benefits</span>
+                      <span class="text-[9px] bg-slate-800 text-amber-300 px-1.5 py-0.2 rounded">🏷️ Free shipping</span>
+                    </div>
+                  </div>
+                </div>
+              </td>
+              <td class="py-3 px-3 align-middle font-mono">
+                <div class="font-bold text-white">SN-HM-101</div>
+                <div class="text-[10px] text-slate-400">HSN: 33049990</div>
+              </td>
+              <td class="py-3 px-3 align-middle">
+                <div class="flex items-baseline gap-1.5">
+                  <span class="font-black text-white text-sm">₹378</span>
+                  <del class="text-[11px] text-slate-500 font-mono">₹564</del>
+                </div>
+                <div class="text-[9px] text-emerald-400 font-mono">Incl. GST</div>
+              </td>
+              <td class="py-3 px-3 align-middle">
+                <span class="bg-rose-950 text-rose-300 px-2 py-0.5 rounded font-mono font-bold text-xs border border-rose-800">99 units</span>
+              </td>
+              <td class="py-3 px-3 align-middle font-medium text-slate-300">Health Foods</td>
+              <td class="py-3 px-3 align-middle">
+                <span class="bg-slate-800 text-amber-300 px-2 py-0.5 rounded font-mono text-[11px] border border-slate-700">Draft</span>
+              </td>
+              <td class="py-3 px-4 align-middle text-right">
+                <div class="flex items-center justify-end gap-1.5">
+                  <a href="/admin.html?tenant=smeram#catalog" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 rounded-lg border border-slate-700">✏️ Edit</a>
+                  <a href="https://smeram-naturals.in/product/health-mix" target="_blank" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black px-2.5 py-1 rounded-lg shadow">🛒 Shop Now</a>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+</body>
+</html>
