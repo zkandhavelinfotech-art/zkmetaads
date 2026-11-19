@@ -31,8 +31,9 @@ const catalog = require('./lib/catalog');
 const metalogin = require('./lib/metalogin');
 const billing = require('./lib/billing');
 const systemMonitor = require('./lib/system-monitor');
+const campaignBuilder = require('./lib/campaign-builder');
 
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const getAdminToken = () => process.env.ADMIN_TOKEN || '';
 const AISENSY_WEBHOOK_SECRET = process.env.AISENSY_WEBHOOK_SECRET || '';
 const PAYMENT_WEBHOOK_SECRET = process.env.PAYMENT_WEBHOOK_SECRET || '';
@@ -256,6 +257,13 @@ app.get('/api/system/dynamic-status', handle((req) => systemMonitor.getDynamicSy
 app.get('/api/system/error-logs', handle((req) => systemMonitor.getSystemLogs(req.query)));
 app.post('/api/system/error-logs/clear', handle(() => systemMonitor.clearSystemLogs()));
 app.post('/api/leads/score', handle((req) => systemMonitor.calculateLeadScore(req.body || {})));
+
+// v1.1.0 3-Level Dynamic Campaign Builder (Campaign -> Ad Set -> Ad)
+app.get('/api/campaigns/tree', handle((req) => campaignBuilder.getCampaignTree(req.query.tenantId || req.tenantId || 'smeram')));
+app.get('/api/campaigns/objectives', handle(() => campaignBuilder.getObjectives()));
+app.post('/api/campaigns/create-level-1', handle((req) => campaignBuilder.createLevel1Campaign(req.body || {})));
+app.post('/api/campaigns/create-level-2', handle((req) => campaignBuilder.createLevel2AdSet(req.body.campaignId, req.body || {})));
+app.post('/api/campaigns/create-level-3', handle((req) => campaignBuilder.createLevel3Ad(req.body.adsetId, req.body || {})));
 
 // Programs and next webinar dates for the landing page.
 app.get(
