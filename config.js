@@ -203,6 +203,16 @@ const PARAM_KEYS = {
   lead_phone: { label: 'Lead phone number', sample: '919876543210' },
 };
 
+// Smeram Naturals D2C E-commerce Workflows (Hair Oil Promotion & Direct Commerce)
+const SMERAM_WORKFLOWS = [
+  { code: 'WF-D2C-01', name: 'Order Now & Direct WhatsApp Checkout (₹349)', stage: 'Order & Checkout', trigger: 'Lead taps "Order Now - Smeram Traditional Hair Oil (₹349)" on Meta ad' },
+  { code: 'WF-D2C-02', name: 'Sneha-Kalka Drava Formulation & 18 Herb Proof', stage: 'Product Education', trigger: 'Lead taps "What are the ingredients & Sneha-Kalka benefits?"' },
+  { code: 'WF-D2C-03', name: 'Anti-Hair Fall & Dandruff Routine Application Guide', stage: 'Usage Routine', trigger: 'Lead taps "How to use for hair fall & dandruff control?"' },
+  { code: 'WF-D2C-04', name: 'Free Shipping & Cash on Delivery (COD) Assistance', stage: 'Shipping & Delivery', trigger: 'Lead taps "Is Cash on Delivery & Free Delivery available?"' },
+  { code: 'WF-D2C-05', name: 'Ayurvedic Hair Care Specialist Live Consultation', stage: 'Expert Handoff', trigger: 'Lead requests scalp consultation or expert guidance' },
+  { code: 'WF-D2C-06', name: 'Abandoned Checkout Recovery & Special Discount Reminder', stage: 'Retention', trigger: 'Order link clicked but uncompleted after 2 hours' },
+];
+
 // Workflows switched off in the dashboard editor (their WhatsApp messages are not sent).
 const DISABLED_WORKFLOWS = new Set();
 const isWorkflowEnabled = (code) => !DISABLED_WORKFLOWS.has(code);
@@ -210,6 +220,7 @@ const isWorkflowEnabled = (code) => !DISABLED_WORKFLOWS.has(code);
 module.exports = {
   STREAMS,
   WORKFLOWS,
+  SMERAM_WORKFLOWS,
   PARAM_KEYS,
   DISABLED_WORKFLOWS,
   isWorkflowEnabled,

@@ -18,7 +18,8 @@
     "db:migrate:postgres": "node migrations/migrate.js --client=postgres",
     "db:setup:psql": "psql -U postgres -d rta_funnel -f schema.postgres.sql",
     "db:setup:mysql-cli": "mysql -u root -p rta_funnel < schema.mysql.sql",
-    "aisensy:check": "node aisensy-check.js"
+    "aisensy:check": "node aisensy-check.js",
+    "sync:smeram": "node scripts/sync-smeram-whatsapp.js"
   },
   "dependencies": {
     "axios": "^1.7.7",
