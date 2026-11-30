@@ -357,7 +357,78 @@ async function runMigration() {
     }
   }
 
+  // 6B. Production Meta sync, job and audit records. These tables make Meta the
+  // remote source of truth and make every external side effect traceable.
+  console.log(`Checking production Meta sync tables...`);
+  if (!(await tableExists('meta_remote_objects'))) {
+    await db.query(isMySql ? `
+      CREATE TABLE meta_remote_objects (
+        id VARCHAR(180) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, object_type VARCHAR(40) NOT NULL,
+        meta_id VARCHAR(100) NOT NULL, parent_meta_id VARCHAR(100) NULL, local_id VARCHAR(100) NULL,
+        sync_status VARCHAR(30) NOT NULL, payload_json LONGTEXT NOT NULL, last_synced_at DATETIME(3) NULL,
+        created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+        UNIQUE KEY uq_meta_remote_object (tenant_id, object_type, meta_id),
+        INDEX idx_meta_remote_tenant_status (tenant_id, sync_status)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;` : `
+      CREATE TABLE meta_remote_objects (
+        id VARCHAR(180) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        object_type VARCHAR(40) NOT NULL, meta_id VARCHAR(100) NOT NULL, parent_meta_id VARCHAR(100), local_id VARCHAR(100),
+        sync_status VARCHAR(30) NOT NULL, payload_json TEXT NOT NULL, last_synced_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (tenant_id, object_type, meta_id)
+      ); CREATE INDEX idx_meta_remote_tenant_status ON meta_remote_objects (tenant_id, sync_status);`);
+  }
+  if (!(await tableExists('meta_sync_jobs'))) {
+    await db.query(isMySql ? `
+      CREATE TABLE meta_sync_jobs (
+        id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, operation VARCHAR(80) NOT NULL,
+        idempotency_key VARCHAR(128) NOT NULL, status VARCHAR(30) NOT NULL, payload_json LONGTEXT NOT NULL,
+        attempts INT NOT NULL DEFAULT 0, available_at DATETIME(3) NULL, error_json LONGTEXT NULL,
+        created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+        UNIQUE KEY uq_meta_sync_idempotency (tenant_id, idempotency_key), INDEX idx_meta_sync_queue (status, available_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;` : `
+      CREATE TABLE meta_sync_jobs (
+        id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        operation VARCHAR(80) NOT NULL, idempotency_key VARCHAR(128) NOT NULL, status VARCHAR(30) NOT NULL,
+        payload_json TEXT NOT NULL, attempts INT NOT NULL DEFAULT 0, available_at TIMESTAMPTZ, error_json TEXT,
+        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (tenant_id, idempotency_key)
+      ); CREATE INDEX idx_meta_sync_queue ON meta_sync_jobs (status, available_at);`);
+  }
+  if (!(await tableExists('meta_audit_events'))) {
+    await db.query(isMySql ? `
+      CREATE TABLE meta_audit_events (
+        id BIGINT AUTO_INCREMENT PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, actor_id VARCHAR(100) NULL,
+        action VARCHAR(100) NOT NULL, entity_type VARCHAR(40) NOT NULL, entity_id VARCHAR(100) NULL,
+        before_json LONGTEXT NULL, after_json LONGTEXT NULL, request_id VARCHAR(100) NULL,
+        created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), INDEX idx_meta_audit_tenant_time (tenant_id, created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;` : `
+      CREATE TABLE meta_audit_events (
+        id BIGSERIAL PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        actor_id VARCHAR(100), action VARCHAR(100) NOT NULL, entity_type VARCHAR(40) NOT NULL, entity_id VARCHAR(100),
+        before_json TEXT, after_json TEXT, request_id VARCHAR(100), created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+      ); CREATE INDEX idx_meta_audit_tenant_time ON meta_audit_events (tenant_id, created_at);`);
+  }
+  if (!(await tableExists('suite_event_ledger'))) {
+    await db.query(isMySql ? `
+      CREATE TABLE suite_event_ledger (
+        id VARCHAR(100) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, event_type VARCHAR(80) NOT NULL,
+        meta_campaign_id VARCHAR(100), meta_adset_id VARCHAR(100), meta_ad_id VARCHAR(100), waba_id VARCHAR(100),
+        phone_number_id VARCHAR(100), contact_id VARCHAR(100), payload_json LONGTEXT NOT NULL,
+        received_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), INDEX idx_suite_event_tenant_time (tenant_id, received_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;` : `
+      CREATE TABLE suite_event_ledger (
+        id VARCHAR(100) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        event_type VARCHAR(80) NOT NULL, meta_campaign_id VARCHAR(100), meta_adset_id VARCHAR(100), meta_ad_id VARCHAR(100),
+        waba_id VARCHAR(100), phone_number_id VARCHAR(100), contact_id VARCHAR(100), payload_json TEXT NOT NULL,
+        received_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+      ); CREATE INDEX idx_suite_event_tenant_time ON suite_event_ledger (tenant_id, received_at);`);
+  }
+
   // 7. Seed Default Tenants & Default Admin Users Idempotently
+  // Demo identities are useful locally but must never be provisioned into a
+  // customer production database.
+  if (String(process.env.APP_ENV || '').toLowerCase() !== 'production') {
   console.log(`Syncing default tenants & admin credentials...`);
   if (isMySql) {
     await db.query(`
@@ -466,12 +537,17 @@ async function runMigration() {
     console.warn(`Could not seed Smeram sample leads:`, err.message);
   }
 
+  } else {
+    console.log('Skipping demo tenants, passwords and sample leads in production.');
+  }
+
   console.log(`=======================================================`);
   console.log(`Migration & Patch Completed Successfully for ${db.client.toUpperCase()}!`);
-  console.log(`Default Super Admin: superadmin@zkengine.io / Admin@123456`);
-  console.log(`Default RTA Admin:   admin@rta.academy / Admin@123456`);
-  console.log(`Default Smeram Admin: admin@smeram.com / Admin@123456 (Meta Ads Direct)`);
-  console.log(`Default TalentHire:  admin@talenthire.io / Admin@123456`);
+  if (String(process.env.APP_ENV || '').toLowerCase() !== 'production') {
+    console.log(`Default demo identities were seeded for local development only.`);
+  } else {
+    console.log(`Production: create tenant administrators through the onboarding flow.`);
+  }
   console.log(`=======================================================`);
 }
 

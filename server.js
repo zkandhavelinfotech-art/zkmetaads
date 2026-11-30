@@ -40,6 +40,9 @@ const enterpriseAnalytics = require('./lib/enterprise-analytics');
 const smeramEngine = require('./lib/smeram-engine');
 const saasOnboarding = require('./lib/saas-onboarding');
 const apiCampaignLifecycle = require('./lib/api-campaign-lifecycle');
+const runtime = require('./lib/runtime');
+const metaReconciler = require('./lib/meta-reconciler');
+const suiteEvents = require('./lib/suite-events');
 
 const VERSION = '1.6.0';
 const getAdminToken = () => process.env.ADMIN_TOKEN || '';
@@ -47,6 +50,7 @@ const AISENSY_WEBHOOK_SECRET = process.env.AISENSY_WEBHOOK_SECRET || '';
 const PAYMENT_WEBHOOK_SECRET = process.env.PAYMENT_WEBHOOK_SECRET || '';
 
 const app = express();
+runtime.requireProductionConfiguration();
 app.use(express.json({
   limit: '10mb',
   verify: (req, res, buf) => {
@@ -77,6 +81,22 @@ const handle = (fn) => async (req, res) => {
     res.status(err.status || 500).json({ error: err.status ? err.message : 'Internal Server Error' });
   }
 };
+
+function requireMetaWebhookSignature(req, res, next) {
+  const secret = String(process.env.META_APP_SECRET || '');
+  if (!secret) {
+    if (runtime.isProduction()) return res.status(503).json({ error: 'Meta webhook signing is not configured.' });
+    return next();
+  }
+  const header = String(req.get('x-hub-signature-256') || '');
+  const expected = `sha256=${crypto.createHmac('sha256', secret).update(req.rawBody || Buffer.alloc(0)).digest('hex')}`;
+  const received = Buffer.from(header);
+  const calculated = Buffer.from(expected);
+  if (received.length !== calculated.length || !crypto.timingSafeEqual(received, calculated)) {
+    return res.status(403).json({ error: 'Invalid Meta webhook signature.' });
+  }
+  return next();
+}
 
 // Helper to serve versioned HTML files (injects ?v=<mtime> on local scripts to prevent caching)
 const sendVersionedHtml = (filename) => (req, res, next) => {
@@ -150,24 +170,24 @@ for (const page of ['/meta-review', '/meta-review.html', '/meta-login-flow', '/m
 }
 
 // Meta Login Product & Page Permissions API (Meta App Review Compliant & Multi-Tenant Isolated)
-app.all('/api/meta/discover-assets', handle((req) => {
+app.all('/api/meta/discover-assets', auth.requireAuth, handle((req) => {
   const tid = req.query.tenant || req.body?.tenantId || req.tenantId;
   const token = req.query.token || req.body?.accessToken;
   return metalogin.discoverLiveMetaAssets(tid, token);
 }));
-  app.post('/api/meta/bind-ad-account', handle((req) => metalogin.bindAdAccount({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId })));
-  app.get('/api/meta/status', handle((req) => metalogin.getStatus(req.query.tenant || req.tenantId)));
-app.get('/api/meta/ad-account-auth', handle((req) => metalogin.getAdAccountAuth(req.query.tenant || req.tenantId)));
-app.post('/api/meta/connect', handle((req) => metalogin.connectSimulated(req.body || {})));
+  app.post('/api/meta/bind-ad-account', auth.requireAuth, handle((req) => metalogin.bindAdAccount({ ...(req.body || {}), tenantId: auth.getTenantId(req) })));
+  app.get('/api/meta/status', auth.requireAuth, handle((req) => metalogin.getStatus(auth.getTenantId(req))));
+app.get('/api/meta/ad-account-auth', auth.requireAuth, handle((req) => metalogin.getAdAccountAuth(auth.getTenantId(req))));
+app.post('/api/meta/connect', auth.requireAuth, handle((req) => metalogin.connectSimulated({ ...(req.body || {}), tenantId: auth.getTenantId(req) })));
 app.post('/api/meta/google-connect', handle((req) => metalogin.connectGoogle({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId })));
 app.post('/api/meta/google-disconnect', handle((req) => metalogin.disconnectGoogle(req.body?.tenantId || req.query.tenant || req.tenantId)));
 app.get('/api/meta/google-verify', handle((req) => metalogin.verifyGoogleConnection(req.query.tenant || req.tenantId)));
-app.post('/api/meta/update-ad-account', handle((req) => metalogin.updateAdAccount({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId })));
-app.post('/api/meta/disconnect', handle((req) => metalogin.disconnect(req.body?.tenantId || req.query.tenant)));
-app.get('/api/meta/pages', handle((req) => metalogin.listPages(req.query.tenant || req.tenantId)));
-app.post('/api/meta/select-page', handle((req) => metalogin.selectPage(req.body.pageId, req.body.tenantId || req.query.tenant)));
-app.post('/api/meta/publish-post', handle((req) => metalogin.publishPagePost({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant })));
-app.get('/api/meta/posts', handle((req) => metalogin.listPagePosts(req.query.pageId, req.query.tenant || req.tenantId)));
+app.post('/api/meta/update-ad-account', auth.requireAuth, handle((req) => metalogin.updateAdAccount({ ...(req.body || {}), tenantId: auth.getTenantId(req) })));
+app.post('/api/meta/disconnect', auth.requireAuth, handle((req) => metalogin.disconnect(auth.getTenantId(req))));
+app.get('/api/meta/pages', auth.requireAuth, handle((req) => metalogin.listPages(auth.getTenantId(req))));
+app.post('/api/meta/select-page', auth.requireAuth, handle((req) => metalogin.selectPage(req.body.pageId, auth.getTenantId(req))));
+app.post('/api/meta/publish-post', auth.requireAuth, handle((req) => metalogin.publishPagePost({ ...(req.body || {}), tenantId: auth.getTenantId(req) })));
+app.get('/api/meta/posts', auth.requireAuth, handle((req) => metalogin.listPagePosts(req.query.pageId, auth.getTenantId(req))));
 
 // Meta Ads Gap Analysis Extended APIs (Tokens, Portfolios, Scope Checks, Asset Provisioning)
 app.post('/api/meta/refresh-token', handle((req) => metalogin.refreshLongLivedToken(req.body?.tenantId || req.query.tenant || req.tenantId)));
@@ -444,7 +464,7 @@ app.get(['/webhook/facebook', '/api/webhooks/facebook', '/api/meta/webhook/leadg
 });
 
 // 2. Meta Webhook Real-Time Inbound Event Receiver (Instant Lead Form Submissions)
-app.post(['/webhook/facebook', '/api/webhooks/facebook', '/api/meta/webhook/leadgen'], async (req, res) => {
+app.post(['/webhook/facebook', '/api/webhooks/facebook', '/api/meta/webhook/leadgen'], requireMetaWebhookSignature, async (req, res) => {
   try {
     const result = await meta.handleMetaLeadgenWebhook(req.body);
     res.status(200).json(result);
@@ -461,7 +481,7 @@ app.get('/api/meta/leadgen-webhook-status', handle(async (req) => {
   return {
     success: true,
     configuredUrl: `${req.protocol}://${req.get('host')}/webhook/facebook`,
-    verifyToken: process.env.META_WEBHOOK_VERIFY_TOKEN || 'zk_meta_leadgen_verify_2026',
+    verifyTokenConfigured: Boolean(process.env.META_WEBHOOK_VERIFY_TOKEN),
     status: 'ACTIVE_LISTENING',
     lastReceived: last,
     supportedFields: ['leadgen', 'messages', 'messaging_postbacks'],
@@ -828,10 +848,42 @@ app.get('/api/health', (req, res) => {
     version: VERSION,
     database: db.client,
     whatsapp_provider: provider,
+    executionMode: runtime.mode,
     aisensy: waStatus,
-    meta: meta.isLive() ? 'LIVE' : 'SIMULATION',
-    status: 'HEALTHY',
+    meta: meta.isLive() ? 'LIVE' : (runtime.allowsSimulation() ? 'SANDBOX' : 'NOT_CONFIGURED'),
+    status: runtime.isProduction() && !meta.isLive() ? 'DEGRADED' : 'HEALTHY',
   });
+});
+
+// Authenticated operational view of the durable Meta sync ledger.
+app.get('/api/meta-sync/objects', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const rows = await db.query(`SELECT object_type, meta_id, parent_meta_id, local_id, sync_status, last_synced_at, updated_at FROM meta_remote_objects WHERE tenant_id=$1 ORDER BY updated_at DESC LIMIT 500`, [tenantId]);
+  return { tenantId, objects: rows.rows || [] };
+}));
+app.get('/api/meta-sync/jobs', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const rows = await db.query(`SELECT id, operation, status, attempts, available_at, created_at, updated_at FROM meta_sync_jobs WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 100`, [tenantId]);
+  return { tenantId, jobs: rows.rows || [] };
+}));
+app.get('/api/meta-sync/audit', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const rows = await db.query(`SELECT id, action, entity_type, entity_id, request_id, created_at FROM meta_audit_events WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 200`, [tenantId]);
+  return { tenantId, events: rows.rows || [] };
+}));
+app.post('/api/meta-sync/reconcile', auth.requireAuth, handle((req) => metaReconciler.reconcileTenant(auth.getTenantId(req), { objectType: req.body?.objectType })));
+
+// ZKWAConnect can call this endpoint after verified delivery, reply, qualification,
+// conversion or opt-out events. It never trusts an unsigned event in production.
+app.post('/api/webhooks/zkwaconnect/events', async (req, res) => {
+  const signature = req.get('x-zkwa-signature-256');
+  const secret = process.env.ZKWA_WEBHOOK_SECRET;
+  if (!suiteEvents.validSignature(req.rawBody, signature, secret)) return res.status(403).json({ error: 'Invalid ZKWAConnect webhook signature.' });
+  try {
+    const tenantId = String(req.body?.tenant_id || req.body?.tenantId || '');
+    if (!tenantId) return res.status(400).json({ error: 'tenant_id is required.' });
+    return res.status(202).json(await suiteEvents.ingest(req.body, tenantId));
+  } catch (error) { return res.status(500).json({ error: 'Could not ingest suite event.' }); }
 });
 
 // Dynamic System Monitor, Error Logs & 100-Point Lead Qualification Engine (v1.0.0 - v1.6.0)

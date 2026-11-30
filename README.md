@@ -81,3 +81,12 @@ npm run db:reset
 - Set `ADMIN_TOKEN` in `.env` to protect private admin APIs with `x-admin-token`.
 - System User permanent tokens are supported for Meta Graph API calls to avoid expiration.
 - In-memory simulation mode is active by default when live credentials are not present in `.env`.
+
+### Production execution policy
+
+Set `APP_ENV=production` only after configuring `JWT_SECRET`,
+`CREDENTIAL_ENCRYPTION_KEY`, `META_APP_ID`, `META_APP_SECRET`, and
+`META_WEBHOOK_VERIFY_TOKEN`. Production rejects unconfigured integrations and
+failed Meta publishes; it never returns simulated campaign IDs as successful
+live advertisements. Run `npm run db:migrate` before enabling customer traffic
+to create the Meta remote-object, sync-job, and audit-event tables.
