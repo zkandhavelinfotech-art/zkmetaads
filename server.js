@@ -879,6 +879,19 @@ app.get('/api/meta-ads/campaigns', auth.requireAuth, handle(async (req) => {
   const campaigns = await metaAdLedger.listCampaigns(tenantId, req.query || {});
   return { tenantId, campaigns, source: 'META_AD_LEDGER' };
 }));
+app.get('/api/meta-ads/connection-health', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const connection = await metalogin.getStatus(tenantId);
+  const access = await meta.verifyAdAccountAccess(tenantId, connection?.selectedAdAccountId, connection?.accessToken || meta.getToken(tenantId));
+  return {
+    tenantId,
+    adAccountId: access.accountId,
+    pageId: connection?.selectedPageId || null,
+    businessManagerId: connection?.businessManagerId || null,
+    ready: access.ok && Boolean(connection?.selectedPageId),
+    access: access.ok ? { ok: true, account: access.account } : { ok: false, code: access.code, message: access.message }
+  };
+}));
 // Generic tenant-scoped publish contract. New campaigns are always synced paused;
 // activation is a deliberate, separately audited action.
 app.post('/api/meta-ads/campaigns', auth.requireAuth, handle(async (req) => {
