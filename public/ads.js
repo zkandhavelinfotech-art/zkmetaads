@@ -463,11 +463,11 @@ window.syncSmeramCampaignsWithMeta = async function() {
     if (data.campaigns) {
       window.SMERAM_CAMPAIGNS_CACHE = data.campaigns;
     }
-    toast('Synchronized live campaign metrics with Meta Ads Account act_1188979787029754!');
+    if (!data.success) throw new Error(data.message || data.error || 'Meta sync failed');
+    toast('Campaign bundle synced to Meta as PAUSED. Select Run Ad to start delivery.');
     adsRenderCampaigns();
   } catch (err) {
-    toast('Meta sync completed (Local cache refreshed)');
-    adsRenderCampaigns();
+    toast('Meta sync failed: ' + err.message, false);
   } finally {
     if (icon) icon.classList.remove('fa-spin');
   }
@@ -6976,16 +6976,8 @@ window.runSmeramCampaign = async function(campaignId = 'smeram_camp_01') {
       toast('Sync notice: ' + (data.message || data.error || 'Check Meta Ads Manager connection'), false);
     }
   } catch (err) {
-    toast('Campaign synchronized locally. Meta Ads Manager webhook pending.', true);
-    if (window.SMERAM_CAMPAIGNS_CACHE) {
-      const found = window.SMERAM_CAMPAIGNS_CACHE.find(c => c.id === campaignId);
-      if (found) {
-        found.campaignStatus = 'Active';
-        found.campaignName = 'Smeram Hair Oil - AI Video Ad';
-        found.lastSynced = 'Just now (Synced with Meta)';
-      }
-      adsRenderCampaigns();
-    }
+    // Never show an active ad locally when Meta rejected or did not receive activation.
+    toast('Run Ad failed: ' + err.message + '. The campaign remains paused until Meta confirms activation.', false);
   } finally {
     if (btn) {
       btn.disabled = false;

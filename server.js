@@ -560,14 +560,14 @@ app.post('/api/smeram/brand-defaults', handle(async (req) => {
 app.post('/api/admin/ads/campaigns/:id/launch', handle(async (req) => {
   const tenant = req.query.tenant || req.body?.tenant || 'smeram';
   if (tenant === 'smeram') {
-    return await smeramCampaigns.runCampaign(req.params.id);
+    return await smeramCampaigns.runCampaign(req.params.id, { ...(req.body || {}), tenantId: 'smeram' });
   }
   return { success: true, message: 'Campaign deployed to Meta' };
 }));
 
 app.post('/api/smeram/campaigns/sync', handle(async (req) => {
   const campId = req.body?.campaignId || req.query?.campaignId || 'all';
-  const result = await smeramCampaigns.syncWithMeta(campId);
+  const result = await smeramCampaigns.syncWithMeta(campId, req.body || {});
   return result;
 }));
 
