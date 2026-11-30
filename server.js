@@ -42,6 +42,7 @@ const saasOnboarding = require('./lib/saas-onboarding');
 const apiCampaignLifecycle = require('./lib/api-campaign-lifecycle');
 const runtime = require('./lib/runtime');
 const metaReconciler = require('./lib/meta-reconciler');
+const metaAdLedger = require('./lib/meta-ad-ledger');
 const suiteEvents = require('./lib/suite-events');
 
 const VERSION = '1.6.0';
@@ -870,6 +871,45 @@ app.get('/api/meta-sync/audit', auth.requireAuth, handle(async (req) => {
   const tenantId = auth.getTenantId(req);
   const rows = await db.query(`SELECT id, action, entity_type, entity_id, request_id, created_at FROM meta_audit_events WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 200`, [tenantId]);
   return { tenantId, events: rows.rows || [] };
+}));
+// Authoritative tenant campaign ledger. This is distinct from the remote-object
+// sync cache and is the API intended for a multi-tenant Ads Manager UI.
+app.get('/api/meta-ads/campaigns', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const campaigns = await metaAdLedger.listCampaigns(tenantId, req.query || {});
+  return { tenantId, campaigns, source: 'META_AD_LEDGER' };
+}));
+// Generic tenant-scoped publish contract. New campaigns are always synced paused;
+// activation is a deliberate, separately audited action.
+app.post('/api/meta-ads/campaigns', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const campaign = { ...(req.body || {}), initialStatus: 'PAUSED', idempotencyKey: req.get('idempotency-key') || req.body?.idempotencyKey || null };
+  const connection = await metalogin.getStatus(tenantId);
+  if (!connection?.selectedAdAccountId || !connection?.selectedPageId) {
+    throw Object.assign(new Error('Select a verified Meta ad account and Facebook Page before syncing a campaign.'), { status: 409, code: 'META_ASSET_SELECTION_REQUIRED' });
+  }
+  const result = await meta.deployCampaignAd(campaign, {
+    tenantId,
+    adAccountId: connection.selectedAdAccountId,
+    facebookPageId: connection.selectedPageId,
+    instagramActorId: connection.instagramActorId || '',
+    accessToken: connection.accessToken || meta.getToken(tenantId)
+  });
+  return { ...result, nextAction: 'RUN_AD_REQUIRED', message: 'Campaign hierarchy synced to Meta as PAUSED. Use the activate endpoint only after approval.' };
+}));
+app.post('/api/meta-ads/campaigns/:metaCampaignId/activate', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const hierarchy = await metaAdLedger.getHierarchy(tenantId, req.params.metaCampaignId);
+  if (!hierarchy?.adsetId || !hierarchy?.adId) throw Object.assign(new Error('Complete campaign hierarchy was not found for this tenant.'), { status: 404 });
+  const result = await meta.updateCampaignStatus(hierarchy.campaignId, hierarchy.adsetId, 'ACTIVE', hierarchy.adId, tenantId);
+  return { ...result, tenantId, message: 'Meta confirmed campaign activation.' };
+}));
+app.post('/api/meta-ads/campaigns/:metaCampaignId/pause', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const hierarchy = await metaAdLedger.getHierarchy(tenantId, req.params.metaCampaignId);
+  if (!hierarchy?.adsetId || !hierarchy?.adId) throw Object.assign(new Error('Complete campaign hierarchy was not found for this tenant.'), { status: 404 });
+  const result = await meta.updateCampaignStatus(hierarchy.campaignId, hierarchy.adsetId, 'PAUSED', hierarchy.adId, tenantId);
+  return { ...result, tenantId, message: 'Meta confirmed campaign pause.' };
 }));
 app.post('/api/meta-sync/reconcile', auth.requireAuth, handle((req) => metaReconciler.reconcileTenant(auth.getTenantId(req), { objectType: req.body?.objectType })));
 
@@ -2008,7 +2048,7 @@ admin.post(
     if (!campaign) throw Object.assign(new Error(`Campaign #${id} not found`), { status: 404 });
 
     const tenantInfo = await tenants.getTenant(tenantId).catch(() => null);
-    const launchResult = await meta.deployCampaignAd(campaign, {
+    const launchResult = await meta.deployCampaignAd({ ...campaign, initialStatus: 'PAUSED' }, {
       tenantId,
       facebookPageId: tenantInfo?.facebook_page_id,
       instagramActorId: tenantInfo?.instagram_actor_id,
@@ -2017,7 +2057,9 @@ admin.post(
 
     const updatedCampaign = {
       ...campaign,
-      status: 'LIVE_ACTIVE',
+      // Creation is non-spending. The tenant Meta Ads API activation endpoint is
+      // the only truthful way to transition this hierarchy to LIVE_ACTIVE.
+      status: 'SYNCED_PAUSED',
       metaCampaignId: launchResult.campaignId,
       metaAdSetId: launchResult.adsetId || (launchResult.adsets?.[0]?.id),
       metaAdId: launchResult.adId,
@@ -2066,7 +2108,7 @@ admin.post(
     // Sync status change to Meta Marketing API (ACTIVE vs PAUSED)
     if (campaign.metaCampaignId || campaign.metaAdSetId) {
       const metaTarget = (status === 'LIVE_ACTIVE') ? 'ACTIVE' : 'PAUSED';
-      await meta.updateCampaignStatus(campaign.metaCampaignId, campaign.metaAdSetId, metaTarget).catch(() => null);
+      await meta.updateCampaignStatus(campaign.metaCampaignId, campaign.metaAdSetId, metaTarget, campaign.metaAdId, tenantId);
     }
 
     const updatedCampaign = {
@@ -2093,7 +2135,7 @@ admin.post(
     if (!campaign) throw Object.assign(new Error(`Campaign #${id} not found`), { status: 404 });
 
     if (campaign.metaCampaignId || campaign.metaAdSetId) {
-      await meta.updateCampaignStatus(campaign.metaCampaignId, campaign.metaAdSetId, 'PAUSED').catch(() => null);
+      await meta.updateCampaignStatus(campaign.metaCampaignId, campaign.metaAdSetId, 'PAUSED', campaign.metaAdId, tenantId);
     }
     const updatedCampaign = { ...campaign, status: 'PAUSED', updatedAt: new Date().toISOString() };
     const nextList = currentList.map(c => c.id === id ? updatedCampaign : c);
@@ -2114,7 +2156,7 @@ admin.post(
     if (!campaign) throw Object.assign(new Error(`Campaign #${id} not found`), { status: 404 });
 
     if (campaign.metaCampaignId || campaign.metaAdSetId) {
-      await meta.updateCampaignStatus(campaign.metaCampaignId, campaign.metaAdSetId, 'PAUSED').catch(() => null);
+      await meta.updateCampaignStatus(campaign.metaCampaignId, campaign.metaAdSetId, 'PAUSED', campaign.metaAdId, tenantId);
     }
     const updatedCampaign = { ...campaign, status: 'STOPPED', updatedAt: new Date().toISOString() };
     const nextList = currentList.map(c => c.id === id ? updatedCampaign : c);
@@ -2188,7 +2230,7 @@ admin.post(
 
     // Type 1: Meta Ads Direct (e.g. Smeram, Facebook & Instagram Direct, Website, Instant Lead Form)
     if (campaign.adDestination && campaign.adDestination !== 'click_to_whatsapp') {
-      const destUrl = campaign.destinationUrl || (campaign.adDestination === 'instant_lead_form' ? 'Meta Instant Lead Form' : 'https://smeram.com');
+      const destUrl = campaign.destinationUrl || (campaign.adDestination === 'instant_lead_form' ? 'Meta Instant Lead Form' : 'Destination URL not configured');
       const eventName = campaign.adDestination === 'instant_lead_form' ? 'Lead' : 'ViewContent';
       const testEventId = `capi_evt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
       const previewCard = {

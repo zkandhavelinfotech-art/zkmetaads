@@ -425,6 +425,72 @@ async function runMigration() {
       ); CREATE INDEX idx_suite_event_tenant_time ON suite_event_ledger (tenant_id, received_at);`);
   }
 
+  // 6C. Tenant-bound Meta Ads domain ledger. app_settings and UI state are not
+  // suitable for advertising records: they cannot enforce ownership, preserve
+  // immutable Meta IDs, or provide a reliable reconciliation/audit history.
+  console.log(`Checking tenant Meta Ads domain tables...`);
+  const metaDomainTables = isMySql ? [
+    `CREATE TABLE IF NOT EXISTS meta_ad_connections (
+      id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, business_id VARCHAR(100), page_id VARCHAR(100),
+      instagram_actor_id VARCHAR(100), waba_id VARCHAR(100), token_health VARCHAR(30) NOT NULL DEFAULT 'UNKNOWN',
+      token_expires_at DATETIME(3), last_checked_at DATETIME(3), last_error TEXT, created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+      updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), UNIQUE KEY uq_meta_connection_tenant (tenant_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    `CREATE TABLE IF NOT EXISTS meta_ad_accounts (
+      id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, connection_id VARCHAR(64), meta_ad_account_id VARCHAR(100) NOT NULL,
+      name VARCHAR(255), currency VARCHAR(10), account_status VARCHAR(40), spend_cap DECIMAL(18,2), funding_health VARCHAR(30) DEFAULT 'UNKNOWN',
+      last_synced_at DATETIME(3), created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+      UNIQUE KEY uq_meta_ad_account (tenant_id, meta_ad_account_id), INDEX idx_meta_ad_accounts_tenant (tenant_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    `CREATE TABLE IF NOT EXISTS meta_campaigns (
+      id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, ad_account_id VARCHAR(100) NOT NULL, meta_campaign_id VARCHAR(100) NOT NULL,
+      name VARCHAR(255) NOT NULL, objective VARCHAR(80), configured_status VARCHAR(30), effective_status VARCHAR(30), lifecycle_status VARCHAR(30) NOT NULL DEFAULT 'SYNCED',
+      version_no INT NOT NULL DEFAULT 1, idempotency_key VARCHAR(128), payload_json LONGTEXT NOT NULL, last_synced_at DATETIME(3), created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+      UNIQUE KEY uq_meta_campaign (tenant_id, meta_campaign_id), UNIQUE KEY uq_meta_campaign_idempotency (tenant_id, idempotency_key), INDEX idx_meta_campaigns_tenant_status (tenant_id, lifecycle_status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    `CREATE TABLE IF NOT EXISTS meta_ad_sets (
+      id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, meta_campaign_id VARCHAR(100) NOT NULL, meta_adset_id VARCHAR(100) NOT NULL,
+      name VARCHAR(255), configured_status VARCHAR(30), effective_status VARCHAR(30), daily_budget_minor BIGINT, targeting_json LONGTEXT, payload_json LONGTEXT NOT NULL,
+      last_synced_at DATETIME(3), created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+      UNIQUE KEY uq_meta_adset (tenant_id, meta_adset_id), INDEX idx_meta_adsets_campaign (tenant_id, meta_campaign_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    `CREATE TABLE IF NOT EXISTS meta_creatives (
+      id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, meta_creative_id VARCHAR(100) NOT NULL, name VARCHAR(255), media_type VARCHAR(30),
+      preview_url TEXT, payload_json LONGTEXT NOT NULL, last_synced_at DATETIME(3), created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+      UNIQUE KEY uq_meta_creative (tenant_id, meta_creative_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    `CREATE TABLE IF NOT EXISTS meta_ads (
+      id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, meta_adset_id VARCHAR(100) NOT NULL, meta_creative_id VARCHAR(100), meta_ad_id VARCHAR(100) NOT NULL,
+      name VARCHAR(255), configured_status VARCHAR(30), effective_status VARCHAR(30), payload_json LONGTEXT NOT NULL, last_synced_at DATETIME(3),
+      created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), UNIQUE KEY uq_meta_ad (tenant_id, meta_ad_id), INDEX idx_meta_ads_adset (tenant_id, meta_adset_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    `CREATE TABLE IF NOT EXISTS meta_conversion_events (
+      id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, event_id VARCHAR(100) NOT NULL, event_name VARCHAR(80) NOT NULL,
+      meta_campaign_id VARCHAR(100), meta_adset_id VARCHAR(100), meta_ad_id VARCHAR(100), ctwa_clid VARCHAR(255), lead_id VARCHAR(100), order_id VARCHAR(100),
+      value_amount DECIMAL(18,2), currency VARCHAR(10), delivery_status VARCHAR(30) NOT NULL DEFAULT 'QUEUED', payload_json LONGTEXT NOT NULL,
+      occurred_at DATETIME(3), created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), UNIQUE KEY uq_meta_conversion_event (tenant_id, event_id), INDEX idx_meta_conversion_attribution (tenant_id, ctwa_clid)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    `CREATE TABLE IF NOT EXISTS meta_sync_runs (
+      id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, run_type VARCHAR(40) NOT NULL, status VARCHAR(30) NOT NULL,
+      cursor_value VARCHAR(512), started_at DATETIME(3) NOT NULL, completed_at DATETIME(3), records_seen INT NOT NULL DEFAULT 0, records_changed INT NOT NULL DEFAULT 0, error_json LONGTEXT, created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), INDEX idx_meta_sync_runs_tenant (tenant_id, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    `CREATE TABLE IF NOT EXISTS meta_action_audits (
+      id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, actor_id VARCHAR(100), action VARCHAR(100) NOT NULL, entity_type VARCHAR(40) NOT NULL, entity_meta_id VARCHAR(100),
+      idempotency_key VARCHAR(128), request_json LONGTEXT, response_json LONGTEXT, outcome VARCHAR(30) NOT NULL, created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), INDEX idx_meta_action_audit_tenant (tenant_id, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+  ] : [
+    `CREATE TABLE IF NOT EXISTS meta_ad_connections (id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE, business_id VARCHAR(100), page_id VARCHAR(100), instagram_actor_id VARCHAR(100), waba_id VARCHAR(100), token_health VARCHAR(30) NOT NULL DEFAULT 'UNKNOWN', token_expires_at TIMESTAMPTZ, last_checked_at TIMESTAMPTZ, last_error TEXT, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, UNIQUE (tenant_id))`,
+    `CREATE TABLE IF NOT EXISTS meta_ad_accounts (id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE, connection_id VARCHAR(64), meta_ad_account_id VARCHAR(100) NOT NULL, name VARCHAR(255), currency VARCHAR(10), account_status VARCHAR(40), spend_cap NUMERIC(18,2), funding_health VARCHAR(30) DEFAULT 'UNKNOWN', last_synced_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, UNIQUE (tenant_id, meta_ad_account_id))`,
+    `CREATE TABLE IF NOT EXISTS meta_campaigns (id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE, ad_account_id VARCHAR(100) NOT NULL, meta_campaign_id VARCHAR(100) NOT NULL, name VARCHAR(255) NOT NULL, objective VARCHAR(80), configured_status VARCHAR(30), effective_status VARCHAR(30), lifecycle_status VARCHAR(30) NOT NULL DEFAULT 'SYNCED', version_no INT NOT NULL DEFAULT 1, idempotency_key VARCHAR(128), payload_json TEXT NOT NULL, last_synced_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, UNIQUE (tenant_id, meta_campaign_id), UNIQUE (tenant_id, idempotency_key))`,
+    `CREATE TABLE IF NOT EXISTS meta_ad_sets (id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE, meta_campaign_id VARCHAR(100) NOT NULL, meta_adset_id VARCHAR(100) NOT NULL, name VARCHAR(255), configured_status VARCHAR(30), effective_status VARCHAR(30), daily_budget_minor BIGINT, targeting_json TEXT, payload_json TEXT NOT NULL, last_synced_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, UNIQUE (tenant_id, meta_adset_id))`,
+    `CREATE TABLE IF NOT EXISTS meta_creatives (id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE, meta_creative_id VARCHAR(100) NOT NULL, name VARCHAR(255), media_type VARCHAR(30), preview_url TEXT, payload_json TEXT NOT NULL, last_synced_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, UNIQUE (tenant_id, meta_creative_id))`,
+    `CREATE TABLE IF NOT EXISTS meta_ads (id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE, meta_adset_id VARCHAR(100) NOT NULL, meta_creative_id VARCHAR(100), meta_ad_id VARCHAR(100) NOT NULL, name VARCHAR(255), configured_status VARCHAR(30), effective_status VARCHAR(30), payload_json TEXT NOT NULL, last_synced_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, UNIQUE (tenant_id, meta_ad_id))`,
+    `CREATE TABLE IF NOT EXISTS meta_conversion_events (id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE, event_id VARCHAR(100) NOT NULL, event_name VARCHAR(80) NOT NULL, meta_campaign_id VARCHAR(100), meta_adset_id VARCHAR(100), meta_ad_id VARCHAR(100), ctwa_clid VARCHAR(255), lead_id VARCHAR(100), order_id VARCHAR(100), value_amount NUMERIC(18,2), currency VARCHAR(10), delivery_status VARCHAR(30) NOT NULL DEFAULT 'QUEUED', payload_json TEXT NOT NULL, occurred_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, UNIQUE (tenant_id, event_id))`,
+    `CREATE TABLE IF NOT EXISTS meta_sync_runs (id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE, run_type VARCHAR(40) NOT NULL, status VARCHAR(30) NOT NULL, cursor_value VARCHAR(512), started_at TIMESTAMPTZ NOT NULL, completed_at TIMESTAMPTZ, records_seen INT NOT NULL DEFAULT 0, records_changed INT NOT NULL DEFAULT 0, error_json TEXT, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP)`,
+    `CREATE TABLE IF NOT EXISTS meta_action_audits (id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE, actor_id VARCHAR(100), action VARCHAR(100) NOT NULL, entity_type VARCHAR(40) NOT NULL, entity_meta_id VARCHAR(100), idempotency_key VARCHAR(128), request_json TEXT, response_json TEXT, outcome VARCHAR(30) NOT NULL, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP)`
+  ];
+  for (const sql of metaDomainTables) await db.query(sql);
+
   // 7. Seed Default Tenants & Default Admin Users Idempotently
   // Demo identities are useful locally but must never be provisioned into a
   // customer production database.

@@ -4,6 +4,10 @@ An enterprise-grade, omnichannel Click-to-WhatsApp (CTWA) ad automation, student
 
 Built with **Node.js + Express** supporting **PostgreSQL** and **MySQL**.
 
+## Meta Ads product boundary
+
+ZK MetaAds can create, publish, manage, and measure eligible Meta campaigns from the tenant workspace. It does not bypass Meta-controlled requirements: the business owner must grant OAuth consent and assets, configure billing, complete Meta verification/app review where required, and resolve any review or account restriction imposed by Meta. Campaign creation is synced as **paused**; delivery begins only after an explicit, confirmed activation.
+
 ---
 
 ## 🚀 Key Subsystems & Core Capabilities
