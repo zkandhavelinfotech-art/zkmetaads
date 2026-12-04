@@ -418,9 +418,10 @@
       doLogin(prof);
     });
 
-    // Handle URL parameters like ?account=superadmin or ?client=smeram / ?client=rta
+    // Handle URL parameters like ?account=superadmin or /superadmin/login path
     const urlParams = new URLSearchParams(window.location.search);
-    const acc = urlParams.get('account') || urlParams.get('client') || urlParams.get('tenant');
+    const acc = urlParams.get('account') || urlParams.get('client') || urlParams.get('tenant')
+      || (window.location.pathname.includes('/superadmin/login') || window.location.pathname.includes('/admin/login') ? 'superadmin' : '');
     if (acc === 'superadmin') selectProfile('superadmin');
     else if (acc === 'smeram' || acc === 'smeram_admin') selectProfile('smeram_admin');
     else if (acc === 'rta' || acc === 'rta_admin' || acc === 'client') selectProfile('rta_admin');

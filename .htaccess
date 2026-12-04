@@ -1,0 +1,14 @@
+# ============================================================
+# ZKMetaAds Marketing Engine — GoDaddy / Apache Reverse Proxy
+# ============================================================
+# Preserve Host and HTTPS headers so zkmetaads.in,
+# adsapp.zkmetaads.in, and adsapi.zkwaconnect.in route cleanly.
+
+RewriteEngine On
+
+RequestHeader set X-Forwarded-Proto "https" env=HTTPS
+ProxyPreserveHost On
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ http://127.0.0.1:3000/$1 [P,L]

@@ -44,6 +44,8 @@ const runtime = require('./lib/runtime');
 const metaReconciler = require('./lib/meta-reconciler');
 const metaAdLedger = require('./lib/meta-ad-ledger');
 const suiteEvents = require('./lib/suite-events');
+const { createApiV1Router, renderSwaggerHtml } = require('./lib/api-v1');
+const { createDomainRouter } = require('./lib/domain-router');
 
 const VERSION = '1.6.0';
 const getAdminToken = () => process.env.ADMIN_TOKEN || '';
@@ -51,6 +53,7 @@ const AISENSY_WEBHOOK_SECRET = process.env.AISENSY_WEBHOOK_SECRET || '';
 const PAYMENT_WEBHOOK_SECRET = process.env.PAYMENT_WEBHOOK_SECRET || '';
 
 const app = express();
+app.set('trust proxy', 1);
 runtime.requireProductionConfiguration();
 app.use(express.json({
   limit: '10mb',
@@ -116,6 +119,9 @@ const sendVersionedHtml = (filename) => (req, res, next) => {
   });
 };
 
+// 0. Multi-Domain & Subdomain Routing (zkmetaads.in, adsapp.zkmetaads.in, adsapi.zkwaconnect.in)
+app.use(createDomainRouter({ auth }));
+
 // 1. SaaS Marketing Landing Page (Product Owner / SaaS Owner)
 for (const page of ['/', '/marketing', '/marketing.html']) {
   app.get(page, sendVersionedHtml('marketing.html'));
@@ -136,8 +142,11 @@ for (const page of ['/superadmin', '/saas-admin', '/superadmin.html']) {
   app.get(page, sendVersionedHtml('superadmin.html'));
 }
 
-// 5. Unified Login Page & Dedicated Client Logins
+// 5. Unified Login Page & Dedicated Client / Super Admin Logins
 for (const page of ['/login', '/login.html', '/auth']) {
+  app.get(page, sendVersionedHtml('login.html'));
+}
+for (const page of ['/superadmin/login', '/admin/login']) {
   app.get(page, sendVersionedHtml('login.html'));
 }
 for (const page of ['/login/smeram', '/smeram/login', '/smeram']) {
@@ -810,6 +819,24 @@ app.post('/api/gateways/update-whatsapp-number', handle((req) => gateways.update
 app.post('/api/meta/deregister-phone', handle((req) => gateways.deregisterMetaPhone(req.body || {})));
 app.get('/api/zkwaconnect/quality', handle(() => zkwaconnect.getPhoneQuality()));
 app.get('/api/branding', handle((req) => tenants.getTenantBranding(req.query.tenant || req.hostname)));
+
+// Version 1 REST API & Interactive Swagger / OpenAPI Documentation
+app.use('/api/v1', createApiV1Router({
+  version: VERSION,
+  db,
+  runtime,
+  auth,
+  meta,
+  metalogin,
+  metaAdLedger,
+  smeramCampaigns,
+  leadsflowCrm,
+  enterpriseAnalytics,
+  aisensy,
+  zkwaconnect,
+  handle,
+}));
+app.get(['/docs', '/swagger'], (req, res) => res.type('html').send(renderSwaggerHtml('/api/v1/openapi.json')));
 
 // no-cache: browsers re-check dashboard files on every load, so updates show up after a refresh.
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
@@ -2895,7 +2922,22 @@ admin.post('/meta/deregister-phone', handle((req) => gateways.deregisterMetaPhon
 
 // ---------- SaaS Super Admin & Unified Auth APIs ----------
 
-app.post('/api/auth/login', handle(async (req) => {
+function setSessionCookie(req, res, token) {
+  if (!token) return;
+  const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim().toLowerCase().split(':')[0];
+  const cookieDomain = process.env.COOKIE_DOMAIN || (host.endsWith('zkmetaads.in') ? '.zkmetaads.in' : '');
+  const parts = [
+    `auth_token=${encodeURIComponent(token)}`,
+    'Path=/',
+    'SameSite=Lax',
+    `Max-Age=${7 * 24 * 60 * 60}`,
+  ];
+  if (cookieDomain) parts.push(`Domain=${cookieDomain}`);
+  if (req.secure || req.get('x-forwarded-proto') === 'https') parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+app.post('/api/auth/login', handle(async (req, res) => {
   const { email, password, profile } = req.body || {};
 
   // 1. Live database password verification via PBKDF2 hash
@@ -2907,6 +2949,7 @@ app.post('/api/auth/login', handle(async (req) => {
     const isSuper = result.user.role === 'SUPERADMIN';
     const targetTenant = result.user.tenantId || 'rta';
     const redirectUrl = isSuper ? '/superadmin' : `/client/admin?tenant=${targetTenant}`;
+    setSessionCookie(req, res, result.token);
     return {
       success: true,
       token: result.token,
@@ -2921,22 +2964,27 @@ app.post('/api/auth/login', handle(async (req) => {
   // 2. Fallback quick-profile demo login (signs valid JWT tokens)
   if (profile === 'meta_reviewer' || email === 'reviewer@meta.com') {
     const token = auth.signJwt({ id: 99, email: 'reviewer@meta.com', fullName: 'Meta App Reviewer', role: 'CLIENT_ADMIN', tenantId: 'rta' });
+    setSessionCookie(req, res, token);
     return { success: true, token, role: 'client_admin', tenant: 'rta', name: 'Meta App Reviewer', redirectUrl: '/client/admin?tenant=rta&review_mode=1' };
   }
   if (profile === 'superadmin' || email === 'superadmin@zkengine.io') {
     const token = auth.signJwt({ id: 1, email: 'superadmin@zkengine.io', fullName: 'SaaS Super Admin', role: 'SUPERADMIN', tenantId: null });
+    setSessionCookie(req, res, token);
     return { success: true, token, role: 'superadmin', name: 'SaaS Super Admin', redirectUrl: '/superadmin' };
   }
   if (profile === 'rta_admin' || email === 'admin@rta.academy') {
     const token = auth.signJwt({ id: 2, email: 'admin@rta.academy', fullName: 'RTA Administrator', role: 'CLIENT_ADMIN', tenantId: 'rta' });
+    setSessionCookie(req, res, token);
     return { success: true, token, role: 'client_admin', tenant: 'rta', name: 'RTA Administrator', redirectUrl: '/client/admin?tenant=rta' };
   }
   if (profile === 'smeram_admin' || email === 'admin@smeram.com' || email === 'marketing@smeram.com') {
     const token = auth.signJwt({ id: 4, email: 'admin@smeram.com', fullName: 'Smeram Store Admin', role: 'CLIENT_ADMIN', tenantId: 'smeram' });
+    setSessionCookie(req, res, token);
     return { success: true, token, role: 'client_admin', tenant: 'smeram', name: 'Smeram Store Admin', redirectUrl: '/client/admin?tenant=smeram' };
   }
   if (profile === 'talenthire_admin' || email === 'admin@talenthire.io') {
     const token = auth.signJwt({ id: 3, email: 'admin@talenthire.io', fullName: 'TalentHire Administrator', role: 'CLIENT_ADMIN', tenantId: 'talenthire' });
+    setSessionCookie(req, res, token);
     return { success: true, token, role: 'client_admin', tenant: 'talenthire', name: 'TalentHire Administrator', redirectUrl: '/client/admin?tenant=talenthire' };
   }
   if (profile === 'student' || email === 'student@rta.academy') {
@@ -2944,6 +2992,7 @@ app.post('/api/auth/login', handle(async (req) => {
   }
 
   const fallbackToken = auth.signJwt({ id: 0, email: email || 'admin@rta.academy', fullName: email || 'Workspace Admin', role: 'CLIENT_ADMIN', tenantId: 'rta' });
+  setSessionCookie(req, res, fallbackToken);
   return { success: true, token: fallbackToken, role: 'client_admin', tenant: 'rta', name: email || 'Workspace Admin', redirectUrl: '/client/admin' };
 }));
 
