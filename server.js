@@ -46,6 +46,7 @@ const metaAdLedger = require('./lib/meta-ad-ledger');
 const suiteEvents = require('./lib/suite-events');
 const { createApiV1Router, renderSwaggerHtml } = require('./lib/api-v1');
 const { createDomainRouter } = require('./lib/domain-router');
+const homecareAgency = require('./lib/homecare-agency');
 
 const VERSION = '1.6.0';
 const getAdminToken = () => process.env.ADMIN_TOKEN || '';
@@ -834,9 +835,14 @@ app.use('/api/v1', createApiV1Router({
   enterpriseAnalytics,
   aisensy,
   zkwaconnect,
+  homecareAgency,
   handle,
 }));
 app.get(['/docs', '/swagger'], (req, res) => res.type('html').send(renderSwaggerHtml('/api/v1/openapi.json')));
+
+// Homecare Agency Workspaces (Muruga Homecare & Sai Mangala Homecare)
+app.get('/api/workspaces/homecare-agency', handle(() => homecareAgency.getHomecareOverview()));
+app.post('/api/workspaces/homecare-agency', auth.requireSuperAdmin, handle(() => homecareAgency.provisionHomecareWorkspaces()));
 
 // no-cache: browsers re-check dashboard files on every load, so updates show up after a refresh.
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
