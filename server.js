@@ -543,6 +543,11 @@ app.post('/api/smeram/campaigns/:id/run', handle(async (req) => {
   return result;
 }));
 
+app.post('/api/smeram/campaigns/:id/pause', handle(async (req) => {
+  const result = await smeramCampaigns.pauseCampaign(req.params.id, req.body || {});
+  return result;
+}));
+
 app.post('/api/smeram/dataset/create', handle(async (req) => {
   const result = await smeramCampaigns.ensureSmeramDataset(req.body || {});
   return result;

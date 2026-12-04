@@ -153,14 +153,25 @@ function renderSmeramCampaignsDashboard(container) {
 
   const activeFilter = window.SMERAM_ACTIVE_FILTER || 'ALL';
 
-  const draftCount = allCamps.filter(c => c.campaignStatus === 'Draft' || c.campaignStatus === 'Ready to Run').length;
-  const activeCount = allCamps.filter(c => c.campaignStatus === 'Active').length;
-  const pausedCount = allCamps.filter(c => c.campaignStatus === 'Paused').length;
+  const campaignState = c => String(c.campaignStatus || '').trim().toLowerCase();
+  const isActiveCampaign = c => ['active', 'active (meta)'].includes(campaignState(c));
+  const isPausedCampaign = c => campaignState(c).includes('paused');
+  const isDraftCampaign = c => ['draft', 'ready to run', 'not synced (simulation)'].includes(campaignState(c));
+  const isMetaSyncedCampaign = c => [c.metaCampaignId, c.metaAdSetId, c.metaAdId].every(id => /^\d+$/.test(String(id || '')))
+    && !['SIMULATION', 'SIMULATION_FALLBACK'].includes(String(c.deploymentMode || '').toUpperCase());
+  const isRunCampaign = c => isActiveCampaign(c) && isMetaSyncedCampaign(c);
+  const draftCount = allCamps.filter(isDraftCampaign).length;
+  const activeCount = allCamps.filter(isActiveCampaign).length;
+  const pausedCount = allCamps.filter(isPausedCampaign).length;
+  const runCount = allCamps.filter(isRunCampaign).length;
+  const metaCount = allCamps.filter(isMetaSyncedCampaign).length;
 
   const smeramCamps = allCamps.filter(c => {
-    if (activeFilter === 'DRAFT') return c.campaignStatus === 'Draft' || c.campaignStatus === 'Ready to Run';
-    if (activeFilter === 'ACTIVE') return c.campaignStatus === 'Active';
-    if (activeFilter === 'PAUSED') return c.campaignStatus === 'Paused';
+    if (activeFilter === 'DRAFT') return isDraftCampaign(c);
+    if (activeFilter === 'ACTIVE') return isActiveCampaign(c);
+    if (activeFilter === 'PAUSED') return isPausedCampaign(c);
+    if (activeFilter === 'RUN') return isRunCampaign(c);
+    if (activeFilter === 'META') return isMetaSyncedCampaign(c);
     return true;
   });
 
@@ -248,7 +259,7 @@ function renderSmeramCampaignsDashboard(container) {
           </button>
           <button type="button" onclick="setSmeramCampFilter('DRAFT')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${activeFilter === 'DRAFT' ? 'bg-amber-600 text-white shadow' : 'bg-slate-800/80 hover:bg-slate-700 text-amber-300 border border-amber-500/30'}">
             <i class="fa-solid fa-pencil text-[10px]"></i>
-            <span>Draft Ads</span>
+            <span>Drafted Ads</span>
             <span class="bg-amber-950 text-amber-200 border border-amber-700/60 px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold">${draftCount}</span>
           </button>
           <button type="button" onclick="setSmeramCampFilter('ACTIVE')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${activeFilter === 'ACTIVE' ? 'bg-sky-600 text-white shadow' : 'bg-slate-800/80 hover:bg-slate-700 text-sky-300 border border-sky-500/30'}">
@@ -259,6 +270,16 @@ function renderSmeramCampaignsDashboard(container) {
           <button type="button" onclick="setSmeramCampFilter('PAUSED')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${activeFilter === 'PAUSED' ? 'bg-slate-700 text-white shadow' : 'bg-slate-800/80 hover:bg-slate-700 text-slate-400 border border-slate-700'}">
             <span>Paused</span>
             <span class="bg-slate-900 text-slate-300 px-1.5 py-0.2 rounded-full text-[10px] font-mono">${pausedCount}</span>
+          </button>
+          <button type="button" onclick="setSmeramCampFilter('RUN')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${activeFilter === 'RUN' ? 'bg-emerald-700 text-white shadow' : 'bg-slate-800/80 hover:bg-slate-700 text-emerald-300 border border-emerald-800'}">
+            <i class="fa-solid fa-play text-[9px]"></i>
+            <span>Run Ads</span>
+            <span class="bg-emerald-950 text-emerald-200 border border-emerald-800 px-1.5 py-0.2 rounded-full text-[10px] font-mono">${runCount}</span>
+          </button>
+          <button type="button" onclick="setSmeramCampFilter('META')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${activeFilter === 'META' ? 'bg-blue-700 text-white shadow' : 'bg-slate-800/80 hover:bg-slate-700 text-sky-300 border border-sky-800'}">
+            <i class="fa-brands fa-meta text-[10px]"></i>
+            <span>Meta Ads</span>
+            <span class="bg-blue-950 text-sky-200 border border-blue-800 px-1.5 py-0.2 rounded-full text-[10px] font-mono">${metaCount}</span>
           </button>
         </div>
 
@@ -310,8 +331,8 @@ function renderSmeramCampaignsDashboard(container) {
                 </td>
               </tr>
             ` : smeramCamps.map((c, idx) => {
-              const isActive = (c.campaignStatus === 'Active');
-              const isDraft = (c.campaignStatus === 'Draft' || c.campaignStatus === 'Ready to Run');
+              const isActive = isActiveCampaign(c);
+              const isDraft = isDraftCampaign(c);
 
               const statusPill = isActive
                 ? `<span class="inline-flex items-center gap-1 bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded text-[10px] font-bold"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Active (Meta)</span>`
@@ -420,9 +441,9 @@ function renderSmeramCampaignsDashboard(container) {
                         <i class="fa-brands fa-whatsapp text-[10px] text-emerald-400"></i> Sync WA
                       </button>
                       ${isActive ? `
-                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-950/80 text-emerald-300 border border-emerald-800 text-[10px] font-bold font-mono">
-                          <i class="fa-solid fa-check text-emerald-400 text-[9px]"></i> Live
-                        </span>
+                        <button type="button" onclick="pauseSmeramCampaign('${esc(c.id)}')" class="bg-amber-950/80 hover:bg-amber-900 text-amber-200 border border-amber-700/70 font-bold text-[11px] px-2.5 py-1 rounded-md flex items-center gap-1 shadow transition" title="Pause this live campaign on Meta">
+                          <i class="fa-solid fa-pause text-[9px]"></i> Pause Ad
+                        </button>
                       ` : `
                         <button type="button" onclick="runSmeramCampaign('${esc(c.id)}')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[11px] px-2.5 py-1 rounded-md flex items-center gap-1 shadow transition active:scale-95" title="Deploy Live to Meta Ad Account act_1188979787029754">
                           <i class="fa-solid fa-play text-[9px]"></i> Run Ad
@@ -6983,6 +7004,26 @@ window.runSmeramCampaign = async function(campaignId = 'smeram_camp_01') {
       btn.disabled = false;
       btn.innerHTML = origText;
     }
+  }
+};
+
+window.pauseSmeramCampaign = async function(campaignId) {
+  try {
+    const res = await fetch(`/api/smeram/campaigns/${encodeURIComponent(campaignId)}/pause`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tenantId: 'smeram' })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.message || data.error || 'Meta pause failed');
+    if (Array.isArray(window.SMERAM_CAMPAIGNS_CACHE)) {
+      const index = window.SMERAM_CAMPAIGNS_CACHE.findIndex(c => c.id === campaignId || c.campaignId === campaignId);
+      if (index >= 0) window.SMERAM_CAMPAIGNS_CACHE[index] = data.campaign;
+    }
+    toast(data.message || 'Campaign paused on Meta.');
+    adsRenderCampaigns();
+  } catch (err) {
+    toast(`Pause Ad failed: ${err.message}`, false);
   }
 };
 
