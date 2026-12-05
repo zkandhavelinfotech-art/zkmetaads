@@ -204,8 +204,9 @@
           localStorage.setItem('jwtToken', data.token);
           localStorage.setItem('userRole', 'client_admin');
           localStorage.setItem('tenantId', data.tenant.id);
+          localStorage.setItem('loginMode', 'customer');
         }
-        window.location.href = data.redirectUrl || `/client/admin?tenant=${data.tenant.id}`;
+        window.location.href = data.redirectUrl || `/client/admin?tenant=${data.tenant.id}&direct=1`;
       } catch (err) {
         errEl.textContent = err.message;
         errEl.classList.remove('hidden');

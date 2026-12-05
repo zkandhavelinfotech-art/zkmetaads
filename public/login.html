@@ -396,8 +396,13 @@
           localStorage.setItem('jwtToken', data.token);
           localStorage.setItem('userRole', data.role || 'client_admin');
           localStorage.setItem('tenantId', data.tenant || 'rta');
+          localStorage.setItem('loginMode', data.role === 'superadmin' ? 'agency' : 'customer');
         }
-        window.location.href = data.redirectUrl || '/client/admin';
+        let target = data.redirectUrl || '/client/admin';
+        if (data.role !== 'superadmin' && target.includes('/client/admin') && !target.includes('direct=')) {
+          target += (target.includes('?') ? '&' : '?') + 'direct=1';
+        }
+        window.location.href = target;
       } catch (err) {
         errEl.textContent = 'Login failed: ' + err.message;
         errEl.classList.remove('hidden');
@@ -450,7 +455,8 @@
         localStorage.setItem('userRole', 'client_admin');
         localStorage.setItem('tenantId', tid);
         localStorage.setItem('activeTenant', tid);
-        window.location.href = `/client/admin?tenant=${tid}&google_auth=success`;
+        localStorage.setItem('loginMode', 'customer');
+        window.location.href = `/client/admin?tenant=${tid}&google_auth=success&direct=1`;
       }
     });
 
@@ -551,8 +557,13 @@
           localStorage.setItem('jwtToken', data.token);
           localStorage.setItem('userRole', data.role || 'client_admin');
           localStorage.setItem('tenantId', data.tenant || 'rta');
+          localStorage.setItem('loginMode', data.role === 'superadmin' ? 'agency' : 'customer');
         }
-        window.location.href = data.redirectUrl || '/client/admin';
+        let target = data.redirectUrl || '/client/admin';
+        if (data.role !== 'superadmin' && target.includes('/client/admin') && !target.includes('direct=')) {
+          target += (target.includes('?') ? '&' : '?') + 'direct=1';
+        }
+        window.location.href = target;
       } catch (err) {
         if (errEl) {
           errEl.textContent = 'Google sign-in error: ' + err.message;

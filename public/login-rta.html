@@ -231,8 +231,9 @@
           localStorage.setItem('jwtToken', data.token);
           localStorage.setItem('userRole', 'client_admin');
           localStorage.setItem('tenantId', 'rta');
+          localStorage.setItem('loginMode', 'customer');
         }
-        window.location.href = '/client/admin?tenant=rta';
+        window.location.href = '/client/admin?tenant=rta&direct=1';
       } catch (err) {
         errEl.textContent = 'Login failed: ' + err.message;
         errEl.classList.remove('hidden');

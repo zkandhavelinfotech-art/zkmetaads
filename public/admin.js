@@ -1027,7 +1027,7 @@ function getCurrentTenantId() {
     const stored = (typeof localStorage !== 'undefined') ? (localStorage.getItem('tenantId') || localStorage.getItem('activeTenant')) : null;
     if (stored) return String(stored).toLowerCase();
   } catch (e) {}
-  return 'smeram';
+  return 'rta';
 }
 function getCurrentTenant() {
   return getCurrentTenantId();
@@ -1037,10 +1037,38 @@ window.getCurrentTenant = getCurrentTenant;
 
 const urlParams = new URLSearchParams(window.location.search);
 const urlTenant = urlParams.get('tenant');
-const storedTenant = localStorage.getItem('tenantId') || localStorage.getItem('activeTenant') || '';
+const isImpersonateMode = urlParams.get('impersonate') === '1';
+const isDirectParam = urlParams.get('direct') === '1';
+const savedRole = (localStorage.getItem('userRole') || '').toLowerCase();
+const savedLoginMode = localStorage.getItem('loginMode') || '';
 
-let currentTenant = urlTenant || storedTenant || 'smeram';
+// /login -> direct single-customer account (locked to their workspace)
+// /client/admin -> Multi-Client Agency Admin console (test/manage any client on their behalf)
+const isDirectCustomerMode = !isImpersonateMode
+  && savedRole !== 'superadmin'
+  && (isDirectParam || (savedLoginMode === 'customer' && Boolean(urlTenant)));
+const isBareClientAdminEntry = !isDirectCustomerMode && !urlTenant;
+
+let agencySessionCleanupPromise = null;
+if (!isDirectCustomerMode && savedRole !== 'superadmin') {
+  try {
+    localStorage.removeItem('loginMode');
+    if (savedLoginMode === 'customer') {
+      localStorage.removeItem('jwtToken');
+      localStorage.removeItem('rtaAdminToken');
+      localStorage.removeItem('adminToken');
+      localStorage.removeItem('userRole');
+    }
+  } catch (e) {}
+  if (typeof fetch === 'function') {
+    agencySessionCleanupPromise = fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+  }
+}
+
+const storedTenant = localStorage.getItem('tenantId') || localStorage.getItem('activeTenant') || '';
+let currentTenant = (urlTenant || (isDirectCustomerMode ? storedTenant : (!isBareClientAdminEntry ? storedTenant : '')) || 'rta').toLowerCase();
 window.currentTenant = currentTenant;
+window.IS_DIRECT_CUSTOMER_MODE = isDirectCustomerMode;
 try {
   localStorage.setItem('tenantId', currentTenant);
   localStorage.setItem('activeTenant', currentTenant);
@@ -1148,6 +1176,9 @@ async function loadWorkspacesCatalog() {
 if (typeof document !== 'undefined') {
   loadWorkspacesCatalog().then(() => {
     try { applyTenantProfileToUI(currentTenant); } catch (e) {}
+    if (isBareClientAdminEntry && typeof window.openWorkspaceHubModal === 'function') {
+      window.openWorkspaceHubModal({ entryNotice: true });
+    }
   });
 }
 
@@ -1157,7 +1188,7 @@ function isHomecareTenant(tid) {
 }
 
 function applyTenantProfileToUI(tenantId) {
-  const tid = (tenantId || currentTenant || 'smeram').toLowerCase();
+  const tid = (tenantId || currentTenant || 'rta').toLowerCase();
   const isHomecare = isHomecareTenant(tid);
   currentTenant = tid;
   window.currentTenant = tid;
@@ -1204,12 +1235,48 @@ function applyTenantProfileToUI(tenantId) {
   const subEl = $('#sidebar-tenant-subtitle');
   if (subEl) subEl.textContent = profile.subtitle;
 
+  const switcherWrap = $('#workspace-switcher-wrap');
   const switcherEl = $('#tenant-switcher');
-  if (switcherEl) {
-    switcherEl.classList.remove('hidden');
-    if (switcherEl.value !== tid) switcherEl.value = tid;
-    const lockBadge = $('#locked-tenant-display');
-    if (lockBadge) lockBadge.remove();
+  const hubBtn = $('#btn-workspace-hub');
+  const lockedPill = $('#locked-customer-pill');
+  const lockedName = $('#locked-customer-name');
+
+  if (window.IS_DIRECT_CUSTOMER_MODE) {
+    if (switcherWrap) switcherWrap.classList.add('hidden');
+    if (hubBtn) hubBtn.classList.add('hidden');
+    if (lockedPill) {
+      lockedPill.classList.remove('hidden');
+      lockedPill.classList.add('inline-flex');
+    }
+    if (lockedName) lockedName.textContent = `${profile.name} (Customer Account)`;
+  } else {
+    if (switcherWrap) switcherWrap.classList.remove('hidden');
+    if (hubBtn) hubBtn.classList.remove('hidden');
+    if (lockedPill) {
+      lockedPill.classList.add('hidden');
+      lockedPill.classList.remove('inline-flex');
+    }
+    if (switcherEl) {
+      switcherEl.classList.remove('hidden');
+      if (switcherEl.value !== tid) switcherEl.value = tid;
+      const lockBadge = $('#locked-tenant-display');
+      if (lockBadge) lockBadge.remove();
+    }
+  }
+
+  const userAvatarEl = $('#sidebar-user-avatar');
+  const userNameEl = $('#sidebar-user-name');
+  const userRoleEl = $('#sidebar-user-role');
+  if (userAvatarEl && userNameEl && userRoleEl) {
+    if (window.IS_DIRECT_CUSTOMER_MODE) {
+      userAvatarEl.textContent = String(profile.name || tid).split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'CU';
+      userNameEl.textContent = `${profile.name} Admin`;
+      userRoleEl.textContent = 'Direct Customer Account';
+    } else {
+      userAvatarEl.textContent = 'CA';
+      userNameEl.textContent = 'Client Admin';
+      userRoleEl.textContent = `Testing: ${profile.name}`;
+    }
   }
 
   const badgeEl = $('#tenant-type-badge');
@@ -1358,8 +1425,93 @@ function applyTenantProfileToUI(tenantId) {
   }
 }
 
+window.handleAdminLogout = async function() {
+  try {
+    ['jwtToken', 'rtaAdminToken', 'adminToken', 'userRole', 'loginMode', 'tenantId', 'activeTenant'].forEach((k) => localStorage.removeItem(k));
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+  } catch (e) {}
+  window.location.href = '/login';
+};
+
+window.openWorkspaceHubModal = async function(opts = {}) {
+  await loadWorkspacesCatalog().catch(() => {});
+  let overlay = document.getElementById('workspace-hub-modal');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'workspace-hub-modal';
+    overlay.className = 'fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4';
+    document.body.appendChild(overlay);
+  }
+  const profiles = Object.values(TENANT_PROFILES || {});
+  overlay.innerHTML = `
+    <div class="bg-[#0d141a] border border-slate-700/80 rounded-2xl max-w-4xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3 bg-[#090e13]">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="w-8 h-8 rounded-lg bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 flex items-center justify-center">
+              <i class="fa-solid fa-layer-group text-sm"></i>
+            </span>
+            <div>
+              <h2 class="text-base font-bold text-white">Client Admin &mdash; Multi-Client Workspaces</h2>
+              <p class="text-[11px] text-slate-400">Select any client workspace below to inspect &amp; test campaigns on behalf of that client. Direct customers sign in separately at <a href="/login" class="text-emerald-400 underline">/login</a>.</p>
+            </div>
+          </div>
+        </div>
+        <button type="button" id="ws-hub-close" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition">
+          <i class="fa-solid fa-xmark text-base"></i>
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        ${profiles.map((p) => {
+          const isCurrent = String(p.id).toLowerCase() === String(currentTenant || '').toLowerCase();
+          return `
+            <div class="rounded-xl border ${isCurrent && !opts.entryNotice ? 'border-emerald-500/70 bg-emerald-950/20' : 'border-slate-800 bg-[#111b21] hover:border-indigo-500/60'} p-4 flex flex-col justify-between gap-3 transition">
+              <div class="space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="font-bold text-sm text-white leading-tight">${esc(p.name)}</div>
+                  <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 shrink-0">${esc(p.id)}</span>
+                </div>
+                <div class="text-[11px] text-slate-400">${esc(p.subtitle || 'Isolated Client Workspace')}</div>
+                <div>
+                  <span class="inline-flex items-center gap-1 ${p.typeClass || 'bg-slate-800 text-slate-300 border-slate-700'} border px-2 py-0.5 rounded-full text-[10px] font-semibold font-mono">
+                    <i class="${p.typeIcon || 'fa-solid fa-building'}"></i> ${esc(p.typeLabel || 'Workspace')}
+                  </span>
+                </div>
+              </div>
+              <button type="button" data-hub-select="${esc(p.id)}" class="w-full py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 ${isCurrent && !opts.entryNotice ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-indigo-600 hover:bg-indigo-500 text-white'}">
+                <i class="fa-solid fa-arrow-right-to-bracket text-[11px]"></i>
+                <span>${isCurrent && !opts.entryNotice ? 'Active Workspace' : 'Open & Test Workspace'}</span>
+              </button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+      <div class="px-5 py-3 border-t border-slate-800 bg-[#090e13] flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+        <span><i class="fa-solid fa-shield-halved text-emerald-400 mr-1"></i> Each workspace keeps strictly isolated campaigns, templates, audiences &amp; workflows.</span>
+        <div class="flex items-center gap-2">
+          <a href="/login" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium transition">Direct Customer Login (/login)</a>
+          <a href="/superadmin" class="px-3 py-1.5 rounded-lg bg-amber-950/70 hover:bg-amber-900/70 border border-amber-700/60 text-amber-300 font-medium transition">Super Admin</a>
+        </div>
+      </div>
+    </div>
+  `;
+  overlay.classList.remove('hidden');
+  document.getElementById('ws-hub-close').onclick = () => overlay.classList.add('hidden');
+  overlay.onclick = (e) => { if (e.target === overlay) overlay.classList.add('hidden'); };
+  overlay.querySelectorAll('[data-hub-select]').forEach((btn) => {
+    btn.onclick = () => {
+      overlay.classList.add('hidden');
+      window.switchWorkspaceTenant(btn.dataset.hubSelect);
+    };
+  });
+};
+
 window.switchWorkspaceTenant = function(newTenant) {
   if (!newTenant) return;
+  if (window.IS_DIRECT_CUSTOMER_MODE && String(newTenant).toLowerCase() !== String(currentTenant || '').toLowerCase()) {
+    toast('Direct customer login is locked to its own workspace.', false);
+    return;
+  }
   const tid = newTenant.toLowerCase();
   currentTenant = tid;
   window.currentTenant = tid;
@@ -1462,6 +1614,10 @@ if ($('#save-token')) {
 }
 
 async function api(path, options = {}) {
+  if (agencySessionCleanupPromise) {
+    await agencySessionCleanupPromise.catch(() => {});
+    agencySessionCleanupPromise = null;
+  }
   let targetPath = path;
   if (String(targetPath).startsWith('/api/admin') && !/[?&]tenant=/.test(targetPath) && currentTenant) {
     targetPath += (targetPath.includes('?') ? '&' : '?') + 'tenant=' + encodeURIComponent(currentTenant);

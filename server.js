@@ -3170,6 +3170,15 @@ function setSessionCookie(req, res, token) {
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 
+app.post('/api/auth/logout', (req, res) => {
+  const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim().toLowerCase().split(':')[0];
+  const cookieDomain = process.env.COOKIE_DOMAIN || (host.endsWith('zkmetaads.in') ? '.zkmetaads.in' : '');
+  const parts = ['auth_token=', 'Path=/', 'SameSite=Lax', 'Max-Age=0'];
+  if (cookieDomain) parts.push(`Domain=${cookieDomain}`);
+  res.setHeader('Set-Cookie', parts.join('; '));
+  res.json({ success: true });
+});
+
 app.post('/api/auth/login', handle(async (req, res) => {
   const { email, password, profile } = req.body || {};
 

@@ -186,14 +186,12 @@
     <!-- Brand / Identity Header -->
     <div class="px-4 py-3.5 border-b border-[#121b22] flex items-center justify-between bg-[#040608]">
       <a href="/client/admin" class="flex items-center gap-2.5 hover:opacity-95 transition min-w-0">
-        <img id="sidebar-tenant-logo" src="/img/rta-logo.png" alt="Logo" class="h-8 w-auto rounded shadow shrink-0" />
+        <img id="sidebar-tenant-logo" src="/img/favicon.png" alt="Logo" class="h-8 w-auto rounded shadow shrink-0" />
         <div class="min-w-0">
-          <div id="sidebar-tenant-name" class="font-extrabold text-white text-xs leading-tight truncate">Recruitment
-            Training</div>
+          <div id="sidebar-tenant-name" class="font-extrabold text-white text-xs leading-tight truncate">ZKMetaAds</div>
           <div class="text-[10px] text-slate-400 font-medium flex items-center gap-1.5 mt-0.5">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-            <span id="sidebar-tenant-subtitle" class="text-emerald-400 font-mono font-semibold truncate">Client
-              Admin</span>
+            <span id="sidebar-tenant-subtitle" class="text-emerald-400 font-mono font-semibold truncate">Client Workspace</span>
             <span class="text-slate-600">&bull;</span>
             <span class="text-[9px] text-slate-500 font-mono">v1.0.0</span>
           </div>
@@ -484,14 +482,15 @@
           <div
             id="sidebar-user-avatar"
             class="w-8 h-8 rounded-lg bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold text-xs shrink-0">
-            PS
+            CA
           </div>
           <div class="min-w-0">
-            <div id="sidebar-user-name" class="text-xs font-bold text-white truncate">Priya Sharma</div>
-            <div id="sidebar-user-role" class="text-[10px] text-slate-400 truncate">Academy Director</div>
+            <div id="sidebar-user-name" class="text-xs font-bold text-white truncate">Client Admin</div>
+            <div id="sidebar-user-role" class="text-[10px] text-slate-400 truncate">Multi-Client Workspace</div>
           </div>
         </div>
         <a href="/login"
+          onclick="if (typeof window.handleAdminLogout === 'function') { event.preventDefault(); window.handleAdminLogout(); }"
           class="text-slate-400 hover:text-rose-400 p-1.5 rounded-lg hover:bg-rose-950/30 transition shrink-0"
           title="Log Out">
           <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
@@ -522,7 +521,7 @@
 
       <!-- Center: Tenant Workspace Switcher & Solution Type Badge -->
       <div class="flex items-center gap-2">
-        <div class="flex items-center gap-1.5 bg-[#090e13] border border-[#182530] rounded-xl px-2.5 py-1">
+        <div id="workspace-switcher-wrap" class="flex items-center gap-1.5 bg-[#090e13] border border-[#182530] rounded-xl px-2.5 py-1">
           <i class="fa-solid fa-building-circle-check text-slate-400 text-xs"></i>
           <label for="tenant-switcher"
             class="text-[10px] uppercase text-slate-400 font-semibold tracking-wider hidden xl:inline">Workspace:</label>
@@ -534,6 +533,17 @@
             <option value="sai-mangala-homecare">Sai Mangala Homecare Service</option>
             <option value="talenthire">TalentHire Solutions</option>
           </select>
+        </div>
+        <button id="btn-workspace-hub" type="button" onclick="openWorkspaceHubModal()"
+          class="inline-flex items-center gap-1.5 bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-700/70 text-indigo-200 hover:text-white px-2.5 py-1 rounded-xl text-[11px] font-semibold transition"
+          title="Browse and test any client workspace on their behalf">
+          <i class="fa-solid fa-layer-group text-indigo-400 text-[11px]"></i>
+          <span class="hidden sm:inline">All Clients</span>
+        </button>
+        <div id="locked-customer-pill"
+          class="hidden items-center gap-1.5 bg-[#090e13] border border-emerald-800/70 rounded-xl px-3 py-1 text-xs font-semibold text-emerald-300">
+          <i class="fa-solid fa-lock text-emerald-400 text-[10px]"></i>
+          <span id="locked-customer-name">Customer Account</span>
         </div>
         <span id="tenant-type-badge"
           class="hidden md:inline-flex items-center gap-1 bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded-full text-[10px] font-bold font-mono">
