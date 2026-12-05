@@ -7468,7 +7468,7 @@ window.openSmeramEditAdModal = async function(campaignId = null) {
     AYURGOLD_FACE_PACK: 'Skin care, Natural skin care, Ayurvedic cosmetics, Anti-aging, Facial treatments, Organic beauty',
     HEALTH_MIX_NUTS: 'Healthy diet, Nutrition, Organic food, Whole grains, Traditional breakfast, Child nutrition, Wellness'
   };
-  const currentInterests = camp?.interests || defaultInterestsByProd[camp?.productKey] || 'Hair care, Ayurveda, Hair loss prevention, Organic products, Herbalism, Online shopping';
+  const currentInterests = (camp && typeof camp.interests === 'string') ? camp.interests : (defaultInterestsByProd[camp?.productKey] || 'Hair care, Ayurveda, Hair loss prevention, Organic products, Herbalism, Online shopping');
   const currentBehaviors = camp?.behaviors || 'Engaged Shoppers, Online Payment Users';
   const currentAudienceExpansion = camp?.audienceExpansion !== undefined ? Boolean(camp.audienceExpansion) : true;
 
@@ -7721,17 +7721,33 @@ window.openSmeramEditAdModal = async function(campaignId = null) {
               </div>
 
               <div>
-                <label class="block text-[10px] font-bold text-slate-300 mb-1">Target Interests (Comma-separated) <span class="text-rose-400">*</span></label>
-                <textarea id="edit-ad-interests" rows="2" class="${ADS_INPUT} text-xs font-medium text-emerald-300 leading-relaxed" oninput="recalculateModalReach()" placeholder="e.g. Hair care, Ayurveda, Hair loss prevention...">${esc(currentInterests)}</textarea>
-                <div class="flex flex-wrap items-center gap-1.5 mt-2 text-[10px]">
-                  <span class="text-slate-400 font-semibold text-[9px] mr-1">Quick Add:</span>
-                  <button type="button" onclick="addSmeramInterestChip('Ayurveda')" class="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 text-emerald-400 rounded-full border border-slate-800 transition">+ Ayurveda</button>
-                  <button type="button" onclick="addSmeramInterestChip('Hair care')" class="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 text-emerald-400 rounded-full border border-slate-800 transition">+ Hair care</button>
-                  <button type="button" onclick="addSmeramInterestChip('Hair loss prevention')" class="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 text-emerald-400 rounded-full border border-slate-800 transition">+ Anti-Hairfall</button>
-                  <button type="button" onclick="addSmeramInterestChip('Organic products')" class="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 text-emerald-400 rounded-full border border-slate-800 transition">+ Organic</button>
-                  <button type="button" onclick="addSmeramInterestChip('Online shopping')" class="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 text-sky-400 rounded-full border border-slate-800 transition">+ Shoppers</button>
-                  <button type="button" onclick="addSmeramInterestChip('Joint pain relief')" class="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 text-amber-400 rounded-full border border-slate-800 transition">+ Joint Pain</button>
-                  <button type="button" onclick="addSmeramInterestChip('Skin care')" class="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 text-pink-400 rounded-full border border-slate-800 transition">+ Skin care</button>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label class="block text-[10px] font-bold text-slate-300">Target Interests (Comma-separated) <span class="text-rose-400">*</span></label>
+                  <button type="button" onclick="clearAllSmeramInterests()" class="text-[10px] text-rose-400 hover:text-rose-300 font-semibold transition">Clear all</button>
+                </div>
+                <!-- Current Added Interests Chips (each with x remove) -->
+                <div id="edit-ad-interests-chips" class="flex flex-wrap gap-1.5 mb-2 p-2 rounded-lg bg-slate-900/70 border border-slate-800 min-h-[36px]"></div>
+                <textarea id="edit-ad-interests" rows="2" class="${ADS_INPUT} text-xs font-medium text-emerald-300 leading-relaxed" oninput="renderModalInterestsDom(); recalculateModalReach();" placeholder="e.g. Hair care, Ayurveda, Hair loss prevention...">${esc(currentInterests)}</textarea>
+
+                <!-- Add Custom Name / Live Typeahead Matching Quick Add List -->
+                <div class="mt-2.5 space-y-2 p-2.5 rounded-lg bg-slate-900/50 border border-slate-800/80">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <div class="relative flex-1 min-w-[180px]">
+                      <input type="text" id="custom-interest-input" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" placeholder="Type interest name to search list or add custom..." oninput="renderInterestQuickAddDom()" onkeydown="if(event.key==='Enter'){event.preventDefault(); addCustomInterestFromInput(false);}" />
+                      <div id="interest-name-suggestions" class="hidden absolute left-0 right-0 top-full mt-1 z-30 bg-[#0d141a] border border-slate-700 rounded-lg shadow-xl max-h-36 overflow-y-auto"></div>
+                    </div>
+                    <button type="button" onclick="addCustomInterestFromInput(false)" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold rounded-lg transition whitespace-nowrap">
+                      <i class="fa-solid fa-plus text-[9px] mr-0.5"></i> Add
+                    </button>
+                    <button type="button" onclick="addCustomInterestFromInput(true)" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-[10px] font-bold rounded-lg transition whitespace-nowrap" title="Add to Target Interests and save inside Quick Add list">
+                      <i class="fa-solid fa-bookmark text-[9px] mr-0.5"></i> + Quick Add
+                    </button>
+                  </div>
+                  <div class="flex items-center justify-between text-[10px] pt-0.5">
+                    <span class="text-slate-400 font-semibold text-[9px]">Quick Add (Click to add/toggle, &times; to remove from Quick Add):</span>
+                    <button type="button" onclick="resetQuickAddInterests()" class="text-[9px] text-slate-400 hover:text-slate-200 underline">Reset defaults</button>
+                  </div>
+                  <div id="quick-add-interests-bar" class="flex flex-wrap items-center gap-1.5 text-[10px]"></div>
                 </div>
               </div>
 
@@ -8098,8 +8114,10 @@ window.openSmeramEditAdModal = async function(campaignId = null) {
     </div>
   `;
   modal.classList.remove('hidden');
-  renderModalIcebreakerDom();
-  syncPhonePreviewFromForm();
+  if (typeof window.renderModalInterestsDom === 'function') window.renderModalInterestsDom();
+  if (typeof window.renderInterestQuickAddDom === 'function') window.renderInterestQuickAddDom();
+  if (typeof renderModalIcebreakerDom === 'function') renderModalIcebreakerDom();
+  if (typeof syncPhonePreviewFromForm === 'function') syncPhonePreviewFromForm();
 };
 
 window.setSmeramModalStep = function(stepNum) {
@@ -8192,16 +8210,261 @@ window.setSmeramDurationPreset = function(dur) {
   }
 };
 
+function getDefaultQuickAddInterests(tid) {
+  const clean = String(tid || getCurrentTenantId() || 'rta').toLowerCase();
+  if (clean === 'smeram') {
+    return [
+      'Ayurveda',
+      'Hair care',
+      'Hair loss prevention',
+      'Organic products',
+      'Online shopping',
+      'Joint pain relief',
+      'Skin care',
+      'Herbalism',
+      'Natural beauty',
+      'Nutrition',
+    ];
+  }
+  if (clean === 'muruga-homecare' || clean === 'sai-mangala-homecare') {
+    return [
+      'Home Nursing',
+      'Elderly Care',
+      'Patient Care',
+      'Physiotherapy',
+      'Post-Surgery Care',
+      'Baby Care',
+      'Home Maid Service',
+    ];
+  }
+  if (clean === 'rta') {
+    return [
+      'Human resources',
+      'Talent acquisition',
+      'Recruitment',
+      'Job hunting',
+      'LinkedIn',
+      'Campus placement',
+      'Leadership',
+    ];
+  }
+  return ['Local Services', 'Online Shopping', 'Wellness', 'Small Business'];
+}
+
+function getQuickAddStorageKey(tid) {
+  const clean = String(tid || getCurrentTenantId() || 'rta').toLowerCase();
+  return `zk_quick_interests_${clean}`;
+}
+
+function loadQuickAddInterests() {
+  const tid = getCurrentTenantId();
+  try {
+    const raw = localStorage.getItem(getQuickAddStorageKey(tid));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.map((s) => String(s || '').trim()).filter(Boolean);
+    }
+  } catch (e) {}
+  return getDefaultQuickAddInterests(tid);
+}
+
+function saveQuickAddInterests(list) {
+  const tid = getCurrentTenantId();
+  const deduped = [];
+  for (const item of (list || [])) {
+    const clean = String(item || '').trim();
+    if (clean && !deduped.some((x) => x.toLowerCase() === clean.toLowerCase())) {
+      deduped.push(clean);
+    }
+  }
+  try {
+    localStorage.setItem(getQuickAddStorageKey(tid), JSON.stringify(deduped));
+  } catch (e) {}
+  return deduped;
+}
+
+function parseEditInterests() {
+  const el = document.getElementById('edit-ad-interests');
+  if (!el) return [];
+  return String(el.value || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function renderModalInterestsDom() {
+  const box = document.getElementById('edit-ad-interests-chips');
+  if (!box) return;
+  const list = parseEditInterests();
+  if (!list.length) {
+    box.innerHTML = '<span class="text-[10px] text-slate-500 italic">No target interests added yet. Click a Quick Add chip or type a name below.</span>';
+    return;
+  }
+  const quickSet = new Set(loadQuickAddInterests().map((q) => q.toLowerCase()));
+  box.innerHTML = list.map((item, idx) => {
+    const inQuick = quickSet.has(item.toLowerCase());
+    return `
+      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-700/70 text-emerald-200 text-[10px] font-medium">
+        <span>${esc(item)}</span>
+        ${!inQuick ? `<button type="button" onclick="pinInterestToQuickAdd(${idx})" class="text-indigo-300 hover:text-indigo-200 text-[9px] px-0.5" title="Save '${esc(item)}' into Quick Add list"><i class="fa-solid fa-bookmark"></i></button>` : ''}
+        <button type="button" onclick="removeSmeramInterestChip(${idx})" class="text-rose-300 hover:text-rose-200 font-bold leading-none ml-0.5" title="Remove ${esc(item)}">&times;</button>
+      </span>
+    `;
+  }).join('');
+  if (typeof renderInterestQuickAddDom === 'function') {
+    renderInterestQuickAddDom();
+  }
+}
+window.renderModalInterestsDom = renderModalInterestsDom;
+
+function renderInterestQuickAddDom() {
+  const bar = document.getElementById('quick-add-interests-bar');
+  const inputEl = document.getElementById('custom-interest-input');
+  const sugBox = document.getElementById('interest-name-suggestions');
+  const quickList = loadQuickAddInterests();
+  const activeSet = new Set(parseEditInterests().map((s) => s.toLowerCase()));
+  const query = String(inputEl?.value || '').trim().toLowerCase();
+
+  if (sugBox) {
+    if (query) {
+      const matches = quickList.filter((q) => q.toLowerCase().includes(query) && !activeSet.has(q.toLowerCase()));
+      if (matches.length) {
+        sugBox.innerHTML = matches.map((m) => `
+          <button type="button" onclick="selectInterestSuggestion('${esc(m).replace(/'/g, "\\'")}')" class="w-full text-left px-3 py-1.5 text-[11px] text-slate-200 hover:bg-emerald-950/60 hover:text-emerald-300 flex items-center justify-between border-b border-slate-800/70 last:border-b-0">
+            <span><i class="fa-solid fa-plus text-emerald-400 text-[9px] mr-1.5"></i>${esc(m)}</span>
+            <span class="text-[9px] text-slate-400 font-mono">From Quick Add</span>
+          </button>
+        `).join('');
+        sugBox.classList.remove('hidden');
+      } else {
+        sugBox.innerHTML = `
+          <button type="button" onclick="addCustomInterestFromInput(true)" class="w-full text-left px-3 py-1.5 text-[11px] text-indigo-300 hover:bg-indigo-950/60 flex items-center justify-between">
+            <span><i class="fa-solid fa-bookmark text-[9px] mr-1.5"></i>Add &amp; Save "<strong>${esc(inputEl.value.trim())}</strong>" to Quick Add</span>
+          </button>
+        `;
+        sugBox.classList.remove('hidden');
+      }
+    } else {
+      sugBox.classList.add('hidden');
+      sugBox.innerHTML = '';
+    }
+  }
+
+  if (!bar) return;
+  const visible = query ? quickList.filter((q) => q.toLowerCase().includes(query)) : quickList;
+  if (!visible.length) {
+    bar.innerHTML = `<span class="text-[10px] text-slate-500 italic">${query ? 'No matching Quick Add preset. Click "+ Quick Add" to save it.' : 'Quick Add list is empty. Type above and click "+ Quick Add".'}</span>`;
+    return;
+  }
+  bar.innerHTML = visible.map((item) => {
+    const realIdx = quickList.indexOf(item);
+    const isAdded = activeSet.has(item.toLowerCase());
+    return `
+      <span class="inline-flex items-center rounded-full border transition ${isAdded ? 'bg-emerald-900/50 border-emerald-600/80 text-emerald-200' : 'bg-slate-900 hover:bg-slate-800 border-slate-800 text-emerald-400'}">
+        <button type="button" onclick="addSmeramInterestChip('${esc(item).replace(/'/g, "\\'")}')" class="px-2 py-0.5 text-[10px] font-medium flex items-center gap-1">
+          <span>${isAdded ? '&#10003;' : '+'} ${esc(item)}</span>
+        </button>
+        <button type="button" onclick="removeQuickAddInterestPreset(${realIdx})" class="pr-1.5 pl-0.5 text-[10px] text-slate-500 hover:text-rose-400 font-bold leading-none" title="Remove '${esc(item)}' from Quick Add list">&times;</button>
+      </span>
+    `;
+  }).join('');
+}
+window.renderInterestQuickAddDom = renderInterestQuickAddDom;
+
+window.selectInterestSuggestion = function(name) {
+  const exists = parseEditInterests().some((x) => x.toLowerCase() === String(name).toLowerCase());
+  if (!exists) window.addSmeramInterestChip(name);
+  const inputEl = document.getElementById('custom-interest-input');
+  if (inputEl) inputEl.value = '';
+  const sugBox = document.getElementById('interest-name-suggestions');
+  if (sugBox) sugBox.classList.add('hidden');
+  renderInterestQuickAddDom();
+};
+
+window.removeSmeramInterestChip = function(idx) {
+  const el = document.getElementById('edit-ad-interests');
+  if (!el) return;
+  const list = parseEditInterests();
+  if (idx >= 0 && idx < list.length) {
+    list.splice(idx, 1);
+    el.value = list.join(', ');
+    renderModalInterestsDom();
+    recalculateModalReach();
+  }
+};
+
+window.clearAllSmeramInterests = function() {
+  const el = document.getElementById('edit-ad-interests');
+  if (!el) return;
+  el.value = '';
+  renderModalInterestsDom();
+  recalculateModalReach();
+};
+
+window.pinInterestToQuickAdd = function(idx) {
+  const list = parseEditInterests();
+  const item = list[idx];
+  if (!item) return;
+  const quickList = loadQuickAddInterests();
+  quickList.push(item);
+  saveQuickAddInterests(quickList);
+  renderModalInterestsDom();
+  renderInterestQuickAddDom();
+  if (typeof toast === 'function') toast(`Added "${item}" to Quick Add list.`);
+};
+
+window.removeQuickAddInterestPreset = function(idx) {
+  const quickList = loadQuickAddInterests();
+  if (idx >= 0 && idx < quickList.length) {
+    quickList.splice(idx, 1);
+    saveQuickAddInterests(quickList);
+    renderModalInterestsDom();
+    renderInterestQuickAddDom();
+  }
+};
+
+window.resetQuickAddInterests = function() {
+  const tid = getCurrentTenantId();
+  try { localStorage.removeItem(getQuickAddStorageKey(tid)); } catch (e) {}
+  renderModalInterestsDom();
+  renderInterestQuickAddDom();
+};
+
+window.addCustomInterestFromInput = function(alsoSaveToQuickAdd = false) {
+  const inputEl = document.getElementById('custom-interest-input');
+  const raw = String(inputEl?.value || '').trim();
+  if (!raw) return;
+  const items = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  for (const item of items) {
+    const exists = parseEditInterests().some((x) => x.toLowerCase() === item.toLowerCase());
+    if (!exists) window.addSmeramInterestChip(item);
+  }
+  if (alsoSaveToQuickAdd) {
+    const quickList = loadQuickAddInterests();
+    for (const item of items) quickList.push(item);
+    saveQuickAddInterests(quickList);
+    if (typeof toast === 'function') toast(`Saved ${items.join(', ')} to Quick Add list.`);
+  }
+  if (inputEl) inputEl.value = '';
+  renderModalInterestsDom();
+  renderInterestQuickAddDom();
+};
+
 window.addSmeramInterestChip = function(interest) {
   const el = document.getElementById('edit-ad-interests');
   if (!el) return;
-  const current = el.value.trim();
-  const list = current ? current.split(',').map(s => s.trim()).filter(Boolean) : [];
-  if (!list.some(item => item.toLowerCase() === interest.toLowerCase())) {
-    list.push(interest);
-    el.value = list.join(', ');
-    recalculateModalReach();
+  const clean = String(interest || '').trim();
+  if (!clean) return;
+  const list = parseEditInterests();
+  const existingIdx = list.findIndex((item) => item.toLowerCase() === clean.toLowerCase());
+  if (existingIdx === -1) {
+    list.push(clean);
+  } else {
+    list.splice(existingIdx, 1);
   }
+  el.value = list.join(', ');
+  renderModalInterestsDom();
+  recalculateModalReach();
 };
 
 window.setSmeramAgePreset = function(min, max) {
@@ -8238,6 +8501,7 @@ window.updateSmeramProductSelection = function(selectedKey) {
     if (interestsEl && defaultInterests[selectedKey]) {
       interestsEl.value = defaultInterests[selectedKey];
     }
+    if (typeof window.renderModalInterestsDom === 'function') window.renderModalInterestsDom();
     recalculateModalReach();
   }
 };
@@ -8324,7 +8588,7 @@ window.saveComprehensiveSmeramAd = async function(campaignId, targetStatus) {
   const durationVal = document.getElementById('edit-ad-duration')?.value || '1';
   const durationDays = durationVal === 'continuous' ? 'continuous' : (Number(durationVal) || 1);
   const durationText = durationVal === 'continuous' ? 'Continuous' : `${durationDays} Day${durationDays === 1 ? '' : 's'}`;
-  const interests = document.getElementById('edit-ad-interests')?.value || 'Hair care, Ayurveda, Organic products';
+  const interests = document.getElementById('edit-ad-interests')?.value?.trim() || '';
   const behaviors = document.getElementById('edit-ad-behaviors')?.value || 'Engaged Shoppers';
   const audienceExpansion = document.getElementById('edit-ad-audience-expansion')?.checked ?? true;
   const selectedWf = document.querySelector('input[name="smeram-wf-select"]:checked')?.value || 'WF03';
