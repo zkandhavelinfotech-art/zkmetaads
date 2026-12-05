@@ -45,7 +45,7 @@ const metaReconciler = require('./lib/meta-reconciler');
 const metaAdLedger = require('./lib/meta-ad-ledger');
 const suiteEvents = require('./lib/suite-events');
 const { createApiV1Router, renderSwaggerHtml } = require('./lib/api-v1');
-const { createDomainRouter } = require('./lib/domain-router');
+const { createDomainRouter, normalizeBasePath, prefixAppPath } = require('./lib/domain-router');
 const homecareAgency = require('./lib/homecare-agency');
 
 const VERSION = '1.6.0';
@@ -103,24 +103,57 @@ function requireMetaWebhookSignature(req, res, next) {
   return next();
 }
 
-// Helper to serve versioned HTML files (injects ?v=<mtime> on local scripts to prevent caching)
+const buildBasePathShim = (basePath) => {
+  const bpJson = JSON.stringify(basePath || '');
+  return `<script>(function(){var BP=${bpJson};window.__APP_BASE_PATH__=BP;window.appPath=function(u){if(!BP||typeof u!=='string'||!u.startsWith('/')||u.startsWith('//'))return u;if(u===BP||u.indexOf(BP+'/')===0||u.indexOf(BP+'?')===0)return u;return BP+u;};if(!BP)return;var origFetch=window.fetch.bind(window);window.fetch=function(input,init){if(typeof input==='string')return origFetch(window.appPath(input),init);return origFetch(input,init);};var origOpen=window.open.bind(window);window.open=function(u,n,f){return origOpen(typeof u==='string'?window.appPath(u):u,n,f);};document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;var h=a.getAttribute('href');if(h&&h.startsWith('/')&&!h.startsWith('//')&&h.indexOf(BP+'/')!==0&&h!==BP){a.setAttribute('href',window.appPath(h));}},true);if(typeof MutationObserver!=='undefined'){new MutationObserver(function(muts){muts.forEach(function(m){m.addedNodes.forEach(function(n){if(!n||n.nodeType!==1)return;if(n.matches){['a[href^="/"]','img[src^="/"]','video[src^="/"]','source[src^="/"]','form[action^="/"]'].forEach(function(sel){var nodes=n.matches(sel)?[n]:[];if(n.querySelectorAll)nodes=nodes.concat(Array.prototype.slice.call(n.querySelectorAll(sel)));nodes.forEach(function(el){var attr=el.hasAttribute('href')?'href':(el.hasAttribute('action')?'action':'src');var v=el.getAttribute(attr);if(v&&v.startsWith('/')&&!v.startsWith('//')&&v.indexOf(BP+'/')!==0&&v!==BP)el.setAttribute(attr,BP+v);});});}});});}).observe(document.documentElement,{childList:true,subtree:true});}})();</script>`;
+};
+
+// Helper to serve versioned HTML files (injects ?v=<mtime> on local scripts & rewrites subpath assets when APP_BASE_PATH is set)
 const sendVersionedHtml = (filename) => (req, res, next) => {
   const file = path.join(__dirname, 'public', filename);
   fs.readFile(file, 'utf8', (err, html) => {
     if (err) return next();
-    const versioned = html.replace(/src="\/([\w.-]+\.js)"/g, (m, name) => {
+    const bp = req.appBasePath || '';
+    let out = html.replace(/src="\/([\w.-]+\.js)"/g, (m, name) => {
       try {
         return `src="/${name}?v=${fs.statSync(path.join(__dirname, 'public', name)).mtimeMs.toFixed(0)}"`;
       } catch (e) {
         return m;
       }
     });
+    if (bp) {
+      out = out.replace(/(\b(?:href|src|action))="\/(?!\/)/g, `$1="${bp}/`);
+      out = out.replace(/<head([^>]*)>/i, `<head$1>\n  ${buildBasePathShim(bp)}`);
+    } else {
+      out = out.replace(/<head([^>]*)>/i, `<head$1>\n  ${buildBasePathShim('')}`);
+    }
     res.setHeader('Cache-Control', 'no-cache');
-    res.type('html').send(versioned);
+    res.type('html').send(out);
   });
 };
 
-// 0. Multi-Domain & Subdomain Routing (zkmetaads.in, adsapp.zkmetaads.in, adsapi.zkwaconnect.in)
+// 0A. Optional Subfolder / Base-Path Mounting (e.g. https://zkgrowth360.in/zkemtads via APP_BASE_PATH=/zkemtads)
+const CONFIGURED_BASE_PATH = normalizeBasePath(process.env.APP_BASE_PATH || process.env.PASSENGER_BASE_URI || '');
+app.use((req, res, next) => {
+  let bp = CONFIGURED_BASE_PATH || normalizeBasePath(req.get('x-forwarded-prefix') || '');
+  if (!bp && /^\/(zkemtads|zkmetaads)(?:\/|$|\?)/i.test(req.url)) {
+    bp = req.url.match(/^\/(zkemtads|zkmetaads)/i)[0].toLowerCase();
+  }
+  req.appBasePath = bp;
+  if (bp && (req.url === bp || req.url.startsWith(`${bp}/`) || req.url.startsWith(`${bp}?`))) {
+    req.url = req.url.slice(bp.length) || '/';
+  }
+  const origRedirect = res.redirect.bind(res);
+  res.redirect = function patchedRedirect(statusOrUrl, maybeUrl) {
+    if (typeof maybeUrl === 'string') {
+      return origRedirect(statusOrUrl, prefixAppPath(bp, maybeUrl));
+    }
+    return origRedirect(prefixAppPath(bp, statusOrUrl));
+  };
+  next();
+});
+
+// 0B. Multi-Domain & Subdomain Routing (zkgrowth360.in/zkemtads, zkmetaads.in, adsapp.zkmetaads.in, adsapi.zkwaconnect.in)
 app.use(createDomainRouter({ auth }));
 
 // 1. SaaS Marketing Landing Page (Product Owner / SaaS Owner)
@@ -206,7 +239,7 @@ app.post('/api/meta/refresh-token', handle((req) => metalogin.refreshLongLivedTo
 // Official Facebook OAuth Flow
 app.get('/auth/facebook', (req, res) => {
   const appId = process.env.META_APP_ID || '1439741722551615';
-  const redirectUri = `${req.protocol}://${req.get('host')}/auth/facebook/callback`;
+  const redirectUri = `${req.protocol}://${req.get('host')}${prefixAppPath(req.appBasePath, '/auth/facebook/callback')}`;
   const scopes = [
     'ads_management',
     'pages_manage_posts',
@@ -229,7 +262,7 @@ app.get('/auth/facebook/callback', async (req, res) => {
       const axios = require('axios');
       const appId = process.env.META_APP_ID;
       const appSecret = process.env.META_APP_SECRET;
-      const redirectUri = `${req.protocol}://${req.get('host')}/auth/facebook/callback`;
+      const redirectUri = `${req.protocol}://${req.get('host')}${prefixAppPath(req.appBasePath, '/auth/facebook/callback')}`;
       const tokenRes = await axios.get('https://graph.facebook.com/v23.0/oauth/access_token', {
         params: { client_id: appId, client_secret: appSecret, redirect_uri: redirectUri, code }
       });
@@ -247,7 +280,7 @@ app.get('/auth/facebook/callback', async (req, res) => {
 
 // Official Google OAuth Flow
 app.get('/api/google/config', (req, res) => {
-  const redirectUri = `${req.protocol}://${req.get('host')}/auth/google/callback`;
+  const redirectUri = `${req.protocol}://${req.get('host')}${prefixAppPath(req.appBasePath, '/auth/google/callback')}`;
   res.json({
     hasClientId: Boolean(process.env.GOOGLE_CLIENT_ID),
     clientIdPreview: process.env.GOOGLE_CLIENT_ID ? `${process.env.GOOGLE_CLIENT_ID.slice(0, 12)}...apps.googleusercontent.com` : null,
@@ -291,7 +324,7 @@ app.post('/api/google/save-credentials', async (req, res) => {
 app.get('/auth/google', (req, res) => {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const tid = req.query.tenant || 'smeram';
-  const redirectUri = `${req.protocol}://${req.get('host')}/auth/google/callback`;
+  const redirectUri = `${req.protocol}://${req.get('host')}${prefixAppPath(req.appBasePath, '/auth/google/callback')}`;
 
   if (!clientId) {
     return res.send(`<!DOCTYPE html>
@@ -391,7 +424,7 @@ app.get('/auth/google/callback', async (req, res) => {
   if (code && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
     try {
       const axios = require('axios');
-      const redirectUri = `${req.protocol}://${req.get('host')}/auth/google/callback`;
+      const redirectUri = `${req.protocol}://${req.get('host')}${prefixAppPath(req.appBasePath, '/auth/google/callback')}`;
       const tokenRes = await axios.post('https://oauth2.googleapis.com/token', {
         code,
         client_id: process.env.GOOGLE_CLIENT_ID,
@@ -3433,7 +3466,7 @@ app.post('/api/auth/login', handle(async (req, res) => {
     }
     const isSuper = result.user.role === 'SUPERADMIN';
     const targetTenant = result.user.tenantId || 'rta';
-    const redirectUrl = isSuper ? '/superadmin' : `/client/admin?tenant=${targetTenant}`;
+    const redirectUrl = prefixAppPath(req.appBasePath, isSuper ? '/superadmin' : `/client/admin?tenant=${targetTenant}`);
     setSessionCookie(req, res, result.token);
     return {
       success: true,
@@ -3450,35 +3483,35 @@ app.post('/api/auth/login', handle(async (req, res) => {
   if (profile === 'meta_reviewer' || email === 'reviewer@meta.com') {
     const token = auth.signJwt({ id: 99, email: 'reviewer@meta.com', fullName: 'Meta App Reviewer', role: 'CLIENT_ADMIN', tenantId: 'rta' });
     setSessionCookie(req, res, token);
-    return { success: true, token, role: 'client_admin', tenant: 'rta', name: 'Meta App Reviewer', redirectUrl: '/client/admin?tenant=rta&review_mode=1' };
+    return { success: true, token, role: 'client_admin', tenant: 'rta', name: 'Meta App Reviewer', redirectUrl: prefixAppPath(req.appBasePath, '/client/admin?tenant=rta&review_mode=1') };
   }
   if (profile === 'superadmin' || email === 'superadmin@zkengine.io') {
     const token = auth.signJwt({ id: 1, email: 'superadmin@zkengine.io', fullName: 'SaaS Super Admin', role: 'SUPERADMIN', tenantId: null });
     setSessionCookie(req, res, token);
-    return { success: true, token, role: 'superadmin', name: 'SaaS Super Admin', redirectUrl: '/superadmin' };
+    return { success: true, token, role: 'superadmin', name: 'SaaS Super Admin', redirectUrl: prefixAppPath(req.appBasePath, '/superadmin') };
   }
   if (profile === 'rta_admin' || email === 'admin@rta.academy') {
     const token = auth.signJwt({ id: 2, email: 'admin@rta.academy', fullName: 'RTA Administrator', role: 'CLIENT_ADMIN', tenantId: 'rta' });
     setSessionCookie(req, res, token);
-    return { success: true, token, role: 'client_admin', tenant: 'rta', name: 'RTA Administrator', redirectUrl: '/client/admin?tenant=rta' };
+    return { success: true, token, role: 'client_admin', tenant: 'rta', name: 'RTA Administrator', redirectUrl: prefixAppPath(req.appBasePath, '/client/admin?tenant=rta') };
   }
   if (profile === 'smeram_admin' || email === 'admin@smeram.com' || email === 'marketing@smeram.com') {
     const token = auth.signJwt({ id: 4, email: 'admin@smeram.com', fullName: 'Smeram Store Admin', role: 'CLIENT_ADMIN', tenantId: 'smeram' });
     setSessionCookie(req, res, token);
-    return { success: true, token, role: 'client_admin', tenant: 'smeram', name: 'Smeram Store Admin', redirectUrl: '/client/admin?tenant=smeram' };
+    return { success: true, token, role: 'client_admin', tenant: 'smeram', name: 'Smeram Store Admin', redirectUrl: prefixAppPath(req.appBasePath, '/client/admin?tenant=smeram') };
   }
   if (profile === 'talenthire_admin' || email === 'admin@talenthire.io') {
     const token = auth.signJwt({ id: 3, email: 'admin@talenthire.io', fullName: 'TalentHire Administrator', role: 'CLIENT_ADMIN', tenantId: 'talenthire' });
     setSessionCookie(req, res, token);
-    return { success: true, token, role: 'client_admin', tenant: 'talenthire', name: 'TalentHire Administrator', redirectUrl: '/client/admin?tenant=talenthire' };
+    return { success: true, token, role: 'client_admin', tenant: 'talenthire', name: 'TalentHire Administrator', redirectUrl: prefixAppPath(req.appBasePath, '/client/admin?tenant=talenthire') };
   }
   if (profile === 'student' || email === 'student@rta.academy') {
-    return { success: true, token: '', role: 'student', tenant: 'rta', name: 'Student / Lead Portal', redirectUrl: '/client/home' };
+    return { success: true, token: '', role: 'student', tenant: 'rta', name: 'Student / Lead Portal', redirectUrl: prefixAppPath(req.appBasePath, '/client/home') };
   }
 
   const fallbackToken = auth.signJwt({ id: 0, email: email || 'admin@rta.academy', fullName: email || 'Workspace Admin', role: 'CLIENT_ADMIN', tenantId: 'rta' });
   setSessionCookie(req, res, fallbackToken);
-  return { success: true, token: fallbackToken, role: 'client_admin', tenant: 'rta', name: email || 'Workspace Admin', redirectUrl: '/client/admin' };
+  return { success: true, token: fallbackToken, role: 'client_admin', tenant: 'rta', name: email || 'Workspace Admin', redirectUrl: prefixAppPath(req.appBasePath, '/client/admin') };
 }));
 
 // Google Identity Services (GIS) ID Token Verification

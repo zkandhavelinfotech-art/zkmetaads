@@ -1430,7 +1430,7 @@ window.handleAdminLogout = async function() {
     ['jwtToken', 'rtaAdminToken', 'adminToken', 'userRole', 'loginMode', 'tenantId', 'activeTenant'].forEach((k) => localStorage.removeItem(k));
     await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
   } catch (e) {}
-  window.location.href = '/login';
+  window.location.href = window.appPath ? window.appPath('/login') : '/login';
 };
 
 window.openWorkspaceHubModal = async function(opts = {}) {
@@ -1641,7 +1641,7 @@ async function api(path, options = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && !token && !window.location.pathname.includes('/login')) {
-    window.location.href = '/login';
+    window.location.href = window.appPath ? window.appPath('/login') : '/login';
     return;
   }
   if (res.status === 404 && !data.error) {

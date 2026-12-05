@@ -233,7 +233,7 @@
           localStorage.setItem('tenantId', 'rta');
           localStorage.setItem('loginMode', 'customer');
         }
-        window.location.href = '/client/admin?tenant=rta&direct=1';
+        window.location.href = window.appPath ? window.appPath('/client/admin?tenant=rta&direct=1') : '/client/admin?tenant=rta&direct=1';
       } catch (err) {
         errEl.textContent = 'Login failed: ' + err.message;
         errEl.classList.remove('hidden');

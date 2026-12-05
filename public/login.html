@@ -402,7 +402,7 @@
         if (data.role !== 'superadmin' && target.includes('/client/admin') && !target.includes('direct=')) {
           target += (target.includes('?') ? '&' : '?') + 'direct=1';
         }
-        window.location.href = target;
+        window.location.href = (window.appPath ? window.appPath(target) : target);
       } catch (err) {
         errEl.textContent = 'Login failed: ' + err.message;
         errEl.classList.remove('hidden');
@@ -456,7 +456,7 @@
         localStorage.setItem('tenantId', tid);
         localStorage.setItem('activeTenant', tid);
         localStorage.setItem('loginMode', 'customer');
-        window.location.href = `/client/admin?tenant=${tid}&google_auth=success&direct=1`;
+        window.location.href = window.appPath ? window.appPath(`/client/admin?tenant=${tid}&google_auth=success&direct=1`) : `/client/admin?tenant=${tid}&google_auth=success&direct=1`;
       }
     });
 
@@ -563,7 +563,7 @@
         if (data.role !== 'superadmin' && target.includes('/client/admin') && !target.includes('direct=')) {
           target += (target.includes('?') ? '&' : '?') + 'direct=1';
         }
-        window.location.href = target;
+        window.location.href = (window.appPath ? window.appPath(target) : target);
       } catch (err) {
         if (errEl) {
           errEl.textContent = 'Google sign-in error: ' + err.message;
