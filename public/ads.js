@@ -1834,41 +1834,59 @@ function adsRenderWizard() {
             </div>
 
             <!-- Realistic Meta Audience Reach Calculator (India Benchmark) -->
+            ${(() => {
+              const est = estimateMetaAudienceResults({
+                dailyBudget: Number(p.dailyBudget) || 500,
+                objective: ADS.adObjective || p.objective || 'Engagement',
+                gender: p.gender || 'All',
+                ageMin: Number(p.ageMin) || 18,
+                ageMax: Number(p.ageMax) || 65,
+                locations: p.locations || 'India',
+                interests: p.interests || '',
+                audienceExpansion: p.audienceExpansion !== false,
+              });
+              return `
             <div class="bg-gradient-to-br from-emerald-950/40 via-slate-900 to-slate-950 border border-emerald-800/60 rounded-xl p-4 space-y-3 shadow-lg">
               <div class="flex items-center justify-between">
                 <span class="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
                   <i class="fa-solid fa-chart-pie text-emerald-400"></i> Estimated Daily Audience Results
                 </span>
-                <span class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-mono font-bold">Meta India Auction</span>
+                <span class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-mono font-bold">${esc(est.cpmBadge)}</span>
               </div>
 
-              <div class="grid grid-cols-2 gap-3 text-xs">
+              <div class="grid grid-cols-3 gap-2.5 text-xs">
                 <div class="bg-slate-950/80 border border-slate-800 p-2.5 rounded-lg">
-                  <div class="text-[10px] text-slate-400 uppercase font-semibold">Estimated Daily Reach</div>
-                  <div class="text-sm font-extrabold text-white font-mono mt-0.5">${Math.round(((Number(p.dailyBudget) || 1000) / 340) * 450).toLocaleString()} – ${Math.round(((Number(p.dailyBudget) || 1000) / 340) * 1150).toLocaleString()}</div>
+                  <div class="text-[10px] text-slate-400 uppercase font-semibold">Est. Daily Reach</div>
+                  <div class="text-sm font-extrabold text-white font-mono mt-0.5">${est.minReach.toLocaleString()} – ${est.maxReach.toLocaleString()}</div>
                   <div class="text-[9px] text-slate-500">Unique people / day</div>
                 </div>
                 <div class="bg-slate-950/80 border border-slate-800 p-2.5 rounded-lg">
-                  <div class="text-[10px] text-slate-400 uppercase font-semibold">Est. Daily Link Clicks</div>
-                  <div class="text-sm font-extrabold text-sky-400 font-mono mt-0.5">${Math.round((Number(p.dailyBudget) || 1000) * 0.1).toLocaleString()} – ${Math.round((Number(p.dailyBudget) || 1000) * 0.22).toLocaleString()}</div>
-                  <div class="text-[9px] text-slate-500">Avg CPC: ₹5.40 – ₹10.50</div>
+                  <div class="text-[10px] text-slate-400 uppercase font-semibold">Est. Link Clicks</div>
+                  <div class="text-sm font-extrabold text-sky-400 font-mono mt-0.5">${est.minClicks.toLocaleString()} – ${est.maxClicks.toLocaleString()}</div>
+                  <div class="text-[9px] text-slate-500">Avg CPC: ₹${est.avgCpc.toFixed(2)}</div>
+                </div>
+                <div class="bg-slate-950/80 border border-slate-800 p-2.5 rounded-lg">
+                  <div class="text-[10px] text-slate-400 uppercase font-semibold">${esc(est.resultLabel)}</div>
+                  <div class="text-sm font-extrabold text-emerald-400 font-mono mt-0.5">${esc(est.resultText)}</div>
+                  <div class="text-[9px] text-slate-500">${esc(est.resultSub)}</div>
                 </div>
               </div>
 
               <div class="bg-slate-950/60 border border-slate-800/80 rounded-lg p-2.5 text-[11px] space-y-1">
                 <div class="flex items-center justify-between text-slate-400">
-                  <span>Target Audience Size (India):</span>
-                  <span class="text-slate-200 font-mono font-bold">1,79,52,128 people</span>
+                  <span>Est. Target Audience Size:</span>
+                  <span class="text-slate-200 font-mono font-bold">${est.potentialAudienceSize.toLocaleString('en-IN')} people</span>
                 </div>
                 <div class="flex items-center justify-between text-slate-400">
-                  <span>Meta Auction CPM Benchmark:</span><span class="text-emerald-400 font-mono font-bold">₹300 – ₹380 / 1k imp (Sales / Conv)</span>
+                  <span>Meta Auction CPM Benchmark:</span><span class="text-emerald-400 font-mono font-bold">₹${est.effectiveCpm} / 1k imp (${esc(est.objShort)})</span>
                 </div>
                 <div class="flex items-center justify-between text-slate-400">
-                  <span>Advantage+ AI Audience:</span>
-                  <span class="text-sky-300 font-semibold"><i class="fa-solid fa-circle-check text-sky-400 text-[10px]"></i> Active (Lookalike Expanded)</span>
+                  <span>Advantage+ Audience:</span>
+                  <span class="${p.audienceExpansion !== false ? 'text-sky-300' : 'text-slate-400'} font-semibold"><i class="fa-solid ${p.audienceExpansion !== false ? 'fa-circle-check text-sky-400' : 'fa-circle-minus text-slate-500'} text-[10px]"></i> ${p.audienceExpansion !== false ? 'Active (Expanded)' : 'Off (Strict Targeting)'}</span>
                 </div>
               </div>
-            </div>
+            </div>`;
+            })()}
 
             <!-- Platforms -->
             <div>
@@ -7768,29 +7786,33 @@ window.openSmeramEditAdModal = async function(campaignId = null) {
 
             <!-- Realistic Meta India Auction Reach Engine -->
             <div class="bg-gradient-to-br from-emerald-950/40 via-slate-900 to-slate-950 border border-emerald-800/60 rounded-xl p-4 space-y-3 shadow-lg">
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between flex-wrap gap-2">
                 <span class="text-xs font-bold text-emerald-300 flex items-center gap-1.5">
                   <i class="fa-solid fa-chart-pie text-emerald-400"></i> Estimated Daily Audience Results
                 </span>
-                <span id="modal-cpm-badge" class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-mono font-bold">Sales CPM: ₹340 / 1k</span>
+                <span id="modal-cpm-badge" class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-mono font-bold">Sales CPM: ₹320 / 1k</span>
               </div>
 
               <div class="grid grid-cols-3 gap-2 text-xs">
                 <div class="bg-slate-950/80 border border-slate-800 p-2.5 rounded-lg text-center">
                   <div class="text-[9px] text-slate-400 uppercase font-semibold">Daily Reach</div>
-                  <div id="modal-reach-val" class="text-sm font-extrabold text-white font-mono mt-0.5">1,323 – 3,382</div>
-                  <div class="text-[8px] text-slate-500">People / day</div>
+                  <div id="modal-reach-val" class="text-sm font-extrabold text-white font-mono mt-0.5">-</div>
+                  <div id="modal-reach-sub" class="text-[8px] text-slate-500">People / day</div>
                 </div>
                 <div class="bg-slate-950/80 border border-slate-800 p-2.5 rounded-lg text-center">
                   <div class="text-[9px] text-slate-400 uppercase font-semibold">Link Clicks</div>
-                  <div id="modal-clicks-val" class="text-sm font-extrabold text-sky-400 font-mono mt-0.5">35 – 71 clicks</div>
-                  <div class="text-[8px] text-slate-500">Avg CPC: ₹14.00</div>
+                  <div id="modal-clicks-val" class="text-sm font-extrabold text-sky-400 font-mono mt-0.5">-</div>
+                  <div id="modal-clicks-sub" class="text-[8px] text-slate-500">Avg CPC: -</div>
                 </div>
                 <div class="bg-slate-950/80 border border-slate-800 p-2.5 rounded-lg text-center">
-                  <div class="text-[9px] text-slate-400 uppercase font-semibold">Purchases</div>
-                  <div id="modal-conv-val" class="text-sm font-extrabold text-emerald-400 font-mono mt-0.5">&lt; 10 (2 – 5)</div>
-                  <div class="text-[8px] text-slate-500">D2C Purchase Orders</div>
+                  <div id="modal-conv-label" class="text-[9px] text-slate-400 uppercase font-semibold">Purchases</div>
+                  <div id="modal-conv-val" class="text-sm font-extrabold text-emerald-400 font-mono mt-0.5">-</div>
+                  <div id="modal-conv-sub" class="text-[8px] text-slate-500">D2C Purchase Orders</div>
                 </div>
+              </div>
+              <div class="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-slate-800/70">
+                <span id="modal-audience-size">Est. Audience Size: -</span>
+                <span id="modal-duration-summary" class="font-mono text-emerald-300"></span>
               </div>
             </div>
 
@@ -8116,6 +8138,7 @@ window.openSmeramEditAdModal = async function(campaignId = null) {
   modal.classList.remove('hidden');
   if (typeof window.renderModalInterestsDom === 'function') window.renderModalInterestsDom();
   if (typeof window.renderInterestQuickAddDom === 'function') window.renderInterestQuickAddDom();
+  if (typeof window.recalculateModalReach === 'function') window.recalculateModalReach();
   if (typeof renderModalIcebreakerDom === 'function') renderModalIcebreakerDom();
   if (typeof syncPhonePreviewFromForm === 'function') syncPhonePreviewFromForm();
 };
@@ -8152,52 +8175,223 @@ window.setSmeramModalStep = function(stepNum) {
 };
 
 
+function estimateMetaAudienceResults({
+  dailyBudget = 500,
+  objective = 'Sales / Website conversion',
+  gender = 'All',
+  ageMin = 18,
+  ageMax = 65,
+  locations = 'India',
+  interests = '',
+  audienceExpansion = true,
+} = {}) {
+  const budget = Math.max(100, Number(dailyBudget) || 500);
+  const objLower = String(objective || '').toLowerCase();
+
+  let profile = {
+    objShort: 'Sales / Conv',
+    cpmBadgePrefix: 'Sales CPM',
+    baseCpm: 320,
+    ctrMin: 0.013,
+    ctrMax: 0.023,
+    convMin: 0.028,
+    convMax: 0.055,
+    resultLabel: 'Est. Purchases',
+    resultSub: 'D2C Purchase Orders',
+    resultMode: 'clicks',
+  };
+
+  if (objLower.includes('traffic')) {
+    profile = {
+      objShort: 'Traffic',
+      cpmBadgePrefix: 'Traffic CPM',
+      baseCpm: 170,
+      ctrMin: 0.024,
+      ctrMax: 0.042,
+      convMin: 0.68,
+      convMax: 0.82,
+      resultLabel: 'Landing Page Views',
+      resultSub: 'Storefront Visits',
+      resultMode: 'clicks',
+    };
+  } else if (objLower.includes('lead')) {
+    profile = {
+      objShort: 'Leads',
+      cpmBadgePrefix: 'Leads CPM',
+      baseCpm: 280,
+      ctrMin: 0.015,
+      ctrMax: 0.026,
+      convMin: 0.12,
+      convMax: 0.22,
+      resultLabel: 'Est. Leads',
+      resultSub: 'Qualified Form / WA Leads',
+      resultMode: 'clicks',
+    };
+  } else if (objLower.includes('aware')) {
+    profile = {
+      objShort: 'Awareness',
+      cpmBadgePrefix: 'Awareness CPM',
+      baseCpm: 95,
+      ctrMin: 0.009,
+      ctrMax: 0.017,
+      convMin: 0.10,
+      convMax: 0.16,
+      resultLabel: 'Ad Recall Lift',
+      resultSub: 'Estimated Brand Recall',
+      resultMode: 'reach',
+    };
+  } else if (objLower.includes('app')) {
+    profile = {
+      objShort: 'App Promotion',
+      cpmBadgePrefix: 'App CPM',
+      baseCpm: 240,
+      ctrMin: 0.018,
+      ctrMax: 0.030,
+      convMin: 0.15,
+      convMax: 0.28,
+      resultLabel: 'Est. Installs',
+      resultSub: 'Mobile App Installs',
+      resultMode: 'clicks',
+    };
+  } else if (objLower.includes('engag') || objLower.includes('whatsapp') || objLower.includes('message')) {
+    profile = {
+      objShort: 'Engagement / CTWA',
+      cpmBadgePrefix: 'Engagement CPM',
+      baseCpm: 225,
+      ctrMin: 0.018,
+      ctrMax: 0.032,
+      convMin: 0.28,
+      convMax: 0.44,
+      resultLabel: 'WhatsApp Chats',
+      resultSub: 'Messaging Conversations',
+      resultMode: 'clicks',
+    };
+  }
+
+  // Audience pool & auction competition adjustment
+  const gNorm = String(gender || 'All').toLowerCase();
+  const genderRatio = gNorm === 'women' ? 0.46 : (gNorm === 'men' ? 0.54 : 1.0);
+  const aMin = Math.max(18, Math.min(65, Number(ageMin) || 18));
+  const aMax = Math.max(aMin, Math.min(65, Number(ageMax) || 65));
+  const ageSpan = Math.max(1, aMax - aMin);
+  const ageRatio = Math.min(1, Math.max(0.08, ageSpan / 47));
+
+  const locLower = String(locations || '').toLowerCase();
+  const locRatio = (!locLower || locLower.includes('pan-india') || locLower === 'india' || locLower.includes('india (')) ? 1.0 : 0.22;
+
+  const interestCount = String(interests || '').split(',').map((s) => s.trim()).filter(Boolean).length;
+  const interestRatio = interestCount === 0 ? 1.0 : Math.min(0.85, 0.20 + (interestCount * 0.08));
+  const expansionFactor = audienceExpansion ? 1.25 : 1.0;
+
+  // Base Meta India active reachable pool ~32 Crore (320M)
+  const potentialAudienceSize = Math.max(25000, Math.round(320000000 * genderRatio * ageRatio * locRatio * interestRatio * expansionFactor));
+
+  // Tighter targeting raises auction CPM slightly; Advantage+ expansion relaxes it slightly
+  let cpmMultiplier = 1.0;
+  if (genderRatio < 1) cpmMultiplier += 0.05;
+  if (ageSpan < 16) cpmMultiplier += 0.06;
+  if (locRatio < 1) cpmMultiplier += 0.07;
+  if (interestCount > 0 && interestCount <= 2) cpmMultiplier += 0.06;
+  cpmMultiplier *= audienceExpansion ? 0.94 : 1.04;
+
+  const effectiveCpm = Math.max(65, Math.round(profile.baseCpm * cpmMultiplier));
+  const dailyImpressions = (budget / effectiveCpm) * 1000;
+
+  // Frequency ~1.12x to 1.35x -> unique daily reach capped by potential audience size
+  const minReach = Math.min(potentialAudienceSize, Math.max(1, Math.round(dailyImpressions * 0.72)));
+  const maxReach = Math.min(potentialAudienceSize, Math.max(minReach, Math.round(dailyImpressions * 0.90)));
+
+  const minClicks = Math.max(1, Math.round(dailyImpressions * profile.ctrMin));
+  const maxClicks = Math.max(minClicks, Math.round(dailyImpressions * profile.ctrMax));
+  const avgClicks = (minClicks + maxClicks) / 2;
+  const avgCpc = avgClicks > 0 ? (budget / avgClicks) : 0;
+
+  const baseForResultMin = profile.resultMode === 'reach' ? minReach : minClicks;
+  const baseForResultMax = profile.resultMode === 'reach' ? maxReach : maxClicks;
+  const minRes = Math.max(0, Math.round(baseForResultMin * profile.convMin));
+  const maxRes = Math.max(minRes, Math.round(baseForResultMax * profile.convMax));
+
+  let resultText = `${minRes.toLocaleString()} – ${maxRes.toLocaleString()}`;
+  if (maxRes === 0) {
+    resultText = '< 1 (Low budget)';
+  } else if (minRes === 0 && maxRes > 0) {
+    resultText = `< ${maxRes + 1} (0 – ${maxRes})`;
+  } else if (minRes === maxRes) {
+    resultText = `~${minRes.toLocaleString()}`;
+  }
+
+  return {
+    budget,
+    objShort: profile.objShort,
+    cpmBadge: `${profile.cpmBadgePrefix}: ₹${effectiveCpm} / 1k`,
+    effectiveCpm,
+    dailyImpressions: Math.round(dailyImpressions),
+    minReach,
+    maxReach,
+    minClicks,
+    maxClicks,
+    avgCpc,
+    resultLabel: profile.resultLabel,
+    resultSub: profile.resultSub,
+    minRes,
+    maxRes,
+    resultText,
+    potentialAudienceSize,
+  };
+}
+if (typeof window !== 'undefined') window.estimateMetaAudienceResults = estimateMetaAudienceResults;
+
 window.recalculateModalReach = function() {
-  const budget = Number(document.getElementById('edit-ad-budget')?.value) || 999.99;
+  const budget = Number(document.getElementById('edit-ad-budget')?.value) || 500;
   const obj = document.getElementById('edit-ad-objective')?.value || 'Sales / Website conversion';
   const gender = document.getElementById('edit-ad-gender')?.value || 'All';
   const ageMin = Number(document.getElementById('edit-ad-age-min')?.value) || 18;
   const ageMax = Number(document.getElementById('edit-ad-age-max')?.value) || 65;
+  const locations = document.getElementById('edit-ad-locations')?.value || 'India';
+  const interests = document.getElementById('edit-ad-interests')?.value || '';
+  const expEl = document.getElementById('edit-ad-audience-expansion');
+  const audienceExpansion = expEl ? Boolean(expEl.checked) : true;
 
-  const isSales = obj.includes('Sales') || obj.includes('conversion');
-  const isTraffic = obj.includes('Traffic');
-
-  const cpm = isSales ? 340 : (isTraffic ? 180 : 230);
-  const dailyImpressions = Math.round((budget / cpm) * 1000);
-
-  // Demographics targeting factor
-  const genderFactor = gender === 'Women' ? 0.52 : (gender === 'Men' ? 0.48 : 1.0);
-  const span = Math.max(5, Math.min(47, ageMax - ageMin));
-  const ageFactor = 0.35 + (0.65 * (span / 47));
-  const targetFactor = genderFactor * ageFactor;
-
-  const minReach = Math.round((isSales ? (dailyImpressions * 0.45) : (dailyImpressions * 0.55)) * Math.max(0.35, targetFactor));
-  const maxReach = Math.round((isSales ? (dailyImpressions * 1.15) : (dailyImpressions * 1.10)) * Math.max(0.35, targetFactor));
+  const est = estimateMetaAudienceResults({
+    dailyBudget: budget,
+    objective: obj,
+    gender,
+    ageMin,
+    ageMax,
+    locations,
+    interests,
+    audienceExpansion,
+  });
 
   const reachEl = document.getElementById('modal-reach-val');
-  if (reachEl) reachEl.textContent = minReach.toLocaleString() + ' – ' + maxReach.toLocaleString();
-
-  const convEl = document.getElementById('modal-conv-val');
-  if (convEl) convEl.textContent = isSales ? '< 10 (2 – 5)' : (isTraffic ? 'Link Clicks' : '15 – 35 DMs');
+  if (reachEl) reachEl.textContent = `${est.minReach.toLocaleString()} – ${est.maxReach.toLocaleString()}`;
 
   const clicksEl = document.getElementById('modal-clicks-val');
-  if (clicksEl) {
-    const minC = isSales ? Math.round(dailyImpressions * 0.012) : Math.round(dailyImpressions * 0.025);
-    const maxC = isSales ? Math.round(dailyImpressions * 0.024) : Math.round(dailyImpressions * 0.045);
-    clicksEl.textContent = minC + ' – ' + maxC + ' clicks';
-  }
+  if (clicksEl) clicksEl.textContent = `${est.minClicks.toLocaleString()} – ${est.maxClicks.toLocaleString()} clicks`;
+  const clicksSub = document.getElementById('modal-clicks-sub');
+  if (clicksSub) clicksSub.textContent = `Avg CPC: ₹${est.avgCpc.toFixed(2)}`;
+
+  const convLabel = document.getElementById('modal-conv-label');
+  if (convLabel) convLabel.textContent = est.resultLabel;
+  const convEl = document.getElementById('modal-conv-val');
+  if (convEl) convEl.textContent = est.resultText;
+  const convSub = document.getElementById('modal-conv-sub');
+  if (convSub) convSub.textContent = est.resultSub;
 
   const badge = document.getElementById('modal-cpm-badge');
-  if (badge) badge.textContent = (isSales ? 'Sales CPM: ₹' : 'Traffic CPM: ₹') + cpm + ' / 1k';
+  if (badge) badge.textContent = est.cpmBadge;
+
+  const audSizeEl = document.getElementById('modal-audience-size');
+  if (audSizeEl) audSizeEl.textContent = `Est. Audience Size: ${est.potentialAudienceSize.toLocaleString('en-IN')} people`;
 
   // Planned spend summary based on duration
   const durationVal = document.getElementById('edit-ad-duration')?.value || '1';
   const durationDays = durationVal === 'continuous' ? 1 : (Number(durationVal) || 1);
-  const totalPlanned = budget * durationDays;
+  const totalPlanned = est.budget * durationDays;
   const summaryEl = document.getElementById('modal-duration-summary');
   if (summaryEl) {
     summaryEl.textContent = durationVal === 'continuous'
-      ? `Planned Spend: ₹${budget.toFixed(2)}/day (Continuous)`
+      ? `Planned Spend: ₹${est.budget.toFixed(2)}/day (Continuous)`
       : `Planned Spend: ₹${totalPlanned.toFixed(2)} (${durationDays} day${durationDays === 1 ? '' : 's'})`;
   }
 };
