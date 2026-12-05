@@ -3727,7 +3727,9 @@ async function openCampaignAdModal(campToEdit = null) {
         <div>
           <label class="block text-xs text-slate-300 font-medium mb-1">Duration (Days)</label>
           <input type="number" id="camp-modal-duration" value="${camp.durationDays || 7}" min="1" max="90" required class="${ADS_INPUT} text-xs font-mono" />
-          <p class="text-[11px] text-slate-500 mt-0.5">Recommended 7-14 days per test.</p>
+          <div class="flex items-center gap-1 mt-1 text-[10px]">
+            ${[1, 2, 3, 7, 14].map((d) => `<button type="button" onclick="const el=document.getElementById('camp-modal-duration');if(el)el.value='${d}';" class="px-1.5 py-0.5 bg-slate-900 hover:bg-slate-800 text-slate-300 rounded border border-slate-800 transition">${d}d</button>`).join('')}
+          </div>
         </div>
 
         <div class="sm:col-span-2">
@@ -7943,15 +7945,17 @@ window.openSmeramEditAdModal = async function(campaignId = null) {
                 <div class="flex items-center gap-2">
                   <select id="edit-ad-duration" class="${ADS_INPUT} text-xs font-semibold text-white" onchange="recalculateModalReach()">
                     <option value="1" ${(String(currentDuration) === '1' || currentDuration === '1 Day') ? 'selected' : ''}>1 Day (Daily Test / Quick Run)</option>
-                    <option value="3" ${String(currentDuration) === '3' ? 'selected' : ''}>3 Days (Weekend Sprint)</option>
-                    <option value="7" ${String(currentDuration) === '7' ? 'selected' : ''}>7 Days (Weekly Learning Phase)</option>
-                    <option value="14" ${String(currentDuration) === '14' ? 'selected' : ''}>14 Days (Standard Scaling)</option>
-                    <option value="30" ${String(currentDuration) === '30' ? 'selected' : ''}>30 Days (Monthly Campaign)</option>
+                    <option value="2" ${(String(currentDuration) === '2' || currentDuration === '2 Days') ? 'selected' : ''}>2 Days (2-Day Quick Run)</option>
+                    <option value="3" ${(String(currentDuration) === '3' || currentDuration === '3 Days') ? 'selected' : ''}>3 Days (Weekend Sprint)</option>
+                    <option value="7" ${(String(currentDuration) === '7' || currentDuration === '7 Days') ? 'selected' : ''}>7 Days (Weekly Learning Phase)</option>
+                    <option value="14" ${(String(currentDuration) === '14' || currentDuration === '14 Days') ? 'selected' : ''}>14 Days (Standard Scaling)</option>
+                    <option value="30" ${(String(currentDuration) === '30' || currentDuration === '30 Days') ? 'selected' : ''}>30 Days (Monthly Campaign)</option>
                     <option value="continuous" ${String(currentDuration).toLowerCase().includes('continuous') ? 'selected' : ''}>Continuous (Ongoing until paused)</option>
                   </select>
                 </div>
-                <div class="flex items-center gap-1 mt-1 text-[9px]">
+                <div class="flex items-center gap-1 mt-1 text-[9px] flex-wrap">
                   <button type="button" onclick="setSmeramDurationPreset(1)" class="px-1.5 py-0.5 bg-slate-900 hover:bg-slate-800 text-[9px] text-slate-400 hover:text-slate-200 rounded border border-slate-800 transition">1 Day</button>
+                  <button type="button" onclick="setSmeramDurationPreset(2)" class="px-1.5 py-0.5 bg-slate-900 hover:bg-slate-800 text-[9px] text-slate-400 hover:text-slate-200 rounded border border-slate-800 transition">2 Days</button>
                   <button type="button" onclick="setSmeramDurationPreset(3)" class="px-1.5 py-0.5 bg-slate-900 hover:bg-slate-800 text-[9px] text-slate-400 hover:text-slate-200 rounded border border-slate-800 transition">3 Days</button>
                   <button type="button" onclick="setSmeramDurationPreset(7)" class="px-1.5 py-0.5 bg-slate-900 hover:bg-slate-800 text-[9px] text-slate-400 hover:text-slate-200 rounded border border-slate-800 transition">7 Days</button>
                   <button type="button" onclick="setSmeramDurationPreset('continuous')" class="px-1.5 py-0.5 bg-slate-900 hover:bg-slate-800 text-[9px] text-slate-400 hover:text-slate-200 rounded border border-slate-800 transition">Continuous</button>
@@ -8087,7 +8091,7 @@ window.openSmeramEditAdModal = async function(campaignId = null) {
               </div>
               <div class="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-slate-800/70">
                 <span id="modal-audience-size">Est. Audience Size: -</span>
-                <span id="modal-duration-summary" class="font-mono text-emerald-300"></span>
+                <span id="modal-reach-duration-summary" class="font-mono text-emerald-300"></span>
               </div>
             </div>
 
@@ -8663,12 +8667,13 @@ window.recalculateModalReach = function() {
   const durationVal = document.getElementById('edit-ad-duration')?.value || '1';
   const durationDays = durationVal === 'continuous' ? 1 : (Number(durationVal) || 1);
   const totalPlanned = est.budget * durationDays;
+  const summaryText = durationVal === 'continuous'
+    ? `Planned Spend: ₹${est.budget.toFixed(2)}/day (Continuous)`
+    : `Planned Spend: ₹${totalPlanned.toFixed(2)} (${durationDays} day${durationDays === 1 ? '' : 's'})`;
   const summaryEl = document.getElementById('modal-duration-summary');
-  if (summaryEl) {
-    summaryEl.textContent = durationVal === 'continuous'
-      ? `Planned Spend: ₹${est.budget.toFixed(2)}/day (Continuous)`
-      : `Planned Spend: ₹${totalPlanned.toFixed(2)} (${durationDays} day${durationDays === 1 ? '' : 's'})`;
-  }
+  if (summaryEl) summaryEl.textContent = summaryText;
+  const reachSummaryEl = document.getElementById('modal-reach-duration-summary');
+  if (reachSummaryEl) reachSummaryEl.textContent = summaryText;
 };
 
 window.setSmeramDurationPreset = function(dur) {
