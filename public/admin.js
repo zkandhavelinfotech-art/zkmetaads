@@ -82,14 +82,17 @@ window.renderMetaAccountProfile = async function(tenantId) {
   }
 
   // 2. Meta Profile Identity (Dynamic)
-  const isMetaConn = metaData ? (metaData.isConnected !== false && metaData.connected !== false) : true;
-  const mUserName = (metaData && metaData.userName) || (isSm ? 'Smeram Industries' : 'Recruitment Training Academy');
-  const mUid = (metaData && metaData.userId) || (isSm ? '1668276348359388' : 'BM_4410294101');
+  const isHomecare = (tid === 'muruga-homecare' || tid === 'sai-mangala-homecare');
+  const hcName = tid === 'sai-mangala-homecare' ? 'Sai Mangala Homecare Service' : 'Muruga Homecare Service';
+  const hcHandle = tid === 'sai-mangala-homecare' ? '@saimangala_homecare' : '@muruga_homecare';
+  const isMetaConn = metaData ? (metaData.isConnected !== false && metaData.connected !== false) : !isHomecare;
+  const mUserName = (metaData && metaData.userName) || (isSm ? 'Smeram Industries' : isHomecare ? hcName : 'Recruitment Training Academy');
+  const mUid = (metaData && metaData.userId) || (isSm ? '1668276348359388' : isHomecare ? tid : 'BM_4410294101');
   const mRoleText = (!isMetaConn)
     ? 'Session Disconnected • Click Re-Authorize or Connect via Meta OAuth / Access Token'
     : ((metaData && metaData.businessManagerId)
       ? `Meta Business Portfolio • ${metaData.businessManagerId}`
-      : (isSm ? 'Meta Business Portfolio • Smeram Naturals D2C' : 'RTA Recruitment Funnel Suite'));
+      : (isSm ? 'Meta Business Portfolio • Smeram Naturals D2C' : isHomecare ? `Homecare Agency Workspace • ${hcName}` : 'RTA Recruitment Funnel Suite'));
 
   const mStatusBadge = $('#meta-panel-user-status');
   if (mStatusBadge) {
@@ -118,13 +121,13 @@ window.renderMetaAccountProfile = async function(tenantId) {
 
   // 3. Facebook Page & Instagram Linking Status (Dynamic)
   const activePage = (metaData?.pages || []).find(p => String(p.id) === String(metaData?.selectedPageId)) || metaData?.pages?.[0] || {
-    id: isSm ? '1439741722551615' : '109283746592019',
-    name: isSm ? 'Smeram Naturals' : 'Recruitment Training Academy',
-    instagramHandle: isSm ? '@smeram_naturals' : '@rta_academy',
-    instagramLinked: true
+    id: isSm ? '1439741722551615' : isHomecare ? tid : '109283746592019',
+    name: isSm ? 'Smeram Naturals' : isHomecare ? hcName : 'Recruitment Training Academy',
+    instagramHandle: isSm ? '@smeram_naturals' : isHomecare ? hcHandle : '@rta_academy',
+    instagramLinked: !isHomecare
   };
 
-  const igHandle = activePage.instagramHandle || (isSm ? '@smeram_naturals' : '@rta_academy');
+  const igHandle = activePage.instagramHandle || (isSm ? '@smeram_naturals' : isHomecare ? hcHandle : '@rta_academy');
   const isIgLinked = activePage.instagramLinked !== false;
 
   const fbPageDisplay = $('#fb-page-display-name');
@@ -1076,11 +1079,41 @@ const TENANT_PROFILES = {
     typeIcon: 'fa-brands fa-whatsapp text-emerald-400',
     logo: '/img/rta-logo.png',
     waStatusText: 'Active',
+  },
+  'muruga-homecare': {
+    id: 'muruga-homecare',
+    name: 'Muruga Homecare Service',
+    subtitle: 'Professional (No Charge)',
+    type: 'META_ADS_WHATSAPP',
+    typeLabel: 'Homecare + WA',
+    typeClass: 'bg-teal-950 text-teal-300 border-teal-800',
+    typeIcon: 'fa-solid fa-house-medical text-teal-400',
+    logo: '/img/rta-logo.png',
+    website: 'https://murugahomecare.com',
+    waStatusText: 'Homecare Intake',
+  },
+  'sai-mangala-homecare': {
+    id: 'sai-mangala-homecare',
+    name: 'Sai Mangala Homecare Service',
+    subtitle: 'Professional (No Charge)',
+    type: 'META_ADS_WHATSAPP',
+    typeLabel: 'Homecare + WA',
+    typeClass: 'bg-teal-950 text-teal-300 border-teal-800',
+    typeIcon: 'fa-solid fa-house-medical text-teal-400',
+    logo: '/img/rta-logo.png',
+    website: 'https://saimangalahomecare.com',
+    waStatusText: 'Homecare Intake',
   }
 };
 
+function isHomecareTenant(tid) {
+  const clean = String(tid || '').toLowerCase();
+  return clean === 'muruga-homecare' || clean === 'sai-mangala-homecare';
+}
+
 function applyTenantProfileToUI(tenantId) {
   const tid = (tenantId || currentTenant || 'smeram').toLowerCase();
+  const isHomecare = isHomecareTenant(tid);
   currentTenant = tid;
   window.currentTenant = tid;
   try {
@@ -1088,11 +1121,12 @@ function applyTenantProfileToUI(tenantId) {
     localStorage.setItem('activeTenant', tid);
   } catch (e) {}
 
+  const defaultTenantStream = (tid === 'smeram') ? 'HAIR_OIL_AI_VIDEO' : (isHomecare ? 'HOME_CARE' : 'FRESHER');
   if (typeof ADS !== 'undefined') {
-    ADS.stream = (tid === 'smeram') ? 'HAIR_OIL' : 'FRESHER';
+    ADS.stream = defaultTenantStream;
   }
   if (typeof CREATIVE_STATE !== 'undefined') {
-    CREATIVE_STATE.stream = (tid === 'smeram') ? 'HAIR_OIL' : 'FRESHER';
+    CREATIVE_STATE.stream = defaultTenantStream;
   }
   if (typeof syncTenantPopoverBilling === 'function') {
     syncTenantPopoverBilling(tid);
@@ -1150,13 +1184,14 @@ function applyTenantProfileToUI(tenantId) {
   }
 
   // Tenant-specific sidebar group isolation
-  const isMetaOnly = (profile.type === 'META_ADS_ONLY' || tenantId === 'smeram');
+  const isMetaOnly = (profile.type === 'META_ADS_ONLY' || tid === 'smeram');
   const waGroup = $('#sidebar-group-wa');
   const crmGroup = $('#sidebar-group-crm');
   const webGroup = $('#sidebar-group-webinars');
   const autoGroup = $('#sidebar-group-automation');
   const d2cGroup = $('#sidebar-group-smeram-d2c');
   const goLiveBtn = $('#nav-tab-golive');
+  const wfLabel = $('#sidebar-workflows-label');
 
   if (isMetaOnly) {
     if (waGroup) waGroup.classList.add('hidden');
@@ -1165,6 +1200,14 @@ function applyTenantProfileToUI(tenantId) {
     if (autoGroup) autoGroup.classList.add('hidden');
     if (d2cGroup) d2cGroup.classList.remove('hidden');
     if (goLiveBtn) goLiveBtn.classList.add('hidden'); // Go-Live Audit & API Campaign Test is RTA ONLY
+  } else if (isHomecare) {
+    if (waGroup) waGroup.classList.remove('hidden');
+    if (crmGroup) crmGroup.classList.remove('hidden');
+    if (webGroup) webGroup.classList.add('hidden');
+    if (autoGroup) autoGroup.classList.remove('hidden');
+    if (d2cGroup) d2cGroup.classList.add('hidden');
+    if (goLiveBtn) goLiveBtn.classList.add('hidden');
+    if (wfLabel) wfLabel.textContent = 'Homecare Flows (HC01-06)';
   } else {
     if (waGroup) waGroup.classList.remove('hidden');
     if (crmGroup) crmGroup.classList.remove('hidden');
@@ -1172,9 +1215,10 @@ function applyTenantProfileToUI(tenantId) {
     if (autoGroup) autoGroup.classList.remove('hidden');
     if (d2cGroup) d2cGroup.classList.add('hidden');
     if (goLiveBtn) goLiveBtn.classList.remove('hidden');
+    if (wfLabel) wfLabel.textContent = 'Workflows (WF01-20)';
   }
 
-  // Toggle Overview Panels (Smeram D2C vs RTA Omnichannel Funnel)
+  // Toggle Overview Panels (Smeram D2C vs RTA / Homecare)
   const rtaFunnel = $('#overview-rta-funnel');
   const smeramD2C = $('#overview-smeram-d2c');
   if (isMetaOnly) {
@@ -1194,6 +1238,10 @@ function applyTenantProfileToUI(tenantId) {
       portalLink.href = 'https://smeram-naturals.in/';
       portalText.textContent = 'Storefront (Web)';
       if (portalIcon) portalIcon.className = 'fa-solid fa-store text-pink-400 text-xs';
+    } else if (isHomecare) {
+      portalLink.href = profile.website || 'https://murugahomecare.com';
+      portalText.textContent = 'Agency Website';
+      if (portalIcon) portalIcon.className = 'fa-solid fa-house-medical text-teal-400 text-xs';
     } else {
       portalLink.href = '/client/home';
       portalText.textContent = 'Student Portal';
@@ -1201,12 +1249,12 @@ function applyTenantProfileToUI(tenantId) {
     }
   }
 
-  // Update Contacts badge
+  // Update Contacts badge (strictly isolated — never show RTA's 591 for Smeram or Homecare)
   const contactsBadge = $('#sidebar-contacts-count');
   if (contactsBadge) {
-    if (isMetaOnly) {
-      contactsBadge.textContent = '0';
-      contactsBadge.classList.add('opacity-40');
+    if (isMetaOnly || isHomecare) {
+      contactsBadge.textContent = isHomecare ? 'HC' : '0';
+      contactsBadge.classList.toggle('opacity-40', isMetaOnly);
     } else {
       contactsBadge.textContent = '591';
       contactsBadge.classList.remove('opacity-40');
@@ -1224,6 +1272,9 @@ function applyTenantProfileToUI(tenantId) {
   if (isMetaOnly && typeof activeTab !== 'undefined' && rtaOnlyTabs.includes(activeTab)) {
     if (typeof showTab === 'function') showTab('catalog');
   }
+  if (isHomecare && typeof activeTab !== 'undefined' && ['golive', 'webinars', 'catalog'].includes(activeTab)) {
+    if (typeof showTab === 'function') showTab('overview');
+  }
   // Auto-switch to overview if on catalog while in RTA
   if (!isMetaOnly && typeof activeTab !== 'undefined' && activeTab === 'catalog') {
     if (typeof showTab === 'function') showTab('overview');
@@ -1231,10 +1282,10 @@ function applyTenantProfileToUI(tenantId) {
 
   // Synchronize billing, creatives & campaigns for the active tenant
   if (typeof CREATIVE_STATE !== 'undefined') {
-    CREATIVE_STATE.stream = isMetaOnly ? 'HAIR_OIL_AI_VIDEO' : 'FRESHER';
+    CREATIVE_STATE.stream = defaultTenantStream;
   }
   if (typeof ADS !== 'undefined') {
-    ADS.stream = isMetaOnly ? 'HAIR_OIL_AI_VIDEO' : 'FRESHER';
+    ADS.stream = defaultTenantStream;
   }
   if (typeof syncTenantPopoverBilling === 'function') {
     syncTenantPopoverBilling(tid);
@@ -1257,12 +1308,17 @@ window.switchWorkspaceTenant = function(newTenant) {
     localStorage.setItem('activeTenant', tid);
   } catch (e) {}
 
+  const resetStream = (tid === 'smeram') ? 'HAIR_OIL_AI_VIDEO' : (isHomecareTenant(tid) ? 'HOME_CARE' : 'FRESHER');
   if (typeof CREATIVE_STATE !== 'undefined') {
-    CREATIVE_STATE.stream = (tid === 'smeram') ? 'HAIR_OIL_AI_VIDEO' : 'FRESHER';
+    CREATIVE_STATE.stream = resetStream;
   }
   if (typeof ADS !== 'undefined') {
-    ADS.stream = (tid === 'smeram') ? 'HAIR_OIL_AI_VIDEO' : 'FRESHER';
+    ADS.stream = resetStream;
     ADS.plans = null; // force reload plans for the selected tenant
+  }
+  if (typeof ED !== 'undefined') {
+    ED.data = null;
+    ED.s = null;
   }
 
   applyTenantProfileToUI(tid);
@@ -1346,6 +1402,10 @@ if ($('#save-token')) {
 }
 
 async function api(path, options = {}) {
+  let targetPath = path;
+  if (String(targetPath).startsWith('/api/admin') && !/[?&]tenant=/.test(targetPath) && currentTenant) {
+    targetPath += (targetPath.includes('?') ? '&' : '?') + 'tenant=' + encodeURIComponent(currentTenant);
+  }
   const headers = {
     'Content-Type': 'application/json',
     'x-admin-token': token,
@@ -1353,7 +1413,7 @@ async function api(path, options = {}) {
     'x-tenant-id': currentTenant,
     ...(options.headers || {})
   };
-  const res = await fetch(path, {
+  const res = await fetch(targetPath, {
     ...options,
     headers,
     body: options.body
@@ -1524,15 +1584,52 @@ document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => showTa
 
 async function loadOverview() {
   const isSmeram = (currentTenant === 'smeram');
+  const isHomecare = isHomecareTenant(currentTenant);
   const rtaFunnel = $('#overview-rta-funnel');
   const smeramD2C = $('#overview-smeram-d2c');
   if (isSmeram) {
     if (rtaFunnel) rtaFunnel.classList.add('hidden');
     if (smeramD2C) smeramD2C.classList.remove('hidden');
-  } else {
-    if (rtaFunnel) rtaFunnel.classList.remove('hidden');
-    if (smeramD2C) smeramD2C.classList.add('hidden');
+    return;
   }
+  if (rtaFunnel) rtaFunnel.classList.remove('hidden');
+  if (smeramD2C) smeramD2C.classList.add('hidden');
+
+  if (isHomecare) {
+    const [r, hc] = await Promise.all([
+      api(`/api/admin/report?tenant=${encodeURIComponent(currentTenant)}`),
+      api(`/api/v1/homecare/leads?tenantId=${encodeURIComponent(currentTenant)}`).catch(() => ({ items: [] })),
+    ]);
+    const items = hc.items || [];
+    const serviceReqs = items.filter((x) => x.kind === 'SERVICE_REQUEST');
+    const jobSeekers = items.filter((x) => x.kind === 'JOB_SEEKER');
+    const pendingVerify = jobSeekers.filter((x) => x.verificationStatus === 'Pending').length;
+    const totalLeads = (r.totals?.leads || 0) + items.length;
+    const tiles = [
+      ['Total Leads', totalLeads],
+      ['Service Enquiries', serviceReqs.length],
+      ['Job Seekers', jobSeekers.length],
+      ['Pending Verification', pendingVerify],
+      ['Active Categories', '6 Services'],
+      ['Billing Plan', 'Pro (No Charge)'],
+    ];
+    $('#kpis').innerHTML = tiles
+      .map(([label, v]) => `<div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-400">${label}</div><div class="text-2xl font-bold text-white mt-1">${esc(v)}</div></div>`)
+      .join('');
+    $('#funnel-head').innerHTML = '<th>Homecare Workstream</th><th>Service Scope</th><th>Total Records</th><th>Consent Policy</th>';
+    $('#funnel-body').innerHTML = [
+      ['HOME_CARE', 'Cook, Baby Care, Maid', serviceReqs.filter((x) => !['elderly_care', 'home_nursing', 'physiotherapy'].includes(x.serviceType)).length, 'Service Permission Required'],
+      ['HOME_NURSING', 'Elderly Care, Home Nursing, Physiotherapy (Part-Time)', serviceReqs.filter((x) => ['elderly_care', 'home_nursing', 'physiotherapy'].includes(x.serviceType)).length, 'Clinical Privacy Shield Active'],
+      ['JOB_SEEKER', 'Caregiver & Nurse Hiring', jobSeekers.length, '48h Private Doc Verification'],
+    ]
+      .map(([code, scope, count, policy]) => `<tr><td class="font-mono text-xs text-teal-300 font-bold">${code}</td><td class="text-xs text-slate-200">${scope}</td><td class="font-semibold text-white">${count}</td><td class="text-xs text-emerald-300">${policy}</td></tr>`)
+      .join('');
+    $('#msg-stats').innerHTML = `<span class="text-xs text-slate-400">Homecare workflows (HC-01 to HC-06) active for <strong class="text-white">${esc(TENANT_PROFILES[currentTenant]?.name || currentTenant)}</strong>.</span>`;
+    setHandoffCount(r.totals?.pendingHandoffs || 0);
+    loadAiSensySummary();
+    return;
+  }
+
   const r = await api(`/api/admin/report?tenant=${encodeURIComponent(currentTenant)}`);
   const t = r.totals;
   const conv = t.leads ? ((t.enrollments / t.leads) * 100).toFixed(1) + '%' : '-';
@@ -3029,9 +3126,12 @@ async function loadZKWAConnect(fresh = false) {
     }
 
     const p = z.project || {};
+    const fallbackPhone = isHomecareTenant(currentTenant)
+      ? (currentTenant === 'sai-mangala-homecare' ? '917358120119' : '918925677119')
+      : (currentTenant === 'smeram' ? '918072970549' : '917795783535');
     const tiles = [
-      ['Workspace / Project', p.name || 'ZKWAConnect Live'],
-      ['WhatsApp Number', '+' + (p.wa_number || '917795783535')],
+      ['Workspace / Project', p.name || (TENANT_PROFILES[currentTenant]?.name || 'ZKWAConnect Live')],
+      ['WhatsApp Number', '+' + (p.wa_number || fallbackPhone)],
       ['Plan / Tier', p.active_plan || 'Enterprise Direct Meta'],
       ['Account Status', p.status || 'ACTIVE'],
       ['Sending Mode', z.sending || 'LIVE'],
@@ -3044,11 +3144,14 @@ async function loadZKWAConnect(fresh = false) {
     }
 
     if ($('#zkwa-ready')) {
-      const coreR = z.report?.coreReady ?? 22;
-      const coreT = z.report?.coreTotal ?? 22;
-      const totalR = z.report?.ready ?? (z.templates?.length || 31);
-      const totalT = z.report?.rows?.length ?? (z.templates?.length || 31);
-      $('#zkwa-ready').textContent = `Core: ${coreR}/${coreT} ready · All: ${totalR}/${totalT} synchronized with 100% AiSensy parity.`;
+      const tCount = z.templates?.length || 0;
+      const coreR = z.report?.coreReady ?? tCount;
+      const coreT = z.report?.coreTotal ?? tCount;
+      const totalR = z.report?.ready ?? tCount;
+      const totalT = z.report?.rows?.length ?? tCount;
+      $('#zkwa-ready').textContent = isHomecareTenant(currentTenant)
+        ? `Homecare Templates: ${coreR}/${coreT} ready · Isolated workspace templates active.`
+        : `Core: ${coreR}/${coreT} ready · All: ${totalR}/${totalT} synchronized with 100% AiSensy parity.`;
     }
 
     if ($('#zkwa-fetched')) {
@@ -3056,7 +3159,7 @@ async function loadZKWAConnect(fresh = false) {
     }
 
     if ($('#zkwa-display-phone')) {
-      $('#zkwa-display-phone').textContent = '+' + (p.wa_number || '917795783535');
+      $('#zkwa-display-phone').textContent = '+' + (p.wa_number || fallbackPhone);
     }
 
     const zkBadge = $('#zkwa-live-badge');

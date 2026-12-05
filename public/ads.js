@@ -637,10 +637,25 @@ function getCurrentTenant() {
 window.getCurrentTenantId = getCurrentTenantId;
 window.getCurrentTenant = getCurrentTenant;
 
+function getTenantAdContext(tid) {
+  const clean = String(tid || 'rta').toLowerCase();
+  if (clean === 'smeram') {
+    return { kind: 'smeram', fbPageName: 'Smeram Naturals', igHandle: '@smeram_naturals', tierLabel: 'Meta Ads Direct Tier (FB+IG)', isSmeram: true, isHomecare: false };
+  }
+  if (clean === 'sai-mangala-homecare') {
+    return { kind: 'homecare', fbPageName: 'Sai Mangala Homecare Service', igHandle: '@saimangala_homecare', tierLabel: 'Homecare Workspace (Pro No-Charge)', isSmeram: false, isHomecare: true };
+  }
+  if (clean === 'muruga-homecare') {
+    return { kind: 'homecare', fbPageName: 'Muruga Homecare Service', igHandle: '@muruga_homecare', tierLabel: 'Homecare Workspace (Pro No-Charge)', isSmeram: false, isHomecare: true };
+  }
+  return { kind: 'rta', fbPageName: 'Recruitment Training Academy', igHandle: '@rta_academy', tierLabel: 'Omnichannel WhatsApp Tier', isSmeram: false, isHomecare: false };
+}
+
 function isCurrentTenantSmeram() {
   return getCurrentTenantId() === 'smeram';
 }
 window.isCurrentTenantSmeram = isCurrentTenantSmeram;
+window.getTenantAdContext = getTenantAdContext;
 
 // =============================================================================
 // Meta Ad Account Billing, Credits & Payment Method Synchronization
@@ -1251,9 +1266,10 @@ function adsRenderWizard() {
     ];
 
     const currentTenantId = (typeof currentTenant !== 'undefined' ? currentTenant : 'rta');
-    const isSmeram = (currentTenantId === 'smeram');
-    const fbPageName = isSmeram ? 'Smeram Naturals' : 'Recruitment Training Academy';
-    const igHandle = isSmeram ? '@smeram_naturals' : '@rta_academy';
+    const tCtx = getTenantAdContext(currentTenantId);
+    const isSmeram = tCtx.isSmeram;
+    const fbPageName = tCtx.fbPageName;
+    const igHandle = tCtx.igHandle;
 
     container.innerHTML = `
       ${stepsHeader}
@@ -1356,8 +1372,31 @@ function adsRenderWizard() {
   if (step === 2) {
     const urlParams = new URLSearchParams(window.location.search);
     const curTenant = getCurrentTenantId();
-    const isSmeram = (curTenant === 'smeram' || ADS.data?.clientType === 'META_ADS_ONLY');
-    const streams = isSmeram ? [
+    const tCtx = getTenantAdContext(curTenant);
+    const isSmeram = (tCtx.isSmeram || ADS.data?.clientType === 'META_ADS_ONLY');
+    const streams = tCtx.isHomecare ? [
+      {
+        code: 'HOME_CARE',
+        title: 'Home Care (Cook, Baby Care & Maid)',
+        subtitle: 'Background-verified domestic & childcare support (Chennai)',
+        icon: '🏠',
+        badge: '₹500/day • CTWA',
+      },
+      {
+        code: 'HOME_NURSING',
+        title: 'Home Nursing, Elderly Care & Physiotherapy',
+        subtitle: 'Patient care & Part-Time Physiotherapy (2 / 4 / 6 hrs)',
+        icon: '🩺',
+        badge: '₹600/day • CTWA',
+      },
+      {
+        code: 'JOB_SEEKER',
+        title: 'Caregiver & Nurse Hiring (Job Seeker)',
+        subtitle: 'Caregiver registration + 48h private verification workflow',
+        icon: '🤝',
+        badge: '₹400/day • Hiring',
+      },
+    ] : isSmeram ? [
       {
         code: 'HAIR_OIL',
         title: 'Smeram Naturals Hair Oil',
@@ -2346,7 +2385,8 @@ async function handleSaveCampaignAdFromWizard() {
 
 function adsRender() {
   const curTenant = getCurrentTenant();
-  const isSmeram = (curTenant === 'smeram' || (typeof isCurrentTenantSmeram === 'function' && isCurrentTenantSmeram()));
+  const tCtx = getTenantAdContext(curTenant);
+  const isSmeram = (tCtx.isSmeram || (typeof isCurrentTenantSmeram === 'function' && isCurrentTenantSmeram()));
   if (typeof syncTenantPopoverBilling === 'function') {
     syncTenantPopoverBilling(curTenant);
   }
@@ -2357,7 +2397,7 @@ function adsRender() {
   if (!panel) return;
   if (!ADS.data) ADS.data = { streams: {}, options: {} };
   if (!ADS.plans) ADS.plans = {};
-  const code = ADS.stream || (isSmeram ? 'HAIR_OIL_AI_VIDEO' : 'FRESHER');
+  const code = ADS.stream || (isSmeram ? 'HAIR_OIL_AI_VIDEO' : tCtx.isHomecare ? 'HOME_CARE' : 'FRESHER');
   ADS.stream = code;
   const p = (ADS.plans && ADS.plans[code]) || (ADS.data?.plans && ADS.data.plans[code]) || (ADS.data?.defaults && ADS.data.defaults[code]) || (ADS.plans && Object.values(ADS.plans)[0]) || {};
   if (!p.dailyBudget) p.dailyBudget = isSmeram ? 999.99 : 1000;
@@ -2413,7 +2453,7 @@ function adsRender() {
   }
 
   // Stream tabs inside detailed section
-  const orderList = Array.isArray(ADS.data?.order) ? ADS.data.order : (isSmeram ? ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS'] : ['FRESHER', 'EXP', 'LEAD']);
+  const orderList = Array.isArray(ADS.data?.order) ? ADS.data.order : (isSmeram ? ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS'] : tCtx.isHomecare ? ['HOME_CARE', 'HOME_NURSING', 'JOB_SEEKER'] : ['FRESHER', 'EXP', 'LEAD']);
   const streamTabsEl = $('#ads-stream-tabs');
   if (streamTabsEl) {
     streamTabsEl.innerHTML = orderList
@@ -3785,8 +3825,9 @@ function adsRenderCampaigns() {
   }
 
   const list = ADS.campaigns || [];
-  const fbPageName = isSmeram ? 'Smeram Naturals' : 'Recruitment Training Academy';
-  const igHandle = isSmeram ? '@smeram_naturals' : '@rta_academy';
+  const tCtx = getTenantAdContext(currentTenantId);
+  const fbPageName = tCtx.fbPageName;
+  const igHandle = tCtx.igHandle;
 
   el.innerHTML = `
     <div class="bg-slate-900/70 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
@@ -4943,7 +4984,7 @@ async function loadAds() {
         }
       } : {},
       defaults: {},
-      order: isSmeram ? ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS'] : ['FRESHER', 'EXP', 'LEAD']
+      order: isSmeram ? ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS'] : getTenantAdContext(curTenant).isHomecare ? ['HOME_CARE', 'HOME_NURSING', 'JOB_SEEKER'] : ['FRESHER', 'EXP', 'LEAD']
     };
   }
 
@@ -4953,7 +4994,7 @@ async function loadAds() {
     ADS.stream = ADS.data.order[0];
   }
   if (!ADS.stream) {
-    ADS.stream = isSmeram ? 'HAIR_OIL_AI_VIDEO' : 'FRESHER';
+    ADS.stream = isSmeram ? 'HAIR_OIL_AI_VIDEO' : getTenantAdContext(curTenant).isHomecare ? 'HOME_CARE' : 'FRESHER';
   }
   if (curTenant === 'smeram' || ADS.data?.clientType === 'META_ADS_ONLY') {
     ADS.adDestination = 'facebook_instagram_direct';
@@ -5692,15 +5733,16 @@ function phoneReset() {
 function phoneAdScreen(p) {
   const ig = PHONE.platform === 'Instagram';
   const curTenant = getCurrentTenantId();
-  const isSmeramTenant = (curTenant === 'smeram' || (typeof isSmeram !== 'undefined' && isSmeram));
+  const tCtx = getTenantAdContext(curTenant);
+  const isSmeramTenant = (tCtx.isSmeram || (typeof isSmeram !== 'undefined' && isSmeram));
 
-  const brandName = isSmeramTenant ? 'Smeram Naturals' : 'Recruitment Training Academy';
-  const brandHandle = isSmeramTenant ? 'smeram_naturals' : 'recruitmenttrainingacademy';
+  const brandName = tCtx.fbPageName;
+  const brandHandle = tCtx.igHandle.replace(/^@/, '');
   const brandLogo = isSmeramTenant ? '/img/smeram/smeram-logo.jpg' : '/img/rta-logo.png';
-  const destUrl = isSmeramTenant ? (p.adDestination || 'https://smeram-naturals.in/product/hair-oil') : 'https://smeram-naturals.in/';
+  const destUrl = isSmeramTenant ? (p.adDestination || 'https://smeram-naturals.in/product/hair-oil') : tCtx.isHomecare ? (curTenant === 'sai-mangala-homecare' ? 'https://saimangalahomecare.com' : 'https://murugahomecare.com') : 'https://smeram-naturals.in/';
   const ctaText = isSmeramTenant ? (p.ctaRecommended || 'Shop Now') : 'Send WhatsApp Message';
 
-  let poster = p.posterUrl || (isSmeramTenant ? '/img/smeram/AI_Marketing_Video_-_Hair_Oil.mp4' : (ADS.stream === 'EXPERIENCED' ? '/img/poster-expta-masterclass.svg' : ADS.stream === 'SENIOR' ? '/img/poster-senior-masterclass.svg' : '/img/poster-fresher-masterclass.svg'));
+  let poster = p.posterUrl || (isSmeramTenant ? '/img/smeram/AI_Marketing_Video_-_Hair_Oil.mp4' : tCtx.isHomecare ? '/img/poster-smeram-festive.svg' : (ADS.stream === 'EXPERIENCED' ? '/img/poster-expta-masterclass.svg' : ADS.stream === 'SENIOR' ? '/img/poster-senior-masterclass.svg' : '/img/poster-fresher-masterclass.svg'));
   const isVideo = String(poster).toLowerCase().endsWith('.mp4') || p.format?.includes('Video') || p.productKey === 'HAIR_OIL_AI_VIDEO' || ADS.stream === 'HAIR_OIL_AI_VIDEO';
 
   return `
@@ -6591,6 +6633,31 @@ const CREATIVE_MAP = {
     v9x16: '/img/smeram/product-health-mix.jpg',
     s1x1: '/img/smeram/product-health-mix.jpg'
   },
+  // Homecare Agency streams
+  HOME_CARE: {
+    name: '🏠 Home Care (Cook / Baby / Maid)',
+    fullName: '🏠 Home Care (Cook, Baby Care & Maid)',
+    icon: 'fa-solid fa-house-user text-teal-400',
+    icebreaker: 'HC-02',
+    v9x16: '/img/poster-smeram-reels-9x16.svg',
+    s1x1: '/img/poster-smeram-festive.svg',
+  },
+  HOME_NURSING: {
+    name: '🩺 Home Nursing & Elderly Care',
+    fullName: '🩺 Elderly Care, Nursing & Physio (Part-Time)',
+    icon: 'fa-solid fa-user-nurse text-emerald-400',
+    icebreaker: 'HC-03',
+    v9x16: '/img/poster-smeram-reels-9x16.svg',
+    s1x1: '/img/poster-smeram-festive.svg',
+  },
+  JOB_SEEKER: {
+    name: '🤝 Caregiver Job Seeker Intake',
+    fullName: '🤝 Caregiver & Nurse Hiring (Job Seeker)',
+    icon: 'fa-solid fa-id-card text-sky-400',
+    icebreaker: 'HC-05',
+    v9x16: '/img/poster-smeram-reels-9x16.svg',
+    s1x1: '/img/poster-smeram-festive.svg',
+  },
   // RTA Masterclass streams
   FRESHER: {
     name: '🎓 Freshers (HR & Recruitment)',
@@ -6619,17 +6686,18 @@ const CREATIVE_MAP = {
 };
 
 function adsRenderCreatives() {
-  const isSmeram = isCurrentTenantSmeram();
+  const curTenant = getCurrentTenantId();
+  const tCtx = getTenantAdContext(curTenant);
+  const isSmeram = tCtx.isSmeram;
   const smeramStreams = ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS'];
+  const homecareStreams = ['HOME_CARE', 'HOME_NURSING', 'JOB_SEEKER'];
   const rtaStreams = ['FRESHER', 'EXPERIENCED', 'SENIOR'];
-  const availableStreams = isSmeram ? smeramStreams : rtaStreams;
-  const defaultStream = isSmeram ? 'HAIR_OIL_AI_VIDEO' : 'FRESHER';
+  const availableStreams = isSmeram ? smeramStreams : (tCtx.isHomecare ? homecareStreams : rtaStreams);
+  const defaultStream = isSmeram ? 'HAIR_OIL_AI_VIDEO' : (tCtx.isHomecare ? 'HOME_CARE' : 'FRESHER');
 
-  // Strict stream isolation: Never allow RTA stream when Smeram is selected or vice-versa
-  if (isSmeram && !smeramStreams.includes(CREATIVE_STATE.stream)) {
-    CREATIVE_STATE.stream = (smeramStreams.includes(ADS.stream)) ? ADS.stream : defaultStream;
-  } else if (!isSmeram && !rtaStreams.includes(CREATIVE_STATE.stream)) {
-    CREATIVE_STATE.stream = (rtaStreams.includes(ADS.stream)) ? ADS.stream : defaultStream;
+  // Strict stream isolation per tenant scope
+  if (!availableStreams.includes(CREATIVE_STATE.stream)) {
+    CREATIVE_STATE.stream = availableStreams.includes(ADS.stream) ? ADS.stream : defaultStream;
   }
   const stream = CREATIVE_STATE.stream || defaultStream;
   const cData = CREATIVE_MAP[stream] || CREATIVE_MAP[defaultStream] || (isSmeram ? CREATIVE_MAP.HAIR_OIL : CREATIVE_MAP.FRESHER);

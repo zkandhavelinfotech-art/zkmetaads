@@ -1273,7 +1273,7 @@ admin.get(
   '/sessions',
   handle(async (req) => {
     const tenantId = req.query.tenant || req.tenantId || 'rta';
-    if (tenantId === 'smeram') return [];
+    if (tenantId === 'smeram' || homecareAgency.resolveHomecareClient(tenantId)) return [];
     await workflows.ensureUpcomingSessions(tenantId);
     return (await reports.sessions({ tenantId })).map((s) => ({ ...s, scheduled_ist: formatIST(s.scheduled_at) }));
   })
@@ -1448,6 +1448,17 @@ admin.get(
         error: 'AiSensy is disabled for Smeram Naturals. Smeram operates exclusively on ZKWAConnect (Direct Meta Cloud API).'
       };
     }
+    if (homecareAgency.resolveHomecareClient(tenantId)) {
+      const hc = homecareAgency.getHomecareZkwaPayload(tenantId);
+      return {
+        provider: 'zkwaconnect',
+        sending: hc.sending,
+        project: hc.project,
+        templates: hc.templates,
+        report: hc.report,
+        creatable: [],
+      };
+    }
     const provider = (process.env.WHATSAPP_PROVIDER || 'aisensy').toLowerCase();
     if (provider === 'zkwaconnect') {
       const base = { provider: 'zkwaconnect', sending: zkwaconnect.isLive() ? 'LIVE' : 'SIMULATION', projectApi: zkwaconnect.hasApiKey() };
@@ -1523,6 +1534,9 @@ admin.get(
         creatable: []
       };
     }
+    if (homecareAgency.resolveHomecareClient(tenantId)) {
+      return homecareAgency.getHomecareZkwaPayload(tenantId);
+    }
     const base = { provider: 'zkwaconnect', sending: zkwaconnect.isLive() ? 'LIVE' : 'SIMULATION', hasApiKey: zkwaconnect.hasApiKey() };
     try {
       const account = await zkwaconnect.getAccount({ fresh: req.query.fresh === '1' });
@@ -1545,7 +1559,45 @@ admin.post(
 
 admin.get(
   '/settings',
-  handle(async () => {
+  handle(async (req) => {
+    const tenantId = String(req.query.tenant || req.tenantId || 'rta').toLowerCase();
+    if (homecareAgency.resolveHomecareClient(tenantId)) {
+      return homecareAgency.getHomecareSettingsPayload(tenantId);
+    }
+    if (tenantId === 'smeram') {
+      return {
+        tenantId: 'smeram',
+        settings: {
+          workflows: Object.fromEntries((config.SMERAM_WORKFLOWS || []).map((w) => [w.code, true])),
+          campaigns: {},
+          streams: {
+            HAIR_OIL_AI_VIDEO: { schedule: 'DAILY 07:00', communityLink: 'https://smeram-naturals.in/product/hair-oil', webinarLink: '' },
+            HAIR_OIL_POST: { schedule: 'DAILY 07:00', communityLink: 'https://smeram-naturals.in/product/hair-oil', webinarLink: '' },
+            VIRALI_THAILAM: { schedule: 'DAILY 06:30', communityLink: 'https://smeram-naturals.in/product/virali-thailam', webinarLink: '' },
+            AYURGOLD_FACE_PACK: { schedule: 'DAILY 12:30', communityLink: 'https://smeram-naturals.in/product/ayurgold-facepack', webinarLink: '' },
+            HEALTH_MIX_NUTS: { schedule: 'DAILY 07:00', communityLink: 'https://smeram-naturals.in/product/health-mix', webinarLink: '' },
+          },
+        },
+        defaults: {},
+        workflows: config.SMERAM_WORKFLOWS || [],
+        campaigns: {},
+        streams: {
+          HAIR_OIL_AI_VIDEO: { name: 'Hair Oil - AI Video Ad', program: 'D2C Hair Care' },
+          HAIR_OIL_POST: { name: 'Hair Oil - Promotional Post', program: 'D2C Hair Care' },
+          VIRALI_THAILAM: { name: 'Virali Thailam Ortho Oil', program: 'Joint Care' },
+          AYURGOLD_FACE_PACK: { name: 'Ayurgold Face Pack', program: 'Skincare' },
+          HEALTH_MIX_NUTS: { name: 'Health Mix with Nuts', program: 'Nutrition' },
+        },
+        paramKeys: { customer_name: { label: 'Customer Name' }, product_name: { label: 'Product Name' }, price: { label: 'Price' } },
+        drafts: {},
+        templates: [
+          { name: 'smeram_order_checkout', status: 'APPROVED', total_parameters: 4, category: 'MARKETING' },
+          { name: 'smeram_product_info', status: 'APPROVED', total_parameters: 2, category: 'UTILITY' },
+          { name: 'smeram_usage_routine', status: 'APPROVED', total_parameters: 1, category: 'UTILITY' },
+          { name: 'smeram_cod_shipping', status: 'APPROVED', total_parameters: 1, category: 'UTILITY' },
+        ],
+      };
+    }
     let templates = [];
     const provider = (process.env.WHATSAPP_PROVIDER || 'aisensy').toLowerCase();
     if (provider === 'zkwaconnect' && zkwaconnect.hasApiKey()) {
@@ -1667,18 +1719,22 @@ admin.post(
 // ---------- Click-to-WhatsApp ad plans ----------
 
 async function loadAdPlans(tenantId = 'rta') {
-  const isMetaOnly = (tenantId === 'smeram');
-  const key = `ad_plans_${tenantId}`;
+  const tid = String(tenantId || 'rta').toLowerCase();
+  const isHomecare = Boolean(homecareAgency.resolveHomecareClient(tid));
+  const isMetaOnly = (tid === 'smeram');
+  const key = `ad_plans_${tid}`;
   let saved = {};
   try {
-    saved = (await settings.getValue(key, null)) || (tenantId === 'rta' ? (await settings.getValue('ad_plans', {})) : {}) || {};
+    saved = (await settings.getValue(key, null)) || (tid === 'rta' ? (await settings.getValue('ad_plans', {})) : {}) || {};
   } catch (e) {
     saved = {};
   }
-  const tenantDefaults = ads.getTenantPlans(tenantId);
-  const streamOrder = isMetaOnly
-    ? ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS']
-    : config.STREAM_ORDER;
+  const tenantDefaults = ads.getTenantPlans(tid);
+  const streamOrder = isHomecare
+    ? Object.keys(homecareAgency.HOMECARE_STREAMS)
+    : isMetaOnly
+      ? ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS']
+      : config.STREAM_ORDER;
   const result = Object.fromEntries(streamOrder.map((code) => [code, { ...tenantDefaults[code], ...(saved[code] || {}) }]));
 
   if (isMetaOnly) {
@@ -1714,14 +1770,35 @@ async function loadAdPlans(tenantId = 'rta') {
 admin.get(
   '/ads',
   handle(async (req) => {
-    const tenantId = req.query.tenant || req.tenantId || 'rta';
+    const tenantId = String(req.query.tenant || req.tenantId || 'rta').toLowerCase();
+    const isHomecare = Boolean(homecareAgency.resolveHomecareClient(tenantId));
     const isMetaOnly = (tenantId === 'smeram');
     const plans = await loadAdPlans(tenantId);
     const defaults = ads.getTenantPlans(tenantId);
     const streams = {};
-    const streamOrder = isMetaOnly ? ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS'] : config.STREAM_ORDER;
+    const streamOrder = isHomecare
+      ? Object.keys(homecareAgency.HOMECARE_STREAMS)
+      : isMetaOnly
+        ? ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS']
+        : config.STREAM_ORDER;
 
-    if (isMetaOnly) {
+    if (isHomecare) {
+      const hcPlans = homecareAgency.getHomecarePlans(tenantId);
+      for (const code of streamOrder) {
+        const s = homecareAgency.HOMECARE_STREAMS[code];
+        const p = hcPlans[code] || {};
+        streams[code] = {
+          name: s.name,
+          program: s.program,
+          prefilledMessage: s.prefilledMessage,
+          nextWebinar: 'Continuous Intake (24/7)',
+          adDestination: 'click_to_whatsapp',
+          cta: 'Send WhatsApp Message',
+          objective: p.objective || 'Engagement',
+          dailyBudget: p.dailyBudget || 500,
+        };
+      }
+    } else if (isMetaOnly) {
       streams.HAIR_OIL_AI_VIDEO = {
         name: 'Hair Oil – AI-Generated Video (Hero SKU)',
         program: 'Hair Care Oil (D2C)',
@@ -1866,7 +1943,7 @@ app.post('/api/meta/billing/payment-methods/add', handle((req) => billing.addPay
 app.post('/api/meta/billing/payment-methods/delete', handle((req) => billing.deletePaymentMethod({ ...req.body, tenantId: req.body?.tenantId || req.query.tenant || req.tenantId || 'smeram' })));
 
 // Priority 5: Reels & Stories Creative Optimizer (Roadmap v0.7.0)
-admin.get('/creatives/catalog', handle(() => creatives.getCatalog()));
+admin.get('/creatives/catalog', handle((req) => creatives.getCatalog(req.query.tenant || req.tenantId || 'rta')));
 admin.post('/creatives/check-placement', handle((req) => creatives.validateCreativePlacement(req.body || {})));
 admin.post('/creatives/generate-vertical', handle((req) => {
   const svg = creatives.generateVerticalSVG(req.body || {});
@@ -1899,21 +1976,23 @@ admin.get('/catalog/products', handle((req) => {
 }));
 
 // Meta Login Product & Page Permissions API (App Review Compliant)
-admin.get('/meta/status', handle(() => metalogin.getStatus()));
-admin.post('/meta/connect', handle((req) => metalogin.connectSimulated(req.body || {})));
-admin.post('/meta/disconnect', handle(() => metalogin.disconnect()));
-admin.get('/meta/pages', handle(() => metalogin.listPages()));
-admin.post('/meta/select-page', handle((req) => metalogin.selectPage(req.body.pageId)));
-admin.post('/meta/publish-post', handle((req) => metalogin.publishPagePost(req.body || {})));
-admin.get('/meta/posts', handle((req) => metalogin.listPagePosts(req.query.pageId)));
+admin.get('/meta/status', handle((req) => metalogin.getStatus(req.query.tenant || req.tenantId || 'rta')));
+admin.post('/meta/connect', handle((req) => metalogin.connectSimulated({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId || 'rta' })));
+admin.post('/meta/disconnect', handle((req) => metalogin.disconnect(req.body?.tenantId || req.query.tenant || req.tenantId || 'rta')));
+admin.get('/meta/pages', handle((req) => metalogin.listPages(req.query.tenant || req.tenantId || 'rta')));
+admin.post('/meta/select-page', handle((req) => metalogin.selectPage(req.body.pageId, req.body?.tenantId || req.query.tenant || req.tenantId || 'rta')));
+admin.post('/meta/publish-post', handle((req) => metalogin.publishPagePost({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId || 'rta' })));
+admin.get('/meta/posts', handle((req) => metalogin.listPagePosts(req.query.pageId, req.query.tenant || req.tenantId || 'rta')));
 
-// Custom / lookalike audiences for the ad plan dropdown: the AiSensy list saved here, plus the Meta
-// ad account's audiences when a Meta token is set (merged by audience ID).
-const savedAudiences = async () => {
-  const saved = await settings.getValue('ad_audiences', null);
-  const rawList = Array.isArray(saved) && saved.length > 0 ? saved : ads.DEFAULT_AUDIENCES;
+// Custom / lookalike audiences scoped per tenant
+const savedAudiences = async (tenantId = 'rta') => {
+  const tid = String(tenantId || 'rta').toLowerCase();
+  const key = tid === 'rta' ? 'ad_audiences' : `ad_audiences_${tid}`;
+  const saved = await settings.getValue(key, null);
+  const tenantDefaults = ads.getTenantDefaultAudiences(tid);
+  const rawList = Array.isArray(saved) && saved.length > 0 ? saved : tenantDefaults;
   return rawList.map((a) => {
-    const defaultAud = ads.DEFAULT_AUDIENCES.find((d) => d.id === a.id);
+    const defaultAud = tenantDefaults.find((d) => d.id === a.id);
     return {
       ...a,
       contactNumbers: a.contactNumbers !== undefined ? a.contactNumbers : (defaultAud?.contactNumbers || ''),
@@ -1923,56 +2002,63 @@ const savedAudiences = async () => {
 
 admin.get(
   '/ads/audiences',
-  handle(async () => {
-    const saved = await savedAudiences();
+  handle(async (req) => {
+    const tenantId = req.query.tenant || req.tenantId || 'rta';
+    const saved = await savedAudiences(tenantId);
     let fromMeta = [];
     let metaNote = null;
-    if (meta.isLive()) {
+    if (meta.isLive(tenantId)) {
       try {
-        fromMeta = (await meta.listCustomAudiences()).map((a) => ({ ...a, source: 'Meta' }));
+        fromMeta = (await meta.listCustomAudiences(tenantId)).map((a) => ({ ...a, source: 'Meta' }));
       } catch (err) {
         metaNote = `Couldn't load from Meta: ${err.response?.data?.error?.message || err.message}`;
       }
     } else {
-      metaNote = 'AiSensy Custom & Lookalike Audiences loaded. Add META_ACCESS_TOKEN to .env to also sync live with Meta Ads Manager.';
+      metaNote = `Isolated audiences loaded for ${tenantId}. Connect Meta Access Token to sync live custom audiences.`;
     }
     const merged = [...saved, ...fromMeta.filter((m) => !saved.some((s) => s.id === m.id))];
-    return { audiences: merged, note: metaNote };
+    return { audiences: merged, note: metaNote, tenantId };
   })
 );
 
 admin.post(
   '/ads/audiences',
   handle(async (req) => {
+    const tenantId = req.query.tenant || req.tenantId || 'rta';
+    const key = tenantId === 'rta' ? 'ad_audiences' : `ad_audiences_${tenantId}`;
     const a = ads.validateAudience(req.body);
     const oldId = req.body.oldId || a.id;
-    const current = await savedAudiences();
+    const current = await savedAudiences(tenantId);
     const list = current.filter((x) => x.id !== oldId && x.id !== a.id);
     const updated = [...list, a];
-    await settings.setValue('ad_audiences', updated);
-    return { audience: a, audiences: updated };
+    await settings.setValue(key, updated);
+    return { audience: a, audiences: updated, tenantId };
   })
 );
 
 admin.put(
   '/ads/audiences/:id',
   handle(async (req) => {
+    const tenantId = req.query.tenant || req.tenantId || 'rta';
+    const key = tenantId === 'rta' ? 'ad_audiences' : `ad_audiences_${tenantId}`;
     const oldId = req.params.id;
     const a = ads.validateAudience(req.body);
-    const current = await savedAudiences();
+    const current = await savedAudiences(tenantId);
     const list = current.filter((x) => x.id !== oldId && x.id !== a.id);
     const updated = [...list, a];
-    await settings.setValue('ad_audiences', updated);
-    return { audience: a, audiences: updated };
+    await settings.setValue(key, updated);
+    return { audience: a, audiences: updated, tenantId };
   })
 );
 
 admin.delete(
   '/ads/audiences/:id',
   handle(async (req) => {
-    const list = (await savedAudiences()).filter((x) => x.id !== req.params.id);
-    await settings.setValue('ad_audiences', list);
-    return { ok: true };
+    const tenantId = req.query.tenant || req.tenantId || 'rta';
+    const key = tenantId === 'rta' ? 'ad_audiences' : `ad_audiences_${tenantId}`;
+    const list = (await savedAudiences(tenantId)).filter((x) => x.id !== req.params.id);
+    await settings.setValue(key, list);
+    return { ok: true, tenantId };
   })
 );
 
@@ -2002,13 +2088,13 @@ admin.get(
 );
 
 // Dry-run conversation for the phone preview: no lead is saved and nothing is sent.
-admin.post('/ads/preview', handle((req) => preview.journey(req.body || {})));
+admin.post('/ads/preview', handle((req) => preview.journey({ ...(req.body || {}), tenantId: req.query.tenant || req.body?.tenantId || req.tenantId })));
 
 // Which engine workflow a message (e.g. an icebreaker) would start for a new lead.
-admin.post('/ads/route', handle((req) => ads.predictRoute(req.body?.text, req.body || {})));
+admin.post('/ads/route', handle((req) => ads.predictRoute(req.body?.text, { ...(req.body || {}), tenantId: req.query.tenant || req.body?.tenantId || req.tenantId })));
 
 // Workflow preview with visual steps, triggers, and rendered message cards
-admin.get('/workflows/:code/preview', handle((req) => preview.workflowDetails(req.params.code)));
+admin.get('/workflows/:code/preview', handle((req) => preview.workflowDetails(req.params.code, req.query.tenant || req.tenantId)));
 
 // Saved campaign ads for the ad list (drafts, tested, ready for live) - Tenant Aware
 const getSavedCampaignsForTenant = async (tenantId = 'rta') => {
@@ -2798,7 +2884,10 @@ admin.post('/settings/reset', handle(() => settings.reset()));
 admin.get(
   '/workflows',
   handle(async (req) => {
-    const tenantId = req?.query?.tenant || req?.tenantId || 'rta';
+    const tenantId = String(req?.query?.tenant || req?.tenantId || 'rta').toLowerCase();
+    if (homecareAgency.resolveHomecareClient(tenantId)) {
+      return homecareAgency.getHomecareWorkflows(tenantId);
+    }
     if (tenantId === 'smeram') {
       return (config.SMERAM_WORKFLOWS || []).map((wf) => ({
         ...wf,
