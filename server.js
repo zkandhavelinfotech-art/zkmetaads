@@ -573,12 +573,9 @@ app.post('/api/smeram/brand-defaults', handle(async (req) => {
   return { success: true, brandDefaults: updated };
 }));
 
-app.post('/api/admin/ads/campaigns/:id/launch', handle(async (req) => {
-  const tenant = req.query.tenant || req.body?.tenant || 'smeram';
-  if (tenant === 'smeram') {
-    return await smeramCampaigns.runCampaign(req.params.id, { ...(req.body || {}), tenantId: 'smeram' });
-  }
-  return { success: true, message: 'Campaign deployed to Meta' };
+app.post('/api/smeram/campaigns/:id/sync', handle(async (req) => {
+  const result = await smeramCampaigns.syncWithMeta(req.params.id, { ...(req.body || {}), tenantId: 'smeram' });
+  return result;
 }));
 
 app.post('/api/smeram/campaigns/sync', handle(async (req) => {
@@ -2221,9 +2218,17 @@ const getSavedCampaignsForTenant = async (tenantId = 'rta') => {
 admin.get(
   '/ads/campaigns',
   handle(async (req) => {
-    const tenantId = req.query.tenant || req.tenantId || 'rta';
+    const tenantId = String(req.query.tenant || req.tenantId || 'rta').toLowerCase();
     const list = await getSavedCampaignsForTenant(tenantId);
-    return { campaigns: list, tenantId };
+    const metaStatus = await metalogin.getStatus(tenantId).catch(() => ({}));
+    const lastMetaSync = await settings.getValue(`meta_last_sync_${tenantId}`, null).catch(() => null);
+    return {
+      campaigns: list,
+      tenantId,
+      adAccountId: metaStatus.adAccountId || meta.getAdAccountId(tenantId) || '',
+      metaConnected: Boolean(meta.isLive(tenantId) || metaStatus.accessToken),
+      lastMetaSync,
+    };
   })
 );
 
@@ -2264,8 +2269,11 @@ admin.delete(
 admin.post(
   '/ads/campaigns/:id/launch',
   handle(async (req) => {
-    const tenantId = req.query.tenant || req.tenantId || 'rta';
+    const tenantId = String(req.query.tenant || req.tenantId || 'rta').toLowerCase();
     const id = req.params.id;
+    if (tenantId === 'smeram') {
+      return await smeramCampaigns.runCampaign(id, { ...(req.body || {}), tenantId: 'smeram' });
+    }
     const currentList = await getSavedCampaignsForTenant(tenantId);
     const campaign = currentList.find((c) => c.id === id);
     if (!campaign) throw Object.assign(new Error(`Campaign #${id} not found`), { status: 404 });
@@ -2278,17 +2286,21 @@ admin.post(
       clientType: tenantInfo?.client_type
     });
 
+    const isLivePush = launchResult.mode === 'LIVE';
+    const nowIso = new Date().toISOString();
     const updatedCampaign = {
       ...campaign,
       // Creation is non-spending. The tenant Meta Ads API activation endpoint is
       // the only truthful way to transition this hierarchy to LIVE_ACTIVE.
-      status: 'SYNCED_PAUSED',
-      metaCampaignId: launchResult.campaignId,
-      metaAdSetId: launchResult.adsetId || (launchResult.adsets?.[0]?.id),
-      metaAdId: launchResult.adId,
-      metaCreativeId: launchResult.creativeId,
+      status: isLivePush ? 'SYNCED_PAUSED' : 'DRAFT',
+      metaEffectiveStatus: isLivePush ? 'PAUSED' : 'NOT_SYNCED',
+      metaCampaignId: isLivePush ? launchResult.campaignId : null,
+      metaAdSetId: isLivePush ? (launchResult.adsetId || (launchResult.adsets?.[0]?.id)) : null,
+      metaAdId: isLivePush ? launchResult.adId : null,
+      metaCreativeId: isLivePush ? launchResult.creativeId : null,
+      lastMetaSyncedAt: isLivePush ? nowIso : null,
       liveDeployment: launchResult,
-      updatedAt: new Date().toISOString()
+      updatedAt: nowIso
     };
 
     const nextList = currentList.map(c => c.id === id ? updatedCampaign : c);
@@ -2313,6 +2325,223 @@ admin.post(
   })
 );
 
+// Two-way Meta Ad Account + Meta Analytics (Insights) Sync (matching AiSensy / Interakt / Wati)
+admin.post(
+  '/ads/meta-sync',
+  handle(async (req) => {
+    const tenantId = String(req.query.tenant || req.body?.tenantId || req.tenantId || 'rta').toLowerCase();
+    if (tenantId === 'smeram') {
+      return await smeramCampaigns.syncWithMeta('all', { ...(req.body || {}), tenantId: 'smeram' });
+    }
+
+    const metaData = await metalogin.getStatus(tenantId).catch(() => ({}));
+    const accessToken = req.body?.accessToken || metaData.accessToken || meta.getToken(tenantId);
+    const adAccountId = req.body?.adAccountId || metaData.adAccountId || meta.getAdAccountId(tenantId);
+
+    const pullResult = await meta.pullAccountCampaignsWithInsights({
+      tenantId,
+      adAccountId,
+      accessToken,
+      datePreset: req.body?.datePreset || 'maximum',
+    });
+
+    const currentList = await getSavedCampaignsForTenant(tenantId);
+    let updatedCount = 0;
+    let importedCount = 0;
+    const nextList = [...currentList];
+
+    for (const r of (pullResult.campaigns || [])) {
+      const idx = nextList.findIndex((c) =>
+        (c.metaCampaignId && String(c.metaCampaignId) === r.metaCampaignId) ||
+        (String(c.name || '').trim().toLowerCase() === String(r.name || '').trim().toLowerCase())
+      );
+      const mappedStatus = r.statusBucket === 'ACTIVE'
+        ? 'LIVE_ACTIVE'
+        : r.statusBucket === 'IN_REVIEW'
+          ? 'IN_REVIEW'
+          : r.statusBucket === 'ISSUES'
+            ? 'WITH_ISSUES'
+            : 'PAUSED';
+
+      if (idx >= 0) {
+        updatedCount++;
+        nextList[idx] = {
+          ...nextList[idx],
+          metaCampaignId: r.metaCampaignId,
+          metaAdSetId: r.metaAdSetId || nextList[idx].metaAdSetId,
+          metaAdId: r.metaAdId || nextList[idx].metaAdId,
+          metaCreativeId: r.metaCreativeId || nextList[idx].metaCreativeId,
+          status: mappedStatus,
+          metaEffectiveStatus: r.effectiveStatus,
+          dailyBudget: r.dailyBudget > 0 ? r.dailyBudget : nextList[idx].dailyBudget,
+          amountSpent: r.spend,
+          impressions: r.impressions,
+          reach: r.reach,
+          linkClicks: r.linkClicks,
+          conversions: r.conversions,
+          ctr: r.ctr,
+          cpc: r.cpc,
+          cpm: r.cpm,
+          previewUrl: r.previewUrl || nextList[idx].previewUrl,
+          lastMetaSyncedAt: pullResult.syncedAt,
+          lastAnalyticsSyncedAt: pullResult.analyticsSyncedAt,
+          updatedAt: pullResult.syncedAt,
+        };
+      } else {
+        importedCount++;
+        nextList.unshift({
+          id: `camp_meta_${r.metaCampaignId}`,
+          name: r.name,
+          stream: tenantId === 'rta' ? 'FRESHER' : (tenantId.includes('homecare') ? 'HOME_CARE' : 'GENERAL'),
+          objective: r.objective,
+          dailyBudget: r.dailyBudget || 500,
+          durationDays: 7,
+          platforms: ['Instagram', 'Facebook'],
+          status: mappedStatus,
+          metaEffectiveStatus: r.effectiveStatus,
+          metaCampaignId: r.metaCampaignId,
+          metaAdSetId: r.metaAdSetId,
+          metaAdId: r.metaAdId,
+          metaCreativeId: r.metaCreativeId,
+          amountSpent: r.spend,
+          impressions: r.impressions,
+          reach: r.reach,
+          linkClicks: r.linkClicks,
+          conversions: r.conversions,
+          ctr: r.ctr,
+          cpc: r.cpc,
+          cpm: r.cpm,
+          previewUrl: r.previewUrl,
+          lastMetaSyncedAt: pullResult.syncedAt,
+          lastAnalyticsSyncedAt: pullResult.analyticsSyncedAt,
+          createdAt: r.createdTime || pullResult.syncedAt,
+          updatedAt: pullResult.syncedAt,
+        });
+      }
+    }
+
+    await settings.setValue(`ad_saved_campaigns_${tenantId}`, nextList);
+    if (tenantId === 'rta') await settings.setValue('ad_saved_campaigns', nextList);
+
+    const lastMetaSync = {
+      adAccountId: pullResult.adAccountId,
+      lastMetaSyncedAt: pullResult.syncedAt,
+      lastAnalyticsSyncedAt: pullResult.analyticsSyncedAt,
+      totalRemote: pullResult.totalRemote,
+      updatedCount,
+      importedCount,
+      mode: 'LIVE_META_API',
+    };
+    await settings.setValue(`meta_last_sync_${tenantId}`, lastMetaSync);
+
+    return {
+      success: true,
+      tenantId,
+      lastMetaSync,
+      campaigns: nextList,
+      message: `Synced ${pullResult.totalRemote} Meta campaign(s) & Analytics from ${pullResult.adAccountId}.`,
+    };
+  })
+);
+
+// Single-campaign 1-click Meta status & analytics sync
+admin.post(
+  '/ads/campaigns/:id/sync',
+  handle(async (req) => {
+    const tenantId = String(req.query.tenant || req.body?.tenantId || req.tenantId || 'rta').toLowerCase();
+    const id = req.params.id;
+    if (tenantId === 'smeram') {
+      return await smeramCampaigns.syncWithMeta(id, { ...(req.body || {}), tenantId: 'smeram' });
+    }
+    const currentList = await getSavedCampaignsForTenant(tenantId);
+    const idx = currentList.findIndex((c) => c.id === id);
+    if (idx === -1) throw Object.assign(new Error(`Campaign #${id} not found`), { status: 404 });
+    const campaign = currentList[idx];
+
+    if (/^\d+$/.test(String(campaign.metaCampaignId || ''))) {
+      const metaData = await metalogin.getStatus(tenantId).catch(() => ({}));
+      const pulled = await meta.syncSingleCampaignFromMeta({
+        metaCampaignId: campaign.metaCampaignId,
+        tenantId,
+        accessToken: req.body?.accessToken || metaData.accessToken || meta.getToken(tenantId),
+        datePreset: req.body?.datePreset || 'maximum',
+      });
+      const r = pulled.campaign;
+      const mappedStatus = r.statusBucket === 'ACTIVE'
+        ? 'LIVE_ACTIVE'
+        : r.statusBucket === 'IN_REVIEW'
+          ? 'IN_REVIEW'
+          : r.statusBucket === 'ISSUES'
+            ? 'WITH_ISSUES'
+            : 'PAUSED';
+      currentList[idx] = {
+        ...campaign,
+        metaAdSetId: r.metaAdSetId || campaign.metaAdSetId,
+        metaAdId: r.metaAdId || campaign.metaAdId,
+        metaCreativeId: r.metaCreativeId || campaign.metaCreativeId,
+        status: mappedStatus,
+        metaEffectiveStatus: r.effectiveStatus,
+        dailyBudget: r.dailyBudget > 0 ? r.dailyBudget : campaign.dailyBudget,
+        amountSpent: r.spend,
+        impressions: r.impressions,
+        reach: r.reach,
+        linkClicks: r.linkClicks,
+        conversions: r.conversions,
+        ctr: r.ctr,
+        cpc: r.cpc,
+        cpm: r.cpm,
+        lastMetaSyncedAt: pulled.syncedAt,
+        lastAnalyticsSyncedAt: pulled.syncedAt,
+        updatedAt: pulled.syncedAt,
+      };
+      await settings.setValue(`ad_saved_campaigns_${tenantId}`, currentList);
+      if (tenantId === 'rta') await settings.setValue('ad_saved_campaigns', currentList);
+      return { success: true, mode: 'LIVE_META_API', syncedAt: pulled.syncedAt, campaign: currentList[idx], campaigns: currentList };
+    }
+
+    // If not yet created in Meta Ad Account, deploy as PAUSED (non-spending)
+    const tenantInfo = await tenants.getTenant(tenantId).catch(() => null);
+    const launchResult = await meta.deployCampaignAd({ ...campaign, initialStatus: 'PAUSED' }, {
+      tenantId,
+      facebookPageId: tenantInfo?.facebook_page_id,
+      instagramActorId: tenantInfo?.instagram_actor_id,
+    });
+    const isLivePush = launchResult.mode === 'LIVE';
+    const nowIso = new Date().toISOString();
+    currentList[idx] = {
+      ...campaign,
+      status: isLivePush ? 'SYNCED_PAUSED' : 'DRAFT',
+      metaEffectiveStatus: isLivePush ? 'PAUSED' : 'NOT_SYNCED',
+      metaCampaignId: isLivePush ? launchResult.campaignId : null,
+      metaAdSetId: isLivePush ? (launchResult.adsetId || (launchResult.adsets?.[0]?.id)) : null,
+      metaAdId: isLivePush ? launchResult.adId : null,
+      metaCreativeId: isLivePush ? launchResult.creativeId : null,
+      lastMetaSyncedAt: isLivePush ? nowIso : null,
+      updatedAt: nowIso,
+    };
+    await settings.setValue(`ad_saved_campaigns_${tenantId}`, currentList);
+    if (tenantId === 'rta') await settings.setValue('ad_saved_campaigns', currentList);
+    return { success: isLivePush, mode: launchResult.mode, syncedAt: isLivePush ? nowIso : null, campaign: currentList[idx], campaigns: currentList, deployment: launchResult };
+  })
+);
+
+admin.get(
+  '/ads/meta-sync-status',
+  handle(async (req) => {
+    const tenantId = String(req.query.tenant || req.tenantId || 'rta').toLowerCase();
+    const metaStatus = await metalogin.getStatus(tenantId).catch(() => ({}));
+    const lastMetaSync = tenantId === 'smeram'
+      ? await settings.getValue('smeram_meta_last_sync', null).catch(() => null)
+      : await settings.getValue(`meta_last_sync_${tenantId}`, null).catch(() => null);
+    return {
+      tenantId,
+      adAccountId: metaStatus.adAccountId || meta.getAdAccountId(tenantId) || '',
+      metaConnected: Boolean(meta.isLive(tenantId) || metaStatus.accessToken),
+      lastMetaSync,
+    };
+  })
+);
+
 // Update campaign status (Lifecycle: DRAFT -> LIVE_READY / LIVE_ACTIVE / PAUSED / STOPPED)
 admin.post(
   '/ads/campaigns/:id/status',
@@ -2320,7 +2549,7 @@ admin.post(
     const tenantId = req.query.tenant || req.tenantId || 'rta';
     const id = req.params.id;
     const { status } = req.body || {};
-    const validStatuses = ['DRAFT', 'READY_FOR_TEST', 'DEMO_TESTED', 'LIVE_READY', 'LIVE_ACTIVE', 'SCHEDULED', 'PAUSED', 'ON_HOLD', 'STOPPED'];
+    const validStatuses = ['DRAFT', 'READY_FOR_TEST', 'DEMO_TESTED', 'SYNCED_PAUSED', 'IN_REVIEW', 'WITH_ISSUES', 'LIVE_READY', 'LIVE_ACTIVE', 'SCHEDULED', 'PAUSED', 'ON_HOLD', 'STOPPED'];
     if (!validStatuses.includes(status)) {
       throw Object.assign(new Error(`Invalid status "${status}". Allowed: ${validStatuses.join(', ')}`), { status: 400 });
     }
@@ -2328,15 +2557,23 @@ admin.post(
     const campaign = currentList.find((c) => c.id === id);
     if (!campaign) throw Object.assign(new Error(`Campaign #${id} not found`), { status: 404 });
 
+    let syncedAt = campaign.lastMetaSyncedAt || null;
+    let nextEffectiveStatus = campaign.metaEffectiveStatus || 'NOT_SYNCED';
     // Sync status change to Meta Marketing API (ACTIVE vs PAUSED)
     if (campaign.metaCampaignId || campaign.metaAdSetId) {
       const metaTarget = (status === 'LIVE_ACTIVE') ? 'ACTIVE' : 'PAUSED';
-      await meta.updateCampaignStatus(campaign.metaCampaignId, campaign.metaAdSetId, metaTarget, campaign.metaAdId, tenantId);
+      const upd = await meta.updateCampaignStatus(campaign.metaCampaignId, campaign.metaAdSetId, metaTarget, campaign.metaAdId, tenantId);
+      if (upd?.success && upd.mode !== 'SIMULATION' && upd.mode !== 'SIMULATION_FALLBACK') {
+        syncedAt = new Date().toISOString();
+        nextEffectiveStatus = metaTarget;
+      }
     }
 
     const updatedCampaign = {
       ...campaign,
       status,
+      metaEffectiveStatus: nextEffectiveStatus,
+      lastMetaSyncedAt: syncedAt,
       updatedAt: new Date().toISOString()
     };
     const nextList = currentList.map(c => c.id === id ? updatedCampaign : c);
@@ -2357,10 +2594,16 @@ admin.post(
     const campaign = currentList.find((c) => c.id === id);
     if (!campaign) throw Object.assign(new Error(`Campaign #${id} not found`), { status: 404 });
 
+    let syncedAt = campaign.lastMetaSyncedAt || null;
+    let nextEffectiveStatus = campaign.metaEffectiveStatus || 'NOT_SYNCED';
     if (campaign.metaCampaignId || campaign.metaAdSetId) {
-      await meta.updateCampaignStatus(campaign.metaCampaignId, campaign.metaAdSetId, 'PAUSED', campaign.metaAdId, tenantId);
+      const upd = await meta.updateCampaignStatus(campaign.metaCampaignId, campaign.metaAdSetId, 'PAUSED', campaign.metaAdId, tenantId);
+      if (upd?.success && upd.mode !== 'SIMULATION' && upd.mode !== 'SIMULATION_FALLBACK') {
+        syncedAt = new Date().toISOString();
+        nextEffectiveStatus = 'PAUSED';
+      }
     }
-    const updatedCampaign = { ...campaign, status: 'PAUSED', updatedAt: new Date().toISOString() };
+    const updatedCampaign = { ...campaign, status: 'PAUSED', metaEffectiveStatus: nextEffectiveStatus, lastMetaSyncedAt: syncedAt, updatedAt: new Date().toISOString() };
     const nextList = currentList.map(c => c.id === id ? updatedCampaign : c);
     await settings.setValue(`ad_saved_campaigns_${tenantId}`, nextList);
     if (tenantId === 'rta') await settings.setValue('ad_saved_campaigns', nextList);

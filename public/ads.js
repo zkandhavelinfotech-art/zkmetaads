@@ -7,6 +7,53 @@ if (typeof window !== 'undefined') {
   if (!window.$) window.$ = (sel) => (typeof document !== 'undefined' ? document.querySelector(sel) : null);
 }
 
+function formatMetaSyncTime(iso, fallback = 'Never synced to Meta') {
+  if (!iso || /not synced|simulation only|draft/i.test(String(iso))) {
+    return { isSynced: false, label: fallback, age: '', exact: '' };
+  }
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) {
+    return { isSynced: false, label: String(iso), age: '', exact: '' };
+  }
+  const diffSec = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+  const age = diffSec < 60 ? 'Just now'
+    : diffSec < 3600 ? `${Math.floor(diffSec / 60)}m ago`
+    : diffSec < 86400 ? `${Math.floor(diffSec / 3600)}h ago`
+    : `${Math.floor(diffSec / 86400)}d ago`;
+  const exact = d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' IST';
+  return { isSynced: true, label: `${exact} (${age})`, age, exact };
+}
+
+function classifyMetaCampaignStatus(c = {}) {
+  const rawEff = String(c.metaEffectiveStatus || '').trim().toUpperCase();
+  const rawLocal = String(c.campaignStatus || c.status || '').trim().toUpperCase();
+  const hasRealMetaId = /^\d+$/.test(String(c.metaCampaignId || '')) && !['SIMULATION', 'SIMULATION_FALLBACK'].includes(String(c.deploymentMode || '').toUpperCase());
+  const st = rawEff || rawLocal;
+
+  let bucket = 'NOT_SYNCED';
+  if (['ACTIVE', 'LIVE_ACTIVE', 'ACTIVE (META)'].includes(st)) bucket = 'ACTIVE';
+  else if (['WITH_ISSUES', 'DISAPPROVED', 'ERROR'].includes(st)) bucket = 'ISSUES';
+  else if (['IN_REVIEW', 'IN_PROCESS', 'PENDING_REVIEW', 'PREAPPROVED', 'PENDING_BILLING_INFO'].includes(st)) bucket = 'IN_REVIEW';
+  else if (st.includes('PAUSED') || st === 'SYNCED_PAUSED' || st === 'STOPPED' || st === 'ON_HOLD' || st === 'ARCHIVED') bucket = 'PAUSED';
+  else if (hasRealMetaId) bucket = 'PAUSED';
+
+  return {
+    bucket,
+    isSynced: hasRealMetaId,
+    isActive: bucket === 'ACTIVE',
+    isPaused: bucket === 'PAUSED',
+    isInReview: bucket === 'IN_REVIEW',
+    isNotSynced: bucket === 'NOT_SYNCED',
+    isIssues: bucket === 'ISSUES',
+    effectiveLabel: rawEff || (hasRealMetaId ? (bucket === 'ACTIVE' ? 'ACTIVE' : 'PAUSED') : 'NOT_SYNCED'),
+  };
+}
+
+if (typeof window !== 'undefined') {
+  window.formatMetaSyncTime = formatMetaSyncTime;
+  window.classifyMetaCampaignStatus = classifyMetaCampaignStatus;
+}
+
 function renderSmeramCampaignsDashboard(container) {
   if (!window._smeram_campaigns_fetching && !window.SMERAM_CAMPAIGNS_CACHE) {
     window._smeram_campaigns_fetching = true;
@@ -14,6 +61,8 @@ function renderSmeramCampaignsDashboard(container) {
       .then(r => r.json())
       .then(data => {
         const list = Array.isArray(data.campaigns) ? data.campaigns : (Array.isArray(data) ? data : (data.campaigns?.campaigns || []));
+        if (data.lastMetaSync) window.SMERAM_META_LAST_SYNC = data.lastMetaSync;
+        if (data.metaAdAccountId) window.SMERAM_AD_ACCOUNT_ID = data.metaAdAccountId;
         if (list && list.length > 0) {
           window.SMERAM_CAMPAIGNS_CACHE = list;
           adsRenderCampaigns();
@@ -152,28 +201,30 @@ function renderSmeramCampaignsDashboard(container) {
   }
 
   const activeFilter = window.SMERAM_ACTIVE_FILTER || 'ALL';
+  const countBucket = (b) => allCamps.filter((c) => classifyMetaCampaignStatus(c).bucket === b).length;
+  const activeCount = countBucket('ACTIVE');
+  const pausedCount = countBucket('PAUSED');
+  const reviewCount = countBucket('IN_REVIEW');
+  const notSyncedCount = countBucket('NOT_SYNCED');
+  const syncedCount = allCamps.filter((c) => classifyMetaCampaignStatus(c).isSynced).length;
+  const issuesCount = countBucket('ISSUES');
 
-  const campaignState = c => String(c.campaignStatus || '').trim().toLowerCase();
-  const isActiveCampaign = c => ['active', 'active (meta)'].includes(campaignState(c));
-  const isPausedCampaign = c => campaignState(c).includes('paused');
-  const isDraftCampaign = c => ['draft', 'ready to run', 'not synced (simulation)'].includes(campaignState(c));
-  const isMetaSyncedCampaign = c => [c.metaCampaignId, c.metaAdSetId, c.metaAdId].every(id => /^\d+$/.test(String(id || '')))
-    && !['SIMULATION', 'SIMULATION_FALLBACK'].includes(String(c.deploymentMode || '').toUpperCase());
-  const isRunCampaign = c => isActiveCampaign(c) && isMetaSyncedCampaign(c);
-  const draftCount = allCamps.filter(isDraftCampaign).length;
-  const activeCount = allCamps.filter(isActiveCampaign).length;
-  const pausedCount = allCamps.filter(isPausedCampaign).length;
-  const runCount = allCamps.filter(isRunCampaign).length;
-  const metaCount = allCamps.filter(isMetaSyncedCampaign).length;
-
-  const smeramCamps = allCamps.filter(c => {
-    if (activeFilter === 'DRAFT') return isDraftCampaign(c);
-    if (activeFilter === 'ACTIVE') return isActiveCampaign(c);
-    if (activeFilter === 'PAUSED') return isPausedCampaign(c);
-    if (activeFilter === 'RUN') return isRunCampaign(c);
-    if (activeFilter === 'META') return isMetaSyncedCampaign(c);
+  const smeramCamps = allCamps.filter((c) => {
+    const cls = classifyMetaCampaignStatus(c);
+    if (activeFilter === 'ACTIVE') return cls.isActive;
+    if (activeFilter === 'PAUSED') return cls.isPaused;
+    if (activeFilter === 'IN_REVIEW') return cls.isInReview;
+    if (activeFilter === 'NOT_SYNCED' || activeFilter === 'DRAFT') return cls.isNotSynced;
+    if (activeFilter === 'SYNCED' || activeFilter === 'META') return cls.isSynced;
+    if (activeFilter === 'ISSUES') return cls.isIssues;
+    if (activeFilter === 'RUN') return cls.isActive && cls.isSynced;
     return true;
   });
+
+  const lastAcctSync = window.SMERAM_META_LAST_SYNC || {};
+  const acctSyncFmt = formatMetaSyncTime(lastAcctSync.lastMetaSyncedAt, 'Not synced with Meta Ads Manager yet');
+  const analyticsSyncFmt = formatMetaSyncTime(lastAcctSync.lastAnalyticsSyncedAt, 'Analytics not pulled yet');
+  const smeramActId = window.SMERAM_AD_ACCOUNT_ID || 'act_1188979787029754';
 
   const totalSpent = allCamps.reduce((acc, c) => acc + (Number(c.amountSpent) || 0), 0);
   const totalImpr = allCamps.reduce((acc, c) => acc + (Number(c.impressions) || 0), 0);
@@ -193,12 +244,20 @@ function renderSmeramCampaignsDashboard(container) {
               <span>Smeram Naturals – Meta Ads Campaign &amp; Performance Dashboard</span>
               <span class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-mono font-bold">D2C E-Commerce</span>
             </div>
-            <div class="text-[11px] text-slate-400 flex items-center gap-2 font-mono mt-0.5">
-              <span><i class="fa-brands fa-meta text-sky-400"></i> act_1188979787029754</span>
+            <div class="text-[11px] text-slate-400 flex flex-wrap items-center gap-2 font-mono mt-0.5">
+              <span><i class="fa-brands fa-meta text-sky-400"></i> ${esc(smeramActId)}</span>
               <span>&bull;</span>
               <span>Pixel: 1439741722551615</span>
               <span>&bull;</span>
-              <span class="text-emerald-300 font-bold">Available Funds: ₹999.99</span>
+              <span class="${acctSyncFmt.isSynced ? 'text-emerald-300' : 'text-amber-300'} font-semibold" title="When Meta Ad Account statuses were last synced">
+                <i class="fa-solid ${acctSyncFmt.isSynced ? 'fa-circle-check text-emerald-400' : 'fa-clock text-amber-400'} mr-0.5"></i>
+                Meta Sync: ${esc(acctSyncFmt.label)}
+              </span>
+              <span>&bull;</span>
+              <span class="${analyticsSyncFmt.isSynced ? 'text-sky-300' : 'text-slate-400'} font-semibold" title="When Meta Ads Analytics (Spend, Impressions, Clicks, Conversions) were last synced">
+                <i class="fa-solid fa-chart-line mr-0.5"></i>
+                Analytics: ${esc(analyticsSyncFmt.label)}
+              </span>
             </div>
           </div>
         </div>
@@ -250,36 +309,42 @@ function renderSmeramCampaignsDashboard(container) {
         </div>
       </div>
 
-      <!-- Meta Ads Manager Filter Tabs & Action Toolbar -->
+      <!-- Meta Ads Manager Status Filter Tabs & Action Toolbar (AiSensy / Interakt / Wati Standard) -->
       <div class="px-5 py-3 bg-[#0a1017] border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div class="flex items-center gap-2 flex-wrap">
-          <button type="button" onclick="setSmeramCampFilter('ALL')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${activeFilter === 'ALL' ? 'bg-emerald-600 text-white shadow' : 'bg-slate-800/80 hover:bg-slate-700 text-slate-300'}">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button type="button" onclick="setSmeramCampFilter('ALL')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${activeFilter === 'ALL' ? 'bg-emerald-600 text-white shadow' : 'bg-slate-800/80 hover:bg-slate-700 text-slate-300'}">
             <span>All Ads</span>
             <span class="bg-black/30 text-white px-1.5 py-0.2 rounded-full text-[10px] font-mono">${allCamps.length}</span>
           </button>
-          <button type="button" onclick="setSmeramCampFilter('DRAFT')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${activeFilter === 'DRAFT' ? 'bg-amber-600 text-white shadow' : 'bg-slate-800/80 hover:bg-slate-700 text-amber-300 border border-amber-500/30'}">
-            <i class="fa-solid fa-pencil text-[10px]"></i>
-            <span>Drafted Ads</span>
-            <span class="bg-amber-950 text-amber-200 border border-amber-700/60 px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold">${draftCount}</span>
-          </button>
-          <button type="button" onclick="setSmeramCampFilter('ACTIVE')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${activeFilter === 'ACTIVE' ? 'bg-sky-600 text-white shadow' : 'bg-slate-800/80 hover:bg-slate-700 text-sky-300 border border-sky-500/30'}">
+          <button type="button" onclick="setSmeramCampFilter('ACTIVE')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${activeFilter === 'ACTIVE' ? 'bg-emerald-700 text-white shadow' : 'bg-slate-800/80 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30'}">
             <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-            <span>Active Ads</span>
-            <span class="bg-sky-950 text-sky-200 border border-sky-700/60 px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold">${activeCount}</span>
+            <span>Active</span>
+            <span class="bg-emerald-950 text-emerald-200 border border-emerald-700/60 px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold">${activeCount}</span>
           </button>
-          <button type="button" onclick="setSmeramCampFilter('PAUSED')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${activeFilter === 'PAUSED' ? 'bg-slate-700 text-white shadow' : 'bg-slate-800/80 hover:bg-slate-700 text-slate-400 border border-slate-700'}">
+          <button type="button" onclick="setSmeramCampFilter('PAUSED')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${activeFilter === 'PAUSED' ? 'bg-slate-600 text-white shadow' : 'bg-slate-800/80 hover:bg-slate-700 text-slate-300 border border-slate-700'}">
+            <i class="fa-solid fa-pause text-[9px]"></i>
             <span>Paused</span>
             <span class="bg-slate-900 text-slate-300 px-1.5 py-0.2 rounded-full text-[10px] font-mono">${pausedCount}</span>
           </button>
-          <button type="button" onclick="setSmeramCampFilter('RUN')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${activeFilter === 'RUN' ? 'bg-emerald-700 text-white shadow' : 'bg-slate-800/80 hover:bg-slate-700 text-emerald-300 border border-emerald-800'}">
-            <i class="fa-solid fa-play text-[9px]"></i>
-            <span>Run Ads</span>
-            <span class="bg-emerald-950 text-emerald-200 border border-emerald-800 px-1.5 py-0.2 rounded-full text-[10px] font-mono">${runCount}</span>
+          <button type="button" onclick="setSmeramCampFilter('IN_REVIEW')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${activeFilter === 'IN_REVIEW' ? 'bg-sky-600 text-white shadow' : 'bg-slate-800/80 hover:bg-slate-700 text-sky-300 border border-sky-500/30'}">
+            <i class="fa-solid fa-hourglass-half text-[9px]"></i>
+            <span>In Review</span>
+            <span class="bg-sky-950 text-sky-200 border border-sky-700/60 px-1.5 py-0.2 rounded-full text-[10px] font-mono">${reviewCount}</span>
           </button>
-          <button type="button" onclick="setSmeramCampFilter('META')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${activeFilter === 'META' ? 'bg-blue-700 text-white shadow' : 'bg-slate-800/80 hover:bg-slate-700 text-sky-300 border border-sky-800'}">
+          <button type="button" onclick="setSmeramCampFilter('NOT_SYNCED')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${(activeFilter === 'NOT_SYNCED' || activeFilter === 'DRAFT') ? 'bg-amber-600 text-white shadow' : 'bg-slate-800/80 hover:bg-slate-700 text-amber-300 border border-amber-500/30'}">
+            <i class="fa-solid fa-pencil text-[9px]"></i>
+            <span>Draft / Not Synced</span>
+            <span class="bg-amber-950 text-amber-200 border border-amber-700/60 px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold">${notSyncedCount}</span>
+          </button>
+          <button type="button" onclick="setSmeramCampFilter('SYNCED')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${(activeFilter === 'SYNCED' || activeFilter === 'META') ? 'bg-blue-700 text-white shadow' : 'bg-slate-800/80 hover:bg-slate-700 text-sky-300 border border-sky-800'}">
             <i class="fa-brands fa-meta text-[10px]"></i>
-            <span>Meta Ads</span>
-            <span class="bg-blue-950 text-sky-200 border border-blue-800 px-1.5 py-0.2 rounded-full text-[10px] font-mono">${metaCount}</span>
+            <span>Synced to Meta</span>
+            <span class="bg-blue-950 text-sky-200 border border-blue-800 px-1.5 py-0.2 rounded-full text-[10px] font-mono">${syncedCount}</span>
+          </button>
+          <button type="button" onclick="setSmeramCampFilter('ISSUES')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${activeFilter === 'ISSUES' ? 'bg-rose-700 text-white shadow' : 'bg-slate-800/80 hover:bg-slate-700 text-rose-300 border border-rose-800/60'}">
+            <i class="fa-solid fa-triangle-exclamation text-[9px]"></i>
+            <span>With Issues</span>
+            <span class="bg-rose-950 text-rose-200 border border-rose-800 px-1.5 py-0.2 rounded-full text-[10px] font-mono">${issuesCount}</span>
           </button>
         </div>
 
@@ -288,9 +353,9 @@ function renderSmeramCampaignsDashboard(container) {
             <i class="fa-brands fa-whatsapp text-emerald-400" id="smeram-wa-sync-icon"></i>
             <span id="smeram-sync-wa-btn-label">Sync Selected WA</span>
           </button>
-          <button type="button" onclick="syncSmeramCampaignsWithMeta()" class="bg-blue-950 hover:bg-blue-900 text-sky-300 border border-blue-700/70 font-bold text-xs px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow transition active:scale-95" title="Sync live metrics with Meta Marketing API act_1188979787029754">
-            <i class="fa-solid fa-arrows-rotate text-sky-400" id="smeram-sync-icon"></i>
-            <span>Sync Meta Ads</span>
+          <button type="button" onclick="syncSmeramCampaignsWithMeta()" class="bg-blue-600 hover:bg-blue-500 text-white border border-blue-400/40 font-bold text-xs px-3.5 py-1.5 rounded-xl flex items-center gap-1.5 shadow transition active:scale-95" title="Pull live campaigns, effective_status &amp; Insights analytics from Meta Ads Manager">
+            <i class="fa-solid fa-arrows-rotate text-white" id="smeram-sync-icon"></i>
+            <span>Sync Meta &amp; Analytics</span>
           </button>
           <button type="button" onclick="openSmeramEditAdModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs px-3.5 py-1.5 rounded-xl flex items-center gap-1.5 shadow transition active:scale-95">
             <i class="fa-solid fa-plus text-[10px]"></i>
@@ -331,14 +396,21 @@ function renderSmeramCampaignsDashboard(container) {
                 </td>
               </tr>
             ` : smeramCamps.map((c, idx) => {
-              const isActive = isActiveCampaign(c);
-              const isDraft = isDraftCampaign(c);
+              const cls = classifyMetaCampaignStatus(c);
+              const isActive = cls.isActive;
+              const isDraft = cls.isNotSynced;
+              const rowMetaSync = formatMetaSyncTime(c.lastMetaSyncedAt, 'Not synced to Meta yet');
+              const rowAnalyticsSync = formatMetaSyncTime(c.lastAnalyticsSyncedAt, 'Insights not pulled');
 
-              const statusPill = isActive
+              const statusPill = cls.isActive
                 ? `<span class="inline-flex items-center gap-1 bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded text-[10px] font-bold"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Active (Meta)</span>`
-                : isDraft
-                ? `<span class="inline-flex items-center gap-1 bg-amber-950/80 text-amber-300 border border-amber-700/60 px-2 py-0.5 rounded text-[10px] font-bold font-mono"><i class="fa-solid fa-pencil text-[9px]"></i> Draft Ad</span>`
-                : `<span class="inline-flex items-center gap-1 bg-slate-800 text-slate-400 border border-slate-700 px-2 py-0.5 rounded text-[10px] font-medium">${c.campaignStatus}</span>`;
+                : cls.isIssues
+                ? `<span class="inline-flex items-center gap-1 bg-rose-950 text-rose-300 border border-rose-800 px-2 py-0.5 rounded text-[10px] font-bold"><i class="fa-solid fa-triangle-exclamation text-[9px]"></i> ${esc(cls.effectiveLabel)}</span>`
+                : cls.isInReview
+                ? `<span class="inline-flex items-center gap-1 bg-sky-950 text-sky-300 border border-sky-800 px-2 py-0.5 rounded text-[10px] font-bold"><i class="fa-solid fa-hourglass-half text-[9px]"></i> In Review</span>`
+                : cls.isPaused
+                ? `<span class="inline-flex items-center gap-1 bg-slate-800 text-slate-300 border border-slate-700 px-2 py-0.5 rounded text-[10px] font-bold"><i class="fa-solid fa-pause text-[9px]"></i> Paused ${cls.isSynced ? '(Meta)' : ''}</span>`
+                : `<span class="inline-flex items-center gap-1 bg-amber-950/80 text-amber-300 border border-amber-700/60 px-2 py-0.5 rounded text-[10px] font-bold font-mono"><i class="fa-solid fa-pencil text-[9px]"></i> Draft / Not Synced</span>`;
 
               return `
                 <tr class="hover:bg-slate-800/40 transition group">
@@ -427,13 +499,19 @@ function renderSmeramCampaignsDashboard(container) {
                   </td>
 
                   <!-- 12. Campaign Status -->
-                  <td class="py-3 px-2 align-top whitespace-nowrap">
-                    ${statusPill}
+                  <td class="py-3 px-2 align-top whitespace-nowrap space-y-1">
+                    <div>${statusPill}</div>
+                    <div class="text-[9px] font-mono ${cls.isSynced ? 'text-sky-300' : 'text-amber-400'}">
+                      ${cls.isSynced ? `Meta ID: ${esc(c.metaCampaignId)}` : 'Local Draft (Unpushed)'}
+                    </div>
                   </td>
 
                   <!-- 13. Actions & Last Synced -->
                   <td class="py-3 px-2 align-top text-right whitespace-nowrap">
                     <div class="flex items-center justify-end gap-1.5">
+                      <button type="button" onclick="syncSingleSmeramCampaignMeta('${esc(c.id)}')" class="bg-sky-950/90 hover:bg-sky-900 text-sky-300 border border-sky-700/70 font-bold text-[11px] px-2 py-1 rounded-md flex items-center gap-1 shadow transition" title="Sync this campaign status &amp; analytics with Meta Ads Manager">
+                        <i class="fa-solid fa-arrows-rotate text-[9px]"></i> Sync Meta
+                      </button>
                       <button type="button" onclick="openSmeramEditAdModal('${esc(c.id)}')" class="bg-blue-950/80 hover:bg-blue-900 text-blue-300 border border-blue-700/60 font-bold text-[11px] px-2.5 py-1 rounded-md flex items-center gap-1 shadow transition" title="Edit Ad Details, Budget & Creative">
                         <i class="fa-solid fa-pen-to-square text-[9px]"></i> Edit
                       </button>
@@ -450,19 +528,22 @@ function renderSmeramCampaignsDashboard(container) {
                         </button>
                       `}
                     </div>
-                    <div class="mt-1.5 flex flex-col items-end gap-0.5">
+                    <div class="mt-1.5 flex flex-col items-end gap-0.5 font-mono text-[9px]">
+                      <div class="${rowMetaSync.isSynced ? 'text-emerald-400 font-semibold' : 'text-amber-400 font-semibold'}">
+                        Meta Sync: ${esc(rowMetaSync.label)}
+                      </div>
+                      <div class="${rowAnalyticsSync.isSynced ? 'text-sky-400' : 'text-slate-500'}">
+                        Analytics: ${esc(rowAnalyticsSync.label)}
+                      </div>
                       ${(c.whatsappSync && c.whatsappSync.synced) || c.lastSyncedWithWhatsApp ? `
-                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-700 font-mono font-bold" title="Synced with ZKWAConnect WhatsApp Developer API (Smeram_Industries)">
+                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-700 font-bold" title="Synced with ZKWAConnect WhatsApp Developer API (Smeram_Industries)">
                           <i class="fa-brands fa-whatsapp text-emerald-400"></i> WA: Synced (ZKWAConnect)
                         </span>
                       ` : `
-                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] bg-slate-900 text-slate-400 border border-slate-800 font-mono" title="Not yet synced with ZKWAConnect WhatsApp Developer API">
+                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800" title="Not yet synced with ZKWAConnect WhatsApp Developer API">
                           <i class="fa-brands fa-whatsapp text-slate-500"></i> WA: Pending Sync
                         </span>
                       `}
-                      <div class="text-[9px] text-slate-400 font-mono">
-                        Meta: <span class="${isActive ? 'text-emerald-400 font-semibold' : 'text-slate-400'}">${esc(c.lastSynced)}</span>
-                      </div>
                     </div>
                   </td>
                 </tr>
@@ -474,23 +555,47 @@ function renderSmeramCampaignsDashboard(container) {
     </div>
   `;
 }
+if (typeof window !== 'undefined') window.renderSmeramCampaignsDashboard = renderSmeramCampaignsDashboard;
 
 window.syncSmeramCampaignsWithMeta = async function() {
   const icon = document.getElementById('smeram-sync-icon');
   if (icon) icon.classList.add('fa-spin');
   try {
-    const res = await fetch('/api/smeram/campaigns/sync', { method: 'POST' });
+    const res = await fetch('/api/smeram/campaigns/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tenantId: 'smeram' }) });
     const data = await res.json();
     if (data.campaigns) {
       window.SMERAM_CAMPAIGNS_CACHE = data.campaigns;
     }
+    if (data.lastMetaSync) {
+      window.SMERAM_META_LAST_SYNC = data.lastMetaSync;
+    }
     if (!data.success) throw new Error(data.message || data.error || 'Meta sync failed');
-    toast('Campaign bundle synced to Meta as PAUSED. Select Run Ad to start delivery.');
+    toast(data.message || 'Synced live campaigns & Meta Analytics from Meta Ads Manager.');
     adsRenderCampaigns();
   } catch (err) {
     toast('Meta sync failed: ' + err.message, false);
   } finally {
     if (icon) icon.classList.remove('fa-spin');
+  }
+};
+
+window.syncSingleSmeramCampaignMeta = async function(campId) {
+  try {
+    toast('Syncing campaign status & Meta Insights...');
+    const res = await fetch('/api/smeram/campaigns/' + encodeURIComponent(campId) + '/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tenantId: 'smeram' })
+    });
+    const data = await res.json();
+    if (data.campaigns) {
+      window.SMERAM_CAMPAIGNS_CACHE = data.campaigns;
+    }
+    if (!data.success) throw new Error(data.message || data.error || 'Meta campaign sync failed');
+    toast(`Synced campaign "${data.campaign?.campaignName || campId}" with Meta Ads Manager.`);
+    adsRenderCampaigns();
+  } catch (err) {
+    toast('Meta sync failed: ' + err.message, false);
   }
 };
 
@@ -3116,6 +3221,80 @@ function adsBind() {
       }
       return;
     }
+    const campSync = e.target.closest('[data-camp-sync]');
+    if (campSync) {
+      const campId = campSync.dataset.campSync;
+      const curTenant = getCurrentTenantId();
+      const origHtml = campSync.innerHTML;
+      campSync.disabled = true;
+      campSync.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-[10px]"></i> Syncing...';
+      api(`/api/admin/ads/campaigns/${encodeURIComponent(campId)}/sync?tenant=${encodeURIComponent(curTenant)}`, { method: 'POST' })
+        .then((res) => {
+          if (res.campaigns) ADS.campaigns = res.campaigns;
+          toast(res.syncedAt ? `Synced "${res.campaign?.name || campId}" with Meta Ads Manager.` : 'Campaign sync checked (not yet pushed to live Meta account).');
+          adsRenderCampaigns();
+        })
+        .catch((err) => {
+          toast(`Meta sync failed: ${err.message}`, false);
+          campSync.disabled = false;
+          campSync.innerHTML = origHtml;
+        });
+      return;
+    }
+    const campToggleStatus = e.target.closest('[data-camp-toggle-status]');
+    if (campToggleStatus) {
+      const campId = campToggleStatus.dataset.campToggleStatus;
+      const nextStatus = campToggleStatus.dataset.nextStatus || 'PAUSED';
+      const curTenant = getCurrentTenantId();
+      const origHtml = campToggleStatus.innerHTML;
+      campToggleStatus.disabled = true;
+      campToggleStatus.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-[10px]"></i>';
+      api(`/api/admin/ads/campaigns/${encodeURIComponent(campId)}/status?tenant=${encodeURIComponent(curTenant)}`, {
+        method: 'POST',
+        body: { status: nextStatus },
+      })
+        .then((res) => {
+          if (res.campaigns) ADS.campaigns = res.campaigns;
+          toast(`Campaign status updated to ${nextStatus} on Meta.`);
+          adsRenderCampaigns();
+        })
+        .catch((err) => {
+          toast(`Status update failed: ${err.message}`, false);
+          campToggleStatus.disabled = false;
+          campToggleStatus.innerHTML = origHtml;
+        });
+      return;
+    }
+    if (e.target.closest('#ads-btn-meta-sync')) {
+      const btn = document.getElementById('ads-btn-meta-sync');
+      const curTenant = getCurrentTenantId();
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-arrows-rotate fa-spin text-xs"></i> Syncing Meta &amp; Analytics...';
+      }
+      api(`/api/admin/ads/meta-sync?tenant=${encodeURIComponent(curTenant)}`, { method: 'POST', body: { tenantId: curTenant } })
+        .then((res) => {
+          if (res.campaigns) ADS.campaigns = res.campaigns;
+          if (res.lastMetaSync) ADS.metaSync = res.lastMetaSync;
+          toast(res.message || 'Meta Ad Account & Analytics synced successfully!');
+          adsRenderCampaigns();
+        })
+        .catch((err) => {
+          toast(`Meta sync failed: ${err.message}`, false);
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+          }
+        });
+      return;
+    }
+    const campFilterBtn = e.target.closest('[data-ads-camp-filter]');
+    if (campFilterBtn) {
+      ADS.campFilter = campFilterBtn.dataset.adsCampFilter || 'ALL';
+      adsRenderCampaigns();
+      return;
+    }
     const campLaunch = e.target.closest('[data-camp-launch]');
     if (campLaunch) {
       const campId = campLaunch.dataset.campLaunch;
@@ -3907,12 +4086,12 @@ async function openCampaignAdModal(campToEdit = null) {
 
       const built = buildCampaignFromForm(camp.id);
 
-      if (!['FRESHER', 'EXPERIENCED', 'SENIOR'].includes(built.stream)) {
+      if (!validCodes.includes(built.stream)) {
         if (alertBox && alertMsg) {
-          alertMsg.innerHTML = `<strong>Invalid Workstream:</strong> Campaign ad must be strictly assigned to one of the 3 workstreams: <code>FRESHER</code>, <code>EXPERIENCED</code>, or <code>SENIOR</code>.`;
+          alertMsg.innerHTML = `<strong>Invalid Workstream:</strong> Campaign ad must belong to one of this workspace's streams: <code>${esc(validCodes.join(', '))}</code>.`;
           alertBox.classList.remove('hidden');
         } else {
-          alert('Invalid workstream. Only FRESHER, EXPERIENCED, or SENIOR allowed.');
+          alert('Invalid workstream selected.');
         }
         return;
       }
@@ -3997,32 +4176,88 @@ function adsRenderCampaigns() {
   const fbPageName = tCtx.fbPageName;
   const igHandle = tCtx.igHandle;
 
+  const fmtSync = window.formatMetaSyncTime || ((iso, fb = 'Never synced to Meta') => ({ isSynced: Boolean(iso), label: iso || fb }));
+  const classify = window.classifyMetaCampaignStatus || ((c = {}) => {
+    const raw = String(c.metaEffectiveStatus || c.status || 'DRAFT').toUpperCase();
+    const isSynced = /^\d+$/.test(String(c.metaCampaignId || '')) && !['SIMULATION', 'SIMULATION_FALLBACK'].includes(String(c.deploymentMode || '').toUpperCase());
+    let bucket = 'NOT_SYNCED';
+    if (['ACTIVE', 'LIVE_ACTIVE'].includes(raw)) bucket = 'ACTIVE';
+    else if (['WITH_ISSUES', 'DISAPPROVED', 'ERROR'].includes(raw)) bucket = 'ISSUES';
+    else if (['IN_REVIEW', 'IN_PROCESS', 'PENDING_REVIEW', 'PREAPPROVED'].includes(raw)) bucket = 'IN_REVIEW';
+    else if (raw.includes('PAUSED') || raw === 'SYNCED_PAUSED' || isSynced) bucket = 'PAUSED';
+    return {
+      bucket,
+      isSynced,
+      isActive: bucket === 'ACTIVE',
+      isPaused: bucket === 'PAUSED',
+      isInReview: bucket === 'IN_REVIEW',
+      isNotSynced: bucket === 'NOT_SYNCED',
+      isIssues: bucket === 'ISSUES',
+      effectiveLabel: raw,
+    };
+  });
+
+  const activeTab = ADS.campFilter || 'ALL';
+  const countBy = (b) => list.filter((c) => classify(c).bucket === b).length;
+  const activeCount = countBy('ACTIVE');
+  const pausedCount = countBy('PAUSED');
+  const reviewCount = countBy('IN_REVIEW');
+  const notSyncedCount = countBy('NOT_SYNCED');
+  const syncedCount = list.filter((c) => classify(c).isSynced).length;
+  const issuesCount = countBy('ISSUES');
+
+  const filteredList = list.filter((c) => {
+    const cls = classify(c);
+    if (activeTab === 'ACTIVE') return cls.isActive;
+    if (activeTab === 'PAUSED') return cls.isPaused;
+    if (activeTab === 'IN_REVIEW') return cls.isInReview;
+    if (activeTab === 'NOT_SYNCED') return cls.isNotSynced;
+    if (activeTab === 'SYNCED') return cls.isSynced;
+    if (activeTab === 'ISSUES') return cls.isIssues;
+    return true;
+  });
+
+  const acctSyncFmt = fmtSync(ADS.metaSync?.lastMetaSyncedAt, 'Not synced with Meta Ads Manager yet');
+  const analyticsSyncFmt = fmtSync(ADS.metaSync?.lastAnalyticsSyncedAt, 'Analytics not pulled yet');
+  const adAcctDisplay = ADS.metaSync?.adAccountId || ADS.metaAdAccountId || 'Not linked';
+
   el.innerHTML = `
     <div class="bg-slate-900/70 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
-      <!-- Tenant Meta Account Bar -->
-      <div class="px-4 py-2 bg-slate-950/80 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div class="flex items-center gap-3">
-          <span class="text-slate-400 font-medium">Workspace Meta Channels:</span>
-          <span class="text-white font-semibold flex items-center gap-1.5"><i class="fa-brands fa-facebook text-blue-400"></i> ${fbPageName}</span>
+      <!-- Tenant Meta Ad Account & Analytics Sync Banner -->
+      <div class="px-4 py-2.5 bg-slate-950/85 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="text-white font-semibold flex items-center gap-1.5"><i class="fa-brands fa-facebook text-blue-400"></i> ${esc(fbPageName)}</span>
           <span class="text-slate-600">&bull;</span>
-          <span class="text-pink-400 font-mono font-medium flex items-center gap-1"><i class="fa-brands fa-instagram"></i> ${igHandle}</span>
+          <span class="text-pink-400 font-mono font-medium flex items-center gap-1"><i class="fa-brands fa-instagram"></i> ${esc(igHandle)}</span>
+          <span class="text-slate-600">&bull;</span>
+          <span class="text-sky-300 font-mono text-[11px]"><i class="fa-brands fa-meta text-sky-400 mr-1"></i>${esc(adAcctDisplay)}</span>
         </div>
-        <div class="flex items-center gap-2">
-          <span class="text-[10px] font-mono px-2 py-0.5 rounded ${isSmeram ? 'bg-sky-950 text-sky-300 border border-sky-800' : 'bg-emerald-950 text-emerald-300 border border-emerald-800'} font-bold">
-            ${isSmeram ? 'Meta Ads Direct' : 'Omnichannel CTWA'}
+        <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+          <span class="px-2 py-0.5 rounded border ${acctSyncFmt.isSynced ? 'bg-emerald-950/70 text-emerald-300 border-emerald-800' : 'bg-amber-950/70 text-amber-300 border-amber-800'}" title="Last Meta Ad Account Status Sync">
+            <i class="fa-solid ${acctSyncFmt.isSynced ? 'fa-circle-check' : 'fa-clock'} mr-1"></i>Meta Sync: ${esc(acctSyncFmt.label)}
+          </span>
+          <span class="px-2 py-0.5 rounded border ${analyticsSyncFmt.isSynced ? 'bg-sky-950/70 text-sky-300 border-sky-800' : 'bg-slate-900 text-slate-400 border-slate-800'}" title="Last Meta Insights Analytics Sync">
+            <i class="fa-solid fa-chart-line mr-1"></i>Analytics: ${esc(analyticsSyncFmt.label)}
           </span>
         </div>
       </div>
+
+      <!-- Campaign Status Filter Tabs & Action Bar (AiSensy / Interakt / Wati Standard) -->
       <div class="p-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-950/40">
-        <div>
-          <div class="flex items-center gap-2">
-            <span class="font-semibold text-white text-sm"><i class="fa-solid fa-layer-group text-blue-400 mr-1"></i> Campaign Ads List (Drafts, Saved Ads &amp; Demo Runs)</span>
-            <span class="text-xs bg-slate-800 text-slate-300 font-mono px-2 py-0.5 rounded-full">${list.length} saved</span>
-          </div>
-          <p class="text-[11px] text-slate-400 mt-0.5">Test to 1 or 2 WhatsApp numbers before Go Live to verify the mapped workflow and ensure zero wasted ad budget.</p>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" data-ads-camp-filter="ALL" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${activeTab === 'ALL' ? 'bg-emerald-600 text-white shadow' : 'bg-slate-800 hover:bg-slate-700 text-slate-300'}">All Ads <span class="ml-1 opacity-80 font-mono">${list.length}</span></button>
+          <button type="button" data-ads-camp-filter="ACTIVE" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${activeTab === 'ACTIVE' ? 'bg-emerald-700 text-white shadow' : 'bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-800/50'}">Active <span class="ml-1 font-mono">${activeCount}</span></button>
+          <button type="button" data-ads-camp-filter="PAUSED" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${activeTab === 'PAUSED' ? 'bg-slate-600 text-white shadow' : 'bg-slate-800 hover:bg-slate-700 text-slate-300'}">Paused <span class="ml-1 font-mono">${pausedCount}</span></button>
+          <button type="button" data-ads-camp-filter="IN_REVIEW" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${activeTab === 'IN_REVIEW' ? 'bg-sky-600 text-white shadow' : 'bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-800/50'}">In Review <span class="ml-1 font-mono">${reviewCount}</span></button>
+          <button type="button" data-ads-camp-filter="NOT_SYNCED" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${activeTab === 'NOT_SYNCED' ? 'bg-amber-600 text-white shadow' : 'bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-800/50'}">Draft / Not Synced <span class="ml-1 font-mono">${notSyncedCount}</span></button>
+          <button type="button" data-ads-camp-filter="SYNCED" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${activeTab === 'SYNCED' ? 'bg-blue-700 text-white shadow' : 'bg-slate-800 hover:bg-slate-700 text-sky-300 border border-blue-800/50'}">Synced to Meta <span class="ml-1 font-mono">${syncedCount}</span></button>
+          <button type="button" data-ads-camp-filter="ISSUES" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${activeTab === 'ISSUES' ? 'bg-rose-700 text-white shadow' : 'bg-slate-800 hover:bg-slate-700 text-rose-300 border border-rose-800/50'}">With Issues <span class="ml-1 font-mono">${issuesCount}</span></button>
         </div>
         <div class="flex items-center gap-2">
-          <button type="button" id="ads-btn-new-camp" class="text-xs bg-blue-600 hover:bg-blue-500 text-white font-medium px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow transition"><i class="fa-solid fa-plus"></i> New Campaign Ad</button>
+          <button type="button" id="ads-btn-meta-sync" class="text-xs bg-blue-600 hover:bg-blue-500 text-white font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow transition" title="Pull live campaigns, effective_status &amp; Insights analytics from connected Meta Ad Account">
+            <i class="fa-solid fa-arrows-rotate text-[11px]"></i> Sync Meta &amp; Analytics
+          </button>
+          <button type="button" id="ads-btn-new-camp" class="text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow transition"><i class="fa-solid fa-plus"></i> New Campaign Ad</button>
         </div>
       </div>
 
@@ -4034,19 +4269,31 @@ function adsRenderCampaigns() {
               <th class="py-2.5 px-3">Stream / Program</th>
               <th class="py-2.5 px-3">Target Audience</th>
               <th class="py-2.5 px-3">Budget &amp; Platforms</th>
-              <th class="py-2.5 px-3">Status</th>
-              <th class="py-2.5 px-3">Last Demo Test</th>
+              <th class="py-2.5 px-3">Meta Analytics (Spend / Clicks / Conv)</th>
+              <th class="py-2.5 px-3">Meta Status &amp; Sync Time</th>
               <th class="py-2.5 px-3 text-right">Actions</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-800/60">
-            ${list.length ? list.map((c) => {
+            ${filteredList.length ? filteredList.map((c) => {
               const streamName = ADS.data?.streams?.[c.stream]?.name || c.stream;
               const streamCls = c.stream === 'FRESHER' ? 'bg-emerald-600/20 text-emerald-300' : c.stream === 'EXPERIENCED' ? 'bg-blue-600/20 text-blue-300' : 'bg-violet-600/20 text-violet-300';
-              const statusCls = c.status === 'DEMO_TESTED' ? 'bg-emerald-600/20 text-emerald-300' : c.status === 'LIVE_READY' ? 'bg-blue-600/20 text-blue-300' : 'bg-slate-800 text-slate-300';
-              const lastTestInfo = c.lastTest
-                ? `<span class="text-slate-300 font-mono text-[11px]">${(c.lastTest.phones || []).map(p => `+${p}`).join(', ')}</span><div class="text-[10px] text-slate-500">${fmt(c.lastTest.at)} · <span class="text-emerald-400 font-mono">${esc(c.lastTest.workflowCode)}</span></div>`
-                : '<span class="text-slate-500 italic">Not tested yet</span>';
+              const cls = classify(c);
+              const statusCls = cls.isActive
+                ? 'bg-emerald-600/20 text-emerald-300 border border-emerald-700/60'
+                : cls.isIssues
+                  ? 'bg-rose-950 text-rose-300 border border-rose-800'
+                  : cls.isInReview
+                    ? 'bg-sky-950 text-sky-300 border border-sky-800'
+                    : cls.isPaused
+                      ? 'bg-slate-800 text-slate-200 border border-slate-700'
+                      : 'bg-amber-950/70 text-amber-300 border border-amber-700/60';
+              const rowMetaSync = fmtSync(c.lastMetaSyncedAt, 'Not synced to Meta yet');
+              const rowAnalyticsSync = fmtSync(c.lastAnalyticsSyncedAt, 'Analytics not pulled');
+              const spendVal = Number(c.amountSpent || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 });
+              const imprVal = Number(c.impressions || 0).toLocaleString();
+              const clicksVal = Number(c.linkClicks || 0).toLocaleString();
+              const convVal = Number(c.conversions || 0).toLocaleString();
               return `
                 <tr class="hover:bg-slate-800/30 transition">
                   <td class="py-2.5 px-3 font-semibold text-white">
@@ -4084,17 +4331,38 @@ function adsRenderCampaigns() {
                     <div><b>₹${c.dailyBudget}</b>/day · ${c.durationDays}d</div>
                     <div class="text-[11px] text-slate-400 mt-0.5">${(c.platforms || []).join(', ')}</div>
                   </td>
-                  <td class="py-2.5 px-3">
-                    <span class="text-[11px] px-2 py-0.5 rounded-full ${statusCls} font-medium">${esc(c.status || 'DRAFT')}</span>
+                  <td class="py-2.5 px-3 text-xs font-mono">
+                    <div class="text-white font-bold">₹${spendVal} <span class="text-[10px] text-slate-400 font-normal">spent</span></div>
+                    <div class="text-[10px] text-slate-400">${imprVal} impr &bull; ${clicksVal} clicks &bull; <span class="text-emerald-300">${convVal} conv</span></div>
                   </td>
-                  <td class="py-2.5 px-3 text-xs">
-                    ${lastTestInfo}
+                  <td class="py-2.5 px-3 space-y-1">
+                    <div>
+                      <span class="text-[10px] px-2 py-0.5 rounded-full ${statusCls} font-bold">${esc(cls.isActive ? 'ACTIVE (META)' : cls.effectiveLabel)}</span>
+                    </div>
+                    <div class="text-[10px] font-mono ${cls.isSynced ? 'text-sky-300' : 'text-amber-400'}">
+                      ${cls.isSynced ? `Meta ID: ${esc(c.metaCampaignId)}` : 'Local Draft (Not pushed to Meta)'}
+                    </div>
+                    <div class="text-[9px] font-mono ${rowMetaSync.isSynced ? 'text-emerald-400' : 'text-amber-400'}">
+                      Meta Sync: ${esc(rowMetaSync.label)}
+                    </div>
+                    <div class="text-[9px] font-mono ${rowAnalyticsSync.isSynced ? 'text-sky-400' : 'text-slate-500'}">
+                      Analytics: ${esc(rowAnalyticsSync.label)}
+                    </div>
                   </td>
                   <td class="py-2.5 px-3 text-right">
-                    <div class="flex items-center justify-end gap-1.5">
-                      <button type="button" data-camp-launch="${esc(c.id)}" class="text-xs ${c.status === 'LIVE_ACTIVE' ? 'bg-sky-600/30 text-sky-300 border border-sky-500/40' : 'bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30'} px-2.5 py-1 rounded-md flex items-center gap-1 transition shadow" title="Deploy Live to Meta Marketing API">
-                        <i class="fa-solid fa-rocket text-[10px]"></i> ${c.status === 'LIVE_ACTIVE' ? 'Live on Meta' : 'Launch'}
+                    <div class="flex items-center justify-end gap-1.5 flex-wrap">
+                      <button type="button" data-camp-sync="${esc(c.id)}" class="text-xs bg-sky-950/80 hover:bg-sky-900 text-sky-300 border border-sky-700/60 px-2.5 py-1 rounded-md flex items-center gap-1 transition shadow" title="Sync status &amp; Analytics with Meta Ads Manager">
+                        <i class="fa-solid fa-arrows-rotate text-[10px]"></i> Sync Meta
                       </button>
+                      ${cls.isSynced ? `
+                        <button type="button" data-camp-toggle-status="${esc(c.id)}" data-next-status="${cls.isActive ? 'PAUSED' : 'LIVE_ACTIVE'}" class="text-xs ${cls.isActive ? 'bg-amber-950/80 hover:bg-amber-900 text-amber-200 border border-amber-700/60' : 'bg-emerald-600 hover:bg-emerald-500 text-white'} px-2.5 py-1 rounded-md flex items-center gap-1 transition shadow" title="${cls.isActive ? 'Pause campaign on Meta' : 'Activate campaign on Meta'}">
+                          <i class="fa-solid ${cls.isActive ? 'fa-pause' : 'fa-play'} text-[10px]"></i> ${cls.isActive ? 'Pause' : 'Activate'}
+                        </button>
+                      ` : `
+                        <button type="button" data-camp-launch="${esc(c.id)}" class="text-xs bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 px-2.5 py-1 rounded-md flex items-center gap-1 transition shadow" title="Deploy to Meta Ads Manager (PAUSED)">
+                          <i class="fa-solid fa-rocket text-[10px]"></i> Launch
+                        </button>
+                      `}
                       <button type="button" data-camp-test="${esc(c.id)}" class="text-xs bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 px-2.5 py-1 rounded-md flex items-center gap-1 transition" title="Run demo test or Meta Experience Preview">
                         <i class="fa-solid fa-play text-[10px]"></i> Test Demo
                       </button>
@@ -4111,15 +4379,14 @@ function adsRenderCampaigns() {
                   </td>
                 </tr>
               `;
-            }).join('') : `<tr><td colspan="7" class="text-center py-6 text-slate-500 text-xs">No campaign ads saved yet. Click "+ New Campaign Ad" to add one.</td></tr>`}
+            }).join('') : `<tr><td colspan="7" class="text-center py-6 text-slate-500 text-xs">${list.length ? `No campaign ads in status "${esc(activeTab)}".` : 'No campaign ads saved yet. Click "+ New Campaign Ad" or "Sync Meta &amp; Analytics" to load campaigns.'}</td></tr>`}
           </tbody>
         </table>
       </div>
     </div>
   `;
 }
-
-// Upload custom poster image file helper
+if (typeof window !== 'undefined') window.adsRenderCampaigns = adsRenderCampaigns;
 async function uploadPosterImageFile(file) {
   return new Promise((resolve, reject) => {
     if (!file) return reject(new Error('No file selected'));
@@ -5158,6 +5425,9 @@ async function loadAds() {
 
   ADS.data = adsData;
   ADS.campaigns = (campData && campData.campaigns) || [];
+  ADS.metaSync = campData?.lastMetaSync || null;
+  ADS.metaAdAccountId = campData?.adAccountId || '';
+  ADS.metaConnected = Boolean(campData?.metaConnected);
   if (ADS.data.order && ADS.data.order.length && !ADS.data.order.includes(ADS.stream)) {
     ADS.stream = ADS.data.order[0];
   }
@@ -5176,6 +5446,8 @@ async function loadAds() {
         if (cList.length > 0) {
           window.SMERAM_CAMPAIGNS_CACHE = cList;
         }
+        if (sData.lastMetaSync) window.SMERAM_META_LAST_SYNC = sData.lastMetaSync;
+        if (sData.metaAdAccountId) window.SMERAM_AD_ACCOUNT_ID = sData.metaAdAccountId;
       }
     } catch (e) {
       console.warn('Failed to load saved Smeram campaigns:', e);
@@ -5275,6 +5547,9 @@ async function adsLoadCampaigns(force = false) {
   if (!ADS.campaigns || force) {
     const d = await api('/api/admin/ads/campaigns').catch(() => ({ campaigns: [] }));
     ADS.campaigns = d.campaigns || [];
+    if (d.lastMetaSync !== undefined) ADS.metaSync = d.lastMetaSync;
+    if (d.adAccountId !== undefined) ADS.metaAdAccountId = d.adAccountId;
+    if (d.metaConnected !== undefined) ADS.metaConnected = Boolean(d.metaConnected);
   }
   return ADS.campaigns;
 }

@@ -1527,6 +1527,9 @@ window.switchWorkspaceTenant = function(newTenant) {
   if (typeof ADS !== 'undefined') {
     ADS.stream = resetStream;
     ADS.plans = null; // force reload plans for the selected tenant
+    ADS.campaigns = null;
+    ADS.metaSync = null;
+    ADS.campFilter = 'ALL';
   }
   if (typeof ED !== 'undefined') {
     ED.data = null;
