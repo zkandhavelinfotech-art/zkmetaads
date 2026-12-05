@@ -1105,6 +1105,51 @@ const TENANT_PROFILES = {
     waStatusText: 'Homecare Intake',
   }
 };
+window.TENANT_PROFILES = TENANT_PROFILES;
+
+async function loadWorkspacesCatalog() {
+  try {
+    const res = await fetch('/api/workspaces/list');
+    if (!res.ok) return;
+    const rows = await res.json().catch(() => []);
+    if (!Array.isArray(rows)) return;
+    const switcherEl = $('#tenant-switcher');
+    for (const t of rows) {
+      const code = String(t.code || t.id || '').toLowerCase();
+      if (!code) continue;
+      if (!TENANT_PROFILES[code]) {
+        const isMetaOnly = t.client_type === 'META_ADS_ONLY';
+        TENANT_PROFILES[code] = {
+          id: code,
+          name: t.name || code.toUpperCase(),
+          fbPageName: t.facebook_page || t.name || code,
+          igHandle: t.instagram_handle || `@${code.replace(/[^a-z0-9]/g, '_')}`,
+          subtitle: t.brand_tagline || t.plan || 'Isolated Client Workspace',
+          type: t.client_type || 'META_ADS_WHATSAPP',
+          typeLabel: isMetaOnly ? 'Meta Ads Direct (FB+IG)' : 'Client Workspace (Meta + WA)',
+          typeClass: isMetaOnly ? 'bg-sky-950 text-sky-300 border-sky-800' : 'bg-indigo-950 text-indigo-300 border-indigo-800',
+          typeIcon: isMetaOnly ? 'fa-brands fa-meta text-sky-400' : 'fa-solid fa-building text-indigo-400',
+          logo: t.brand_logo_url || '/img/favicon.png',
+          waStatusText: isMetaOnly ? '(Not Required)' : (t.whatsapp_number ? 'Connected' : 'Pending'),
+        };
+      }
+      if (switcherEl && !Array.from(switcherEl.options).some((opt) => opt.value.toLowerCase() === code)) {
+        const opt = document.createElement('option');
+        opt.value = code;
+        opt.textContent = `${t.name || code} (${code})`;
+        switcherEl.appendChild(opt);
+      }
+    }
+    if (switcherEl && currentTenant) {
+      switcherEl.value = String(currentTenant).toLowerCase();
+    }
+  } catch (e) {}
+}
+if (typeof document !== 'undefined') {
+  loadWorkspacesCatalog().then(() => {
+    try { applyTenantProfileToUI(currentTenant); } catch (e) {}
+  });
+}
 
 function isHomecareTenant(tid) {
   const clean = String(tid || '').toLowerCase();
@@ -1121,7 +1166,7 @@ function applyTenantProfileToUI(tenantId) {
     localStorage.setItem('activeTenant', tid);
   } catch (e) {}
 
-  const defaultTenantStream = (tid === 'smeram') ? 'HAIR_OIL_AI_VIDEO' : (isHomecare ? 'HOME_CARE' : 'FRESHER');
+  const defaultTenantStream = (tid === 'smeram') ? 'HAIR_OIL_AI_VIDEO' : (isHomecare ? 'HOME_CARE' : (tid === 'rta' ? 'FRESHER' : 'GENERAL'));
   if (typeof ADS !== 'undefined') {
     ADS.stream = defaultTenantStream;
   }
@@ -1139,14 +1184,14 @@ function applyTenantProfileToUI(tenantId) {
 
   const profile = TENANT_PROFILES[tid] || {
     id: tid,
-    name: tid.toUpperCase(),
-    subtitle: 'Client Workspace',
+    name: tid.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+    subtitle: 'Isolated Client Workspace',
     type: 'META_ADS_WHATSAPP',
-    typeLabel: 'Active Client',
+    typeLabel: 'Client Workspace',
     typeClass: 'bg-slate-800 text-slate-300 border-slate-700',
     typeIcon: 'fa-solid fa-building',
-    logo: '/img/rta-logo.png',
-    waStatusText: '',
+    logo: '/img/favicon.png',
+    waStatusText: 'Pending',
   };
 
   try {
@@ -1208,7 +1253,7 @@ function applyTenantProfileToUI(tenantId) {
     if (d2cGroup) d2cGroup.classList.add('hidden');
     if (goLiveBtn) goLiveBtn.classList.add('hidden');
     if (wfLabel) wfLabel.textContent = 'Homecare Flows (HC01-06)';
-  } else {
+  } else if (tid === 'rta') {
     if (waGroup) waGroup.classList.remove('hidden');
     if (crmGroup) crmGroup.classList.remove('hidden');
     if (webGroup) webGroup.classList.remove('hidden');
@@ -1216,6 +1261,14 @@ function applyTenantProfileToUI(tenantId) {
     if (d2cGroup) d2cGroup.classList.add('hidden');
     if (goLiveBtn) goLiveBtn.classList.remove('hidden');
     if (wfLabel) wfLabel.textContent = 'Workflows (WF01-20)';
+  } else {
+    if (waGroup) waGroup.classList.remove('hidden');
+    if (crmGroup) crmGroup.classList.remove('hidden');
+    if (webGroup) webGroup.classList.add('hidden');
+    if (autoGroup) autoGroup.classList.remove('hidden');
+    if (d2cGroup) d2cGroup.classList.add('hidden');
+    if (goLiveBtn) goLiveBtn.classList.remove('hidden');
+    if (wfLabel) wfLabel.textContent = 'Workspace Workflows';
   }
 
   // Toggle Overview Panels (Smeram D2C vs RTA / Homecare)
@@ -1242,22 +1295,29 @@ function applyTenantProfileToUI(tenantId) {
       portalLink.href = profile.website || 'https://murugahomecare.com';
       portalText.textContent = 'Agency Website';
       if (portalIcon) portalIcon.className = 'fa-solid fa-house-medical text-teal-400 text-xs';
-    } else {
+    } else if (tid === 'rta') {
       portalLink.href = '/client/home';
       portalText.textContent = 'Student Portal';
       if (portalIcon) portalIcon.className = 'fa-solid fa-graduation-cap text-sky-400 text-xs';
+    } else {
+      portalLink.href = `/client/home?tenant=${encodeURIComponent(tid)}`;
+      portalText.textContent = 'Client Portal';
+      if (portalIcon) portalIcon.className = 'fa-solid fa-globe text-indigo-400 text-xs';
     }
   }
 
-  // Update Contacts badge (strictly isolated — never show RTA's 591 for Smeram or Homecare)
+  // Update Contacts badge (strictly isolated — only RTA owns the 591 list)
   const contactsBadge = $('#sidebar-contacts-count');
   if (contactsBadge) {
-    if (isMetaOnly || isHomecare) {
-      contactsBadge.textContent = isHomecare ? 'HC' : '0';
-      contactsBadge.classList.toggle('opacity-40', isMetaOnly);
-    } else {
+    if (tid === 'rta') {
       contactsBadge.textContent = '591';
       contactsBadge.classList.remove('opacity-40');
+    } else if (isHomecare) {
+      contactsBadge.textContent = 'HC';
+      contactsBadge.classList.remove('opacity-40');
+    } else {
+      contactsBadge.textContent = '0';
+      contactsBadge.classList.toggle('opacity-40', isMetaOnly);
     }
   }
 
@@ -1308,7 +1368,7 @@ window.switchWorkspaceTenant = function(newTenant) {
     localStorage.setItem('activeTenant', tid);
   } catch (e) {}
 
-  const resetStream = (tid === 'smeram') ? 'HAIR_OIL_AI_VIDEO' : (isHomecareTenant(tid) ? 'HOME_CARE' : 'FRESHER');
+  const resetStream = (tid === 'smeram') ? 'HAIR_OIL_AI_VIDEO' : (isHomecareTenant(tid) ? 'HOME_CARE' : (tid === 'rta' ? 'FRESHER' : 'GENERAL'));
   if (typeof CREATIVE_STATE !== 'undefined') {
     CREATIVE_STATE.stream = resetStream;
   }
@@ -1658,7 +1718,7 @@ async function loadAiSensySummary() {
   const el = $('#aisensy-summary');
   if (!el) return;
   try {
-    const a = await api('/api/admin/aisensy');
+    const a = await api(`/api/admin/aisensy?tenant=${encodeURIComponent(currentTenant)}`);
     const isAi = a.provider === 'aisensy';
     currentWhatsAppProvider = a.provider || 'aisensy';
     updateNavProviderBadges(currentWhatsAppProvider);
@@ -1710,9 +1770,9 @@ async function loadAiSensySummary() {
       return;
     }
 
-    const total = a.report?.coreTotal || 22;
+    const total = a.report?.coreTotal ?? (currentTenant === 'rta' ? 22 : 0);
     const ready = a.report?.coreReady || 0;
-    const projName = a.project?.name || (isAi ? 'RTA AiSensy' : 'ZKWAConnect Live');
+    const projName = a.project?.name || (currentTenant === 'rta' ? (isAi ? 'RTA AiSensy' : 'ZKWAConnect Live') : (TENANT_PROFILES[currentTenant]?.name || currentTenant));
     const waNumber = a.project?.wa_number || '917795783535';
 
     el.innerHTML = `

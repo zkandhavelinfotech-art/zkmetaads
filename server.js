@@ -1272,8 +1272,8 @@ admin.get('/report', handle((req) => reports.summary(req.query.tenant || req.ten
 admin.get(
   '/sessions',
   handle(async (req) => {
-    const tenantId = req.query.tenant || req.tenantId || 'rta';
-    if (tenantId === 'smeram' || homecareAgency.resolveHomecareClient(tenantId)) return [];
+    const tenantId = String(req.query.tenant || req.tenantId || 'rta').toLowerCase();
+    if (tenantId !== 'rta') return [];
     await workflows.ensureUpcomingSessions(tenantId);
     return (await reports.sessions({ tenantId })).map((s) => ({ ...s, scheduled_ist: formatIST(s.scheduled_at) }));
   })
@@ -1441,7 +1441,7 @@ admin.get('/messages', handle((req) => reports.messages({ ...req.query, tenantId
 admin.get(
   '/aisensy',
   handle(async (req) => {
-    const tenantId = req.query.tenant || req.tenantId || 'rta';
+    const tenantId = String(req.query.tenant || req.tenantId || 'rta').toLowerCase();
     if (tenantId === 'smeram') {
       return {
         provider: 'aisensy',
@@ -1456,6 +1456,24 @@ admin.get(
         project: hc.project,
         templates: hc.templates,
         report: hc.report,
+        creatable: [],
+      };
+    }
+    if (tenantId !== 'rta') {
+      const t = await tenants.getTenant(tenantId).catch(() => null);
+      const savedTemplates = (await settings.getValue(`templates_${tenantId}`, [])) || [];
+      return {
+        provider: 'zkwaconnect',
+        tenantId,
+        sending: 'SIMULATION',
+        project: {
+          name: t?.name || tenantId,
+          wa_number: t?.whatsapp_number || 'Not configured yet',
+          status: t?.aisensy_status || 'PENDING_CONFIG',
+        },
+        templates: savedTemplates,
+        totalTemplates: savedTemplates.length,
+        report: { coreReady: savedTemplates.length, coreTotal: savedTemplates.length, ready: savedTemplates.length, rows: [] },
         creatable: [],
       };
     }
@@ -1537,6 +1555,33 @@ admin.get(
     if (homecareAgency.resolveHomecareClient(tenantId)) {
       return homecareAgency.getHomecareZkwaPayload(tenantId);
     }
+    if (String(tenantId || 'rta').toLowerCase() !== 'rta') {
+      const tid = String(tenantId).toLowerCase();
+      const t = await tenants.getTenant(tid).catch(() => null);
+      const savedTemplates = (await settings.getValue(`templates_${tid}`, [])) || [];
+      return {
+        provider: 'zkwaconnect',
+        tenantId: tid,
+        sending: t?.aisensy_api_key ? 'LIVE' : 'SIMULATION',
+        hasApiKey: Boolean(t?.aisensy_api_key),
+        projectApi: Boolean(t?.aisensy_project_api_key),
+        account: {
+          name: t?.name || tid,
+          wa_number: t?.whatsapp_number || 'Not configured',
+          status: t?.aisensy_status || 'PENDING_CONFIG',
+        },
+        project: {
+          name: t?.name || tid,
+          wa_number: t?.whatsapp_number || 'Not configured',
+          status: t?.aisensy_status || 'PENDING_CONFIG',
+        },
+        fetchedAt: new Date().toISOString(),
+        templates: savedTemplates,
+        totalTemplates: savedTemplates.length,
+        report: { coreReady: savedTemplates.length, coreTotal: savedTemplates.length, ready: savedTemplates.length, rows: [] },
+        creatable: [],
+      };
+    }
     const base = { provider: 'zkwaconnect', sending: zkwaconnect.isLive() ? 'LIVE' : 'SIMULATION', hasApiKey: zkwaconnect.hasApiKey() };
     try {
       const account = await zkwaconnect.getAccount({ fresh: req.query.fresh === '1' });
@@ -1596,6 +1641,31 @@ admin.get(
           { name: 'smeram_usage_routine', status: 'APPROVED', total_parameters: 1, category: 'UTILITY' },
           { name: 'smeram_cod_shipping', status: 'APPROVED', total_parameters: 1, category: 'UTILITY' },
         ],
+      };
+    }
+    if (tenantId !== 'rta') {
+      const t = await tenants.getTenant(tenantId).catch(() => null);
+      const savedWfs = (await settings.getValue(`workflows_${tenantId}`, [])) || [];
+      const savedTpls = (await settings.getValue(`templates_${tenantId}`, [])) || [];
+      const plans = await loadAdPlans(tenantId);
+      const streamEntries = Object.entries(plans || { GENERAL: {} }).map(([code, p]) => [
+        code,
+        { name: p.campaignName || `${code} Campaign`, program: t?.name || tenantId },
+      ]);
+      return {
+        tenantId,
+        settings: {
+          workflows: Object.fromEntries(savedWfs.map((w) => [w.code, w.enabled !== false])),
+          campaigns: {},
+          streams: Object.fromEntries(streamEntries.map(([code]) => [code, { schedule: 'Custom Schedule', communityLink: '', webinarLink: '' }])),
+        },
+        defaults: {},
+        workflows: savedWfs,
+        campaigns: {},
+        streams: Object.fromEntries(streamEntries),
+        paramKeys: { full_name: { label: 'Customer Name' }, phone: { label: 'WhatsApp Number' } },
+        drafts: {},
+        templates: savedTpls,
       };
     }
     let templates = [];
@@ -1734,8 +1804,9 @@ async function loadAdPlans(tenantId = 'rta') {
     ? Object.keys(homecareAgency.HOMECARE_STREAMS)
     : isMetaOnly
       ? ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS']
-      : config.STREAM_ORDER;
-  const result = Object.fromEntries(streamOrder.map((code) => [code, { ...tenantDefaults[code], ...(saved[code] || {}) }]));
+      : (tid === 'rta' ? config.STREAM_ORDER : [...new Set([...Object.keys(tenantDefaults || {}), ...Object.keys(saved || {})])]);
+  const effectiveOrder = streamOrder.length ? streamOrder : ['GENERAL'];
+  const result = Object.fromEntries(effectiveOrder.map((code) => [code, { ...(tenantDefaults[code] || {}), ...(saved[code] || {}) }]));
 
   if (isMetaOnly) {
     const hairOilDefaultIcebreakers = [
@@ -1780,7 +1851,7 @@ admin.get(
       ? Object.keys(homecareAgency.HOMECARE_STREAMS)
       : isMetaOnly
         ? ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS']
-        : config.STREAM_ORDER;
+        : (tenantId === 'rta' ? config.STREAM_ORDER : Object.keys(plans || { GENERAL: {} }));
 
     if (isHomecare) {
       const hcPlans = homecareAgency.getHomecarePlans(tenantId);
@@ -1890,11 +1961,26 @@ admin.get(
       streams.ORTHO_OIL = streams.VIRALI_THAILAM;
       streams.FACE_PACK = streams.AYURGOLD_FACE_PACK;
       streams.HEALTH_MIX = streams.HEALTH_MIX_NUTS;
-    } else {
+    } else if (tenantId === 'rta') {
       for (const code of config.STREAM_ORDER) {
         const s = config.STREAMS[code];
         const session = await workflows.getUpcomingSession(code);
         streams[code] = { name: s.name, program: s.program, prefilledMessage: s.prefilledMessage, nextWebinar: formatIST(session.scheduled_at), adsetId: s.adsetId };
+      }
+    } else {
+      const t = await tenants.getTenant(tenantId).catch(() => null);
+      for (const code of streamOrder) {
+        const p = plans[code] || {};
+        streams[code] = {
+          name: p.campaignName || `${code} Campaign`,
+          program: t?.name || tenantId,
+          prefilledMessage: p.prefilledMessage || `Hi, I saw your ${t?.name || tenantId} ad and want details.`,
+          nextWebinar: 'Custom Schedule',
+          adDestination: p.adDestination || 'click_to_whatsapp',
+          cta: p.callToAction || 'Send WhatsApp Message',
+          objective: p.objective || 'Engagement',
+          dailyBudget: p.dailyBudget || 500,
+        };
       }
     }
     return {
@@ -2710,22 +2796,53 @@ function campaignList(scope = 'core') {
 admin.get(
   '/golive',
   handle(async (req) => {
+    const tenantId = String(req.query.tenant || req.tenantId || req.headers['x-tenant-id'] || 'rta').toLowerCase();
+    const isHomecare = Boolean(homecareAgency.resolveHomecareClient(tenantId));
+    const isMetaOnly = (tenantId === 'smeram');
+    const host = req.get('host') || '';
+
+    if (isHomecare) {
+      const hc = homecareAgency.getHomecareZkwaPayload(tenantId);
+      const t = await tenants.getTenant(tenantId).catch(() => null);
+      const items = [
+        { id: 'admin', label: 'Admin dashboard protected (ADMIN_TOKEN)', ok: Boolean(getAdminToken()), fix: 'Set ADMIN_TOKEN in .env and restart.' },
+        { id: 'zkwa', label: `ZKWAConnect WABA connected (${hc.project?.wa_number || 'Pending'})`, ok: Boolean(hc.project?.wa_number), fix: 'Configure ZKWAConnect in Super Admin > Gateways.' },
+        { id: 'templates', label: `Homecare templates ready (${hc.report?.coreReady || 0}/${hc.report?.coreTotal || 0})`, ok: (hc.report?.coreReady || 0) > 0, fix: 'Approve Homecare templates in Templates tab.' },
+        { id: 'meta', label: `Meta Ad Account & Page ready (${t?.facebook_page || tenantId})`, ok: true, fix: 'Connect Meta Business Portfolio.' },
+      ];
+      return { items, campaigns: [], sessions: [], liveSending: Boolean(hc.sending === 'LIVE') };
+    }
+
+    if (tenantId !== 'rta' && !isMetaOnly) {
+      const t = await tenants.getTenant(tenantId).catch(() => null);
+      const savedTpls = (await settings.getValue(`templates_${tenantId}`, [])) || [];
+      const savedCamps = (await settings.getValue(`ad_saved_campaigns_${tenantId}`, [])) || [];
+      const items = [
+        { id: 'admin', label: 'Admin dashboard protected (ADMIN_TOKEN)', ok: Boolean(getAdminToken()), fix: 'Set ADMIN_TOKEN in .env and restart.' },
+        { id: 'meta', label: `Meta Ad Account (${t?.meta_ad_account_id || 'Pending setup'})`, ok: Boolean(t?.meta_ad_account_id), fix: 'Connect your Meta Ad Account in Ad Engine or Settings.' },
+        { id: 'whatsapp', label: `WhatsApp Gateway (${t?.aisensy_status || 'PENDING_CONFIG'})`, ok: t?.aisensy_status === 'CONNECTED_LIVE' || t?.aisensy_status === 'ACTIVE', fix: 'Connect ZKWAConnect or Meta Cloud API credentials.' },
+        { id: 'campaigns', label: `Workspace Campaign Ads created (${savedCamps.length})`, ok: savedCamps.length > 0, fix: 'Create your first campaign in Meta Ad Engine.' },
+        { id: 'templates', label: `Approved message templates (${savedTpls.length})`, ok: savedTpls.length > 0, optional: true, fix: 'Create WhatsApp templates in Templates tab.' },
+      ];
+      return { items, campaigns: [], sessions: [], liveSending: false };
+    }
+
     const checks = (await settings.getValue('campaign_checks', {})) || {};
     const lastWebhook = await settings.getValue('last_webhook', null);
     let report = null;
     let aisensyError = null;
     try {
-      report = aisensy.hasProjectApi() ? aisensy.templateReport(config.CAMPAIGNS, (await aisensy.getAccount()).templates) : null;
+      report = !isMetaOnly && aisensy.hasProjectApi() ? aisensy.templateReport(config.CAMPAIGNS, (await aisensy.getAccount()).templates) : null;
     } catch (err) {
       aisensyError = err.message;
     }
     let live = null;
     try {
-      live = aisensy.hasProjectApi() ? await aisensy.listApiCampaigns() : null;
+      live = !isMetaOnly && aisensy.hasProjectApi() ? await aisensy.listApiCampaigns() : null;
     } catch (err) {
       aisensyError = aisensyError || err.message;
     }
-    const campaigns = campaignList('all').map((c) => ({
+    const campaigns = isMetaOnly ? [] : campaignList('all').map((c) => ({
       ...c,
       templateState: report?.rows.find((r) => r.template === c.template)?.state || null,
       check: checks[c.campaign] || null,
@@ -2734,14 +2851,13 @@ admin.get(
     const core = campaigns.filter((c) => c.scope === 'core');
     const coreLive = core.filter((c) => c.inAiSensy?.status === 'LIVE').length;
     const sessions = [];
-    for (const code of config.STREAM_ORDER) {
-      const s = await workflows.getUpcomingSession(code);
-      sessions.push({ stream: code, name: config.STREAMS[code].name, at: formatIST(s.scheduled_at), joinLink: s.join_link || config.STREAMS[code].webinarLink || '' });
+    if (!isMetaOnly) {
+      for (const code of config.STREAM_ORDER) {
+        const s = await workflows.getUpcomingSession(code);
+        sessions.push({ stream: code, name: config.STREAMS[code].name, at: formatIST(s.scheduled_at), joinLink: s.join_link || config.STREAMS[code].webinarLink || '' });
+      }
     }
-    const tenantId = req.headers['x-tenant-id'] || req.query.tenant || 'rta';
-    const isMetaOnly = (tenantId === 'smeram');
 
-    const host = req.get('host') || '';
     let items = [];
 
     if (isMetaOnly) {
@@ -2899,6 +3015,10 @@ admin.get(
         lastActivity: new Date().toISOString()
       }));
     }
+    if (tenantId !== 'rta') {
+      const savedWfs = (await settings.getValue(`workflows_${tenantId}`, [])) || [];
+      return savedWfs;
+    }
     const [msgRows, eventRows] = await Promise.all([
       db.query('SELECT workflow_code, status, COUNT(*) AS n FROM scheduled_messages GROUP BY workflow_code, status'),
       db.query('SELECT workflow_code, COUNT(*) AS n, MAX(created_at) AS last_at FROM lead_events WHERE workflow_code IS NOT NULL GROUP BY workflow_code'),
@@ -2947,6 +3067,24 @@ admin.post('/payments/upi-approve', handle(async (req) => {
   const result = await payments.approveUpiPayment({ ...(req.body || {}), tenantId: req.tenantId });
   kick();
   return result;
+}));
+
+app.get('/api/workspaces/list', handle(async () => {
+  const list = await tenants.listTenants().catch(() => []);
+  return (Array.isArray(list) ? list : []).map((t) => ({
+    id: t.id,
+    code: t.code || t.id,
+    name: t.name,
+    client_type: t.client_type || (t.code === 'smeram' ? 'META_ADS_ONLY' : 'META_ADS_WHATSAPP'),
+    plan: t.plan,
+    status: t.status,
+    facebook_page: t.facebook_page || '',
+    instagram_handle: t.instagram_handle || '',
+    brand_tagline: t.brand_tagline || '',
+    brand_logo_url: t.brand_logo_url || '',
+    brand_primary_color: t.brand_primary_color || '',
+    whatsapp_number: t.whatsapp_number || '',
+  }));
 }));
 
 app.use('/api/admin', admin);

@@ -640,15 +640,74 @@ window.getCurrentTenant = getCurrentTenant;
 function getTenantAdContext(tid) {
   const clean = String(tid || 'rta').toLowerCase();
   if (clean === 'smeram') {
-    return { kind: 'smeram', fbPageName: 'Smeram Naturals', igHandle: '@smeram_naturals', tierLabel: 'Meta Ads Direct Tier (FB+IG)', isSmeram: true, isHomecare: false };
+    return { kind: 'smeram', fbPageName: 'Smeram Naturals', igHandle: '@smeram_naturals', tierLabel: 'Meta Ads Direct Tier (FB+IG)', isSmeram: true, isHomecare: false, isRta: false };
   }
   if (clean === 'sai-mangala-homecare') {
-    return { kind: 'homecare', fbPageName: 'Sai Mangala Homecare Service', igHandle: '@saimangala_homecare', tierLabel: 'Homecare Workspace (Pro No-Charge)', isSmeram: false, isHomecare: true };
+    return { kind: 'homecare', fbPageName: 'Sai Mangala Homecare Service', igHandle: '@saimangala_homecare', tierLabel: 'Homecare Workspace (Pro No-Charge)', isSmeram: false, isHomecare: true, isRta: false };
   }
   if (clean === 'muruga-homecare') {
-    return { kind: 'homecare', fbPageName: 'Muruga Homecare Service', igHandle: '@muruga_homecare', tierLabel: 'Homecare Workspace (Pro No-Charge)', isSmeram: false, isHomecare: true };
+    return { kind: 'homecare', fbPageName: 'Muruga Homecare Service', igHandle: '@muruga_homecare', tierLabel: 'Homecare Workspace (Pro No-Charge)', isSmeram: false, isHomecare: true, isRta: false };
   }
-  return { kind: 'rta', fbPageName: 'Recruitment Training Academy', igHandle: '@rta_academy', tierLabel: 'Omnichannel WhatsApp Tier', isSmeram: false, isHomecare: false };
+  if (clean === 'rta') {
+    return { kind: 'rta', fbPageName: 'Recruitment Training Academy', igHandle: '@rta_academy', tierLabel: 'Omnichannel WhatsApp Tier', isSmeram: false, isHomecare: false, isRta: true };
+  }
+  const prof = (typeof window !== 'undefined' && window.TENANT_PROFILES && window.TENANT_PROFILES[clean]) || {};
+  const displayName = prof.name || clean.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  const cleanHandle = '@' + clean.replace(/[^a-z0-9]/g, '_');
+  return {
+    kind: 'custom',
+    fbPageName: prof.fbPageName || displayName,
+    igHandle: prof.igHandle || cleanHandle,
+    tierLabel: prof.tierLabel || 'Isolated Client Workspace',
+    isSmeram: prof.clientType === 'META_ADS_ONLY',
+    isHomecare: false,
+    isRta: false,
+  };
+}
+
+function getTenantWorkstreamList(tid) {
+  const clean = String(tid || 'rta').toLowerCase();
+  const tCtx = getTenantAdContext(clean);
+  if (tCtx.isRta) {
+    return [
+      { code: 'FRESHER', label: 'FRESHER — Fresher HR & Recruitment Program (0-2 yrs)' },
+      { code: 'EXPERIENCED', label: 'EXPERIENCED — Experienced TA Program (2-6 yrs)' },
+      { code: 'SENIOR', label: 'SENIOR — Senior 7+ Leadership & Interview Program (7+ yrs)' },
+    ];
+  }
+  if (tCtx.isHomecare) {
+    return [
+      { code: 'HOME_CARE', label: 'HOME_CARE — Home Care (Cook, Baby Care & Maid)' },
+      { code: 'HOME_NURSING', label: 'HOME_NURSING — Home Nursing, Elderly Care & Physiotherapy' },
+      { code: 'JOB_SEEKER', label: 'JOB_SEEKER — Caregiver & Nurse Hiring (Job Seeker)' },
+    ];
+  }
+  if (tCtx.isSmeram) {
+    return [
+      { code: 'HAIR_OIL_AI_VIDEO', label: 'HAIR_OIL_AI_VIDEO — Smeram Traditional Hair Oil (AI Video)' },
+      { code: 'HAIR_OIL_POST', label: 'HAIR_OIL_POST — Smeram Traditional Hair Oil (Promotional Post)' },
+      { code: 'VIRALI_THAILAM', label: 'VIRALI_THAILAM — Virali Thailam Ortho Joint Pain Oil' },
+      { code: 'AYURGOLD_FACE_PACK', label: 'AYURGOLD_FACE_PACK — Ayurgold Ayurvedic Face Pack' },
+      { code: 'HEALTH_MIX_NUTS', label: 'HEALTH_MIX_NUTS — Health Mix with Nuts (450g)' },
+    ];
+  }
+  const streamEntries = Object.entries(ADS?.data?.streams || {});
+  if (streamEntries.length > 0) {
+    return streamEntries.map(([code, s]) => ({
+      code,
+      label: `${code} — ${s?.name || code}`,
+    }));
+  }
+  return [
+    { code: 'GENERAL', label: `GENERAL — ${tCtx.fbPageName} Primary Campaign` },
+    { code: 'LEADS', label: `LEADS — ${tCtx.fbPageName} Lead Generation` },
+    { code: 'AWARENESS', label: `AWARENESS — ${tCtx.fbPageName} Brand Awareness` },
+  ];
+}
+
+function getTenantDefaultStream(tid) {
+  const list = getTenantWorkstreamList(tid);
+  return list[0]?.code || 'GENERAL';
 }
 
 function isCurrentTenantSmeram() {
@@ -656,6 +715,8 @@ function isCurrentTenantSmeram() {
 }
 window.isCurrentTenantSmeram = isCurrentTenantSmeram;
 window.getTenantAdContext = getTenantAdContext;
+window.getTenantWorkstreamList = getTenantWorkstreamList;
+window.getTenantDefaultStream = getTenantDefaultStream;
 
 // =============================================================================
 // Meta Ad Account Billing, Credits & Payment Method Synchronization
@@ -1158,9 +1219,10 @@ function adsRenderWizard() {
   }
   container.classList.remove('hidden');
 
-  const curTenant = (typeof getCurrentTenantId === 'function') ? getCurrentTenantId() : (typeof currentTenant !== 'undefined' ? currentTenant : 'smeram');
+  const curTenant = (typeof getCurrentTenantId === 'function') ? getCurrentTenantId() : (typeof currentTenant !== 'undefined' ? currentTenant : 'rta');
   const isSmeram = (curTenant === 'smeram' || (typeof isCurrentTenantSmeram === 'function' && isCurrentTenantSmeram()));
-  if (!ADS.stream) ADS.stream = isSmeram ? 'HAIR_OIL_AI_VIDEO' : 'FRESHER';
+  const validTenantStreams = getTenantWorkstreamList(curTenant).map((x) => x.code);
+  if (!ADS.stream || !validTenantStreams.includes(ADS.stream)) ADS.stream = getTenantDefaultStream(curTenant);
   if (!ADS.plans) ADS.plans = {};
   if (!ADS.plans[ADS.stream]) {
     ADS.plans[ADS.stream] = (ADS.data?.plans && ADS.data.plans[ADS.stream]) || (ADS.data?.defaults && ADS.data.defaults[ADS.stream]) || {};
@@ -1425,7 +1487,7 @@ function adsRenderWizard() {
         icon: '🌾',
         badge: '₹378 • 99 Units',
       },
-    ] : [
+    ] : tCtx.isRta ? [
       {
         code: 'FRESHER',
         title: 'Freshers (HR & Recruitment)',
@@ -1447,7 +1509,13 @@ function adsRenderWizard() {
         icon: '👔',
         badge: '4th Friday Monthly',
       },
-    ];
+    ] : getTenantWorkstreamList(curTenant).map((st) => ({
+      code: st.code,
+      title: ADS.data?.streams?.[st.code]?.name || st.label.split('—').slice(1).join('—').trim() || st.code,
+      subtitle: `${tCtx.fbPageName} isolated campaign stream`,
+      icon: '🚀',
+      badge: ADS.data?.streams?.[st.code]?.dailyBudget ? `₹${ADS.data.streams[st.code].dailyBudget}/day` : 'Custom',
+    }));
 
     const audList = ADS.audiences?.audiences || [];
     let currentAuds = String(p.customAudiences || '')
@@ -1506,7 +1574,7 @@ function adsRenderWizard() {
             </label>
             <label class="flex items-center gap-2 cursor-pointer text-slate-300">
               <input type="radio" name="wiz-aud-type" value="Custom / Lookalike" ${p.audienceType !== 'Public' ? 'checked' : ''} onchange="ADS.plans['${ADS.stream}'].audienceType = 'Custom / Lookalike'; adsRender();" class="accent-emerald-500" />
-              <span>AiSensy Custom &amp; Lookalike Audience</span>
+              <span>${tCtx.isRta ? 'AiSensy Custom &amp; Lookalike Audience' : 'Meta / Workspace Custom &amp; Lookalike Audience'}</span>
             </label>
           </div>
 
@@ -1516,7 +1584,7 @@ function adsRenderWizard() {
                 <div class="flex items-center gap-2">
                   <span class="font-semibold text-slate-200 flex items-center gap-1.5">
                     <i class="fa-solid fa-users text-emerald-400"></i>
-                    <span>Select AiSensy Target Audience</span>
+                    <span>${tCtx.isRta ? 'Select AiSensy Target Audience' : `Select ${esc(tCtx.fbPageName)} Target Audience`}</span>
                   </span>
                   <span class="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-800/80">
                     <i class="fa-solid fa-square-check mr-1 text-[11px]"></i> Multiple Checkbox Options
@@ -2359,8 +2427,8 @@ async function handleSaveCampaignAdFromWizard() {
     primaryText: p.primaryText || '',
     prefilledMessage: isDirectMeta ? '' : (p.prefilledMessage || ADS.data?.streams?.[ADS.stream]?.prefilledMessage || 'Hi, please register me!'),
     greeting: p.greeting || '',
-    posterUrl: p.posterUrl || (isDirectMeta ? '/img/smeram/product-hair-oil.jpg' : '/img/poster-fresher-masterclass.svg'),
-    posterVerticalUrl: p.posterVerticalUrl || (isDirectMeta ? '/img/smeram/product-hair-oil.jpg' : '/img/poster-fresher-reels-9x16.svg'),
+    posterUrl: p.posterUrl || (isDirectMeta ? '/img/smeram/product-hair-oil.jpg' : (getTenantAdContext(getCurrentTenantId()).isRta ? '/img/poster-fresher-masterclass.svg' : '/img/favicon.png')),
+    posterVerticalUrl: p.posterVerticalUrl || (isDirectMeta ? '/img/smeram/product-hair-oil.jpg' : (getTenantAdContext(getCurrentTenantId()).isRta ? '/img/poster-fresher-reels-9x16.svg' : '/img/favicon.png')),
     icebreakers: isDirectMeta ? [] : adsClone(p.icebreakers || []),
     status: 'DEMO_TESTED',
     createdAt: new Date().toISOString()
@@ -2397,7 +2465,9 @@ function adsRender() {
   if (!panel) return;
   if (!ADS.data) ADS.data = { streams: {}, options: {} };
   if (!ADS.plans) ADS.plans = {};
-  const code = ADS.stream || (isSmeram ? 'HAIR_OIL_AI_VIDEO' : tCtx.isHomecare ? 'HOME_CARE' : 'FRESHER');
+  const code = (ADS.stream && getTenantWorkstreamList(curTenant).some((x) => x.code === ADS.stream))
+    ? ADS.stream
+    : getTenantDefaultStream(curTenant);
   ADS.stream = code;
   const p = (ADS.plans && ADS.plans[code]) || (ADS.data?.plans && ADS.data.plans[code]) || (ADS.data?.defaults && ADS.data.defaults[code]) || (ADS.plans && Object.values(ADS.plans)[0]) || {};
   if (!p.dailyBudget) p.dailyBudget = isSmeram ? 999.99 : 1000;
@@ -2453,7 +2523,7 @@ function adsRender() {
   }
 
   // Stream tabs inside detailed section
-  const orderList = Array.isArray(ADS.data?.order) ? ADS.data.order : (isSmeram ? ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS'] : tCtx.isHomecare ? ['HOME_CARE', 'HOME_NURSING', 'JOB_SEEKER'] : ['FRESHER', 'EXP', 'LEAD']);
+  const orderList = Array.isArray(ADS.data?.order) ? ADS.data.order : getTenantWorkstreamList(curTenant).map((x) => x.code);
   const streamTabsEl = $('#ads-stream-tabs');
   if (streamTabsEl) {
     streamTabsEl.innerHTML = orderList
@@ -3148,26 +3218,43 @@ async function openCampaignAdModal(campToEdit = null) {
   const body = document.getElementById('ads-camp-edit-body');
   if (!dialog || !body) return;
 
+  const curTenant = getCurrentTenantId();
+  const tCtx = getTenantAdContext(curTenant);
+  const tenantStreams = getTenantWorkstreamList(curTenant);
+  const validCodes = tenantStreams.map((x) => x.code);
   const isEdit = Boolean(campToEdit && campToEdit.id);
-  const streamKey = (campToEdit?.stream && ['FRESHER', 'EXPERIENCED', 'SENIOR'].includes(campToEdit.stream))
+  const streamKey = (campToEdit?.stream && validCodes.includes(campToEdit.stream))
     ? campToEdit.stream
-    : (['FRESHER', 'EXPERIENCED', 'SENIOR'].includes(ADS.stream) ? ADS.stream : 'FRESHER');
+    : (validCodes.includes(ADS.stream) ? ADS.stream : getTenantDefaultStream(curTenant));
 
   const currentPlan = ADS.plans?.[streamKey] || ADS.data?.plans?.[streamKey] || {};
+  const defaultHeadline = tCtx.isRta
+    ? 'Free HR Career Webinar'
+    : tCtx.isSmeram
+      ? (ADS.data?.streams?.[streamKey]?.name || `${tCtx.fbPageName} Featured Product`)
+      : `${tCtx.fbPageName} - Featured Campaign`;
+  const defaultPrefilled = tCtx.isRta
+    ? 'Hi, I am interested in joining the HR Fresher Webinar. Please register me!'
+    : tCtx.isHomecare
+      ? `Hi ${tCtx.fbPageName}, I need caregiver / home nursing details.`
+      : `Hi ${tCtx.fbPageName}, I saw your ad and would like more details.`;
+  const defaultGreeting = tCtx.isRta
+    ? 'Hi! 👋 Welcome to Recruitment Training Academy. Tap a question below to get your FREE webinar details.'
+    : `Hi! 👋 Welcome to ${tCtx.fbPageName}. How can we assist you today?`;
 
   const camp = isEdit ? adsClone(campToEdit) : {
     id: `camp_${streamKey.toLowerCase()}_${Date.now()}`,
-    name: `${ADS.data?.streams?.[streamKey]?.name || streamKey} - ${currentPlan.customAudiences || 'Custom Lookalike Campaign Ad'}`,
+    name: `${ADS.data?.streams?.[streamKey]?.name || streamKey} - ${currentPlan.customAudiences || `${tCtx.fbPageName} Campaign Ad`}`,
     stream: streamKey,
-    audienceType: currentPlan.audienceType || 'Custom / Lookalike',
+    audienceType: currentPlan.audienceType || (tCtx.isRta || tCtx.isSmeram || tCtx.isHomecare ? 'Custom / Lookalike' : 'Public'),
     customAudiences: currentPlan.customAudiences || '',
     dailyBudget: currentPlan.dailyBudget || 500,
     durationDays: currentPlan.durationDays || 7,
     platforms: currentPlan.platforms ? [...currentPlan.platforms] : ['Instagram', 'Facebook'],
-    headline: currentPlan.headline || 'Free HR Career Webinar',
+    headline: currentPlan.headline || defaultHeadline,
     primaryText: currentPlan.primaryText || '',
-    prefilledMessage: (campToEdit && campToEdit.prefilledMessage) || currentPlan.prefilledMessage || ADS.data?.streams?.[streamKey]?.prefilledMessage || 'Hi, I am interested in joining the HR Fresher Webinar. Please register me!',
-    greeting: currentPlan.greeting || '',
+    prefilledMessage: (campToEdit && campToEdit.prefilledMessage) || currentPlan.prefilledMessage || ADS.data?.streams?.[streamKey]?.prefilledMessage || defaultPrefilled,
+    greeting: currentPlan.greeting || defaultGreeting,
     icebreakers: adsClone(currentPlan.icebreakers || []),
   };
 
@@ -3183,10 +3270,75 @@ async function openCampaignAdModal(campToEdit = null) {
   }
   const campSelectedSet = new Set(campSelectedAuds);
 
+  const getIceTemplateOptions = (selectedTpl) => {
+    if (tCtx.isRta) {
+      return [
+        { v: 'WF-03A', l: 'WF-03A: Fresher Webinar Invite' },
+        { v: 'WF-03B', l: 'WF-03B: Experienced TA Webinar Invite' },
+        { v: 'WF-03C', l: 'WF-03C: Senior 7+ Leadership Masterclass' },
+        { v: 'WF-02', l: 'WF-02: Program Menu & Qualification' },
+        { v: 'WF-05', l: 'WF-05: Confirmation & Community' },
+        { v: 'WF-19', l: 'WF-19: Counsellor Live Handoff' },
+        { v: 'WF-20', l: 'WF-20: Opt-out' },
+      ];
+    }
+    if (tCtx.isHomecare) {
+      return [
+        { v: 'HC-01', l: 'HC-01: Language & Care Requirement Router' },
+        { v: 'HC-02', l: 'HC-02: Home Care (Cook / Baby Care / Maid)' },
+        { v: 'HC-03', l: 'HC-03: Home Nursing & Elderly Care' },
+        { v: 'HC-04', l: 'HC-04: Caregiver & Nurse Job Application' },
+        { v: 'HC-05', l: 'HC-05: Booking Confirmation & Support' },
+      ];
+    }
+    if (tCtx.isSmeram) {
+      return [
+        { v: 'ORDER_NOW', l: 'ORDER_NOW: Direct Checkout / COD Order' },
+        { v: 'PRODUCT_INFO', l: 'PRODUCT_INFO: Ingredients & Video Details' },
+        { v: 'USAGE_GUIDE', l: 'USAGE_GUIDE: Usage Routine & Care Guide' },
+        { v: 'SHIPPING_FAQ', l: 'SHIPPING_FAQ: COD & Pincode Delivery Info' },
+        { v: 'SUPPORT_LIVE', l: 'SUPPORT_LIVE: Herbal Specialist Consultation' },
+      ];
+    }
+    return [
+      { v: 'INQUIRY_START', l: 'INQUIRY_START: Welcome & Service Overview' },
+      { v: 'PRICING_FAQ', l: 'PRICING_FAQ: Plans & Pricing Details' },
+      { v: 'BOOK_CALL', l: 'BOOK_CALL: Book Callback / Consultation' },
+      { v: 'SUPPORT_LIVE', l: 'SUPPORT_LIVE: Human Agent Handoff' },
+    ];
+  };
+
+  const getIceBlockOptions = () => {
+    if (tCtx.isRta) {
+      return [
+        { v: 'direct_register', l: 'direct_register (Immediate RSVP)' },
+        { v: 'webinar_details', l: 'webinar_details (Agenda & Register button)' },
+        { v: 'program_overview', l: 'program_overview (Curriculum & Fee)' },
+        { v: 'counsellor_handoff', l: 'counsellor_handoff (Human agent handoff)' },
+      ];
+    }
+    if (tCtx.isHomecare) {
+      return [
+        { v: 'language_select', l: 'language_select (EN / TA / HI Selection)' },
+        { v: 'service_intake', l: 'service_intake (Patient / Care Request)' },
+        { v: 'nurse_matching', l: 'nurse_matching (Part-Time / Full-Time)' },
+        { v: 'job_intake', l: 'job_intake (Caregiver Hiring Flow)' },
+      ];
+    }
+    return [
+      { v: 'direct_checkout', l: 'direct_checkout (Order / Booking Action)' },
+      { v: 'product_details', l: 'product_details (Offerings & Highlights)' },
+      { v: 'pricing_info', l: 'pricing_info (Pricing & FAQ)' },
+      { v: 'agent_handoff', l: 'agent_handoff (Connect with Specialist)' },
+    ];
+  };
+
   const renderIcebreakersList = (ices) => {
     if (!ices.length) {
       return `<div class="text-xs text-slate-500 italic p-3 border border-slate-800 rounded-lg text-center">No icebreakers added yet. Click "+ Add Icebreaker" below.</div>`;
     }
+    const tplOpts = getIceTemplateOptions();
+    const blkOpts = getIceBlockOptions();
     return ices.map((ice, i) => `
       <div class="p-3 bg-slate-950/60 border border-slate-800 rounded-xl space-y-2" data-ice-item="${i}">
         <div class="flex items-center justify-between gap-2">
@@ -3196,27 +3348,18 @@ async function openCampaignAdModal(campToEdit = null) {
           </span>
           <button type="button" data-ice-del="${i}" class="text-slate-500 hover:text-rose-400 text-xs p-1 transition" title="Remove question">&times; Remove</button>
         </div>
-        <input class="${ADS_INPUT} text-xs font-medium" data-ice-field="text" value="${esc(ice.text || '')}" placeholder="e.g. When is the next webinar?" required />
+        <input class="${ADS_INPUT} text-xs font-medium" data-ice-field="text" value="${esc(ice.text || '')}" placeholder="e.g. Share pricing & availability" required />
         <div class="grid sm:grid-cols-2 gap-2 text-xs">
           <div>
             <label class="block text-[11px] text-slate-400 mb-0.5">Workflow Template (Engine Journey)</label>
             <select class="${ADS_INPUT} text-xs" data-ice-field="workflowTemplate">
-              <option value="WF-03A" ${ice.workflowTemplate === 'WF-03A' ? 'selected' : ''}>WF-03A: Fresher Webinar Invite</option>
-              <option value="WF-03B" ${ice.workflowTemplate === 'WF-03B' ? 'selected' : ''}>WF-03B: Experienced TA Webinar Invite</option>
-              <option value="WF-03C" ${ice.workflowTemplate === 'WF-03C' ? 'selected' : ''}>WF-03C: Senior 7+ Leadership Masterclass</option>
-              <option value="WF-02" ${ice.workflowTemplate === 'WF-02' ? 'selected' : ''}>WF-02: Program Menu &amp; Qualification</option>
-              <option value="WF-05" ${ice.workflowTemplate === 'WF-05' ? 'selected' : ''}>WF-05: Confirmation &amp; Community</option>
-              <option value="WF-19" ${ice.workflowTemplate === 'WF-19' ? 'selected' : ''}>WF-19: Counsellor Live Handoff</option>
-              <option value="WF-20" ${ice.workflowTemplate === 'WF-20' ? 'selected' : ''}>WF-20: Opt-out</option>
+              ${tplOpts.map((o) => `<option value="${esc(o.v)}" ${ice.workflowTemplate === o.v ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}
             </select>
           </div>
           <div>
             <label class="block text-[11px] text-slate-400 mb-0.5">Workflow Block</label>
             <select class="${ADS_INPUT} text-xs" data-ice-field="workflowBlock">
-              <option value="direct_register" ${ice.workflowBlock === 'direct_register' ? 'selected' : ''}>direct_register (Immediate RSVP)</option>
-              <option value="webinar_details" ${ice.workflowBlock === 'webinar_details' ? 'selected' : ''}>webinar_details (Agenda &amp; Register button)</option>
-              <option value="program_overview" ${ice.workflowBlock === 'program_overview' ? 'selected' : ''}>program_overview (Curriculum &amp; Fee)</option>
-              <option value="counsellor_handoff" ${ice.workflowBlock === 'counsellor_handoff' ? 'selected' : ''}>counsellor_handoff (Human agent handoff)</option>
+              ${blkOpts.map((o) => `<option value="${esc(o.v)}" ${ice.workflowBlock === o.v ? 'selected' : ''}>${esc(o.l)}</option>`).join('')}
             </select>
           </div>
         </div>
@@ -3258,23 +3401,27 @@ async function openCampaignAdModal(campToEdit = null) {
           <label class="block text-xs text-slate-300 font-medium mb-1">
             Campaign Ad Name <span class="text-rose-400">*</span>
           </label>
-          <input id="camp-modal-name" value="${esc(camp.name)}" required class="${ADS_INPUT} text-xs font-semibold" placeholder="e.g. Fresher - Customer Test Audience Ad" />
+          <input id="camp-modal-name" value="${esc(camp.name)}" required class="${ADS_INPUT} text-xs font-semibold" placeholder="${tCtx.isRta ? 'e.g. Fresher - Customer Test Audience Ad' : `e.g. ${esc(tCtx.fbPageName)} - Primary Campaign Ad`}" />
         </div>
 
         <div class="sm:col-span-2">
           <div class="flex items-center justify-between mb-1">
             <label class="block text-xs text-slate-300 font-medium">
-              <i class="fa-solid fa-layer-group text-blue-400 mr-1"></i> Target Workstream / Program <span class="text-rose-400">*</span>
+              <i class="fa-solid fa-layer-group text-blue-400 mr-1"></i> ${tCtx.isSmeram ? 'Target Product / Catalog Stream' : tCtx.isHomecare ? 'Target Homecare Service Stream' : 'Target Workstream / Category'} <span class="text-rose-400">*</span>
             </label>
-            <span class="text-[11px] text-emerald-400 font-mono"><i class="fa-solid fa-shield-halved mr-0.5"></i> Strict 3 Workstreams Only</span>
+            <span class="text-[11px] text-emerald-400 font-mono"><i class="fa-solid fa-shield-halved mr-0.5"></i> ${tCtx.isRta ? 'Strict 3 Workstreams Only' : `${esc(tCtx.fbPageName)} Scoped`}</span>
           </div>
           <select id="camp-modal-stream" class="${ADS_INPUT} text-xs font-semibold" required>
-            <option value="FRESHER" ${camp.stream === 'FRESHER' ? 'selected' : ''}>FRESHER &mdash; Fresher HR &amp; Recruitment Program (0-2 yrs)</option>
-            <option value="EXPERIENCED" ${camp.stream === 'EXPERIENCED' ? 'selected' : ''}>EXPERIENCED &mdash; Experienced TA Program (2-6 yrs)</option>
-            <option value="SENIOR" ${camp.stream === 'SENIOR' ? 'selected' : ''}>SENIOR &mdash; Senior 7+ Leadership &amp; Interview Program (7+ yrs)</option>
+            ${tenantStreams.map((st) => `<option value="${esc(st.code)}" ${camp.stream === st.code ? 'selected' : ''}>${esc(st.label)}</option>`).join('')}
           </select>
           <p class="text-[11px] text-slate-400 mt-1">
-            Must strictly belong to one of the 3 RTA programs. Changing workstream auto-aligns routing templates and webinar invites.
+            ${tCtx.isRta
+              ? 'Must strictly belong to one of the 3 RTA programs. Changing workstream auto-aligns routing templates and webinar invites.'
+              : tCtx.isSmeram
+                ? 'Scoped exclusively to Smeram Naturals D2C Ayurvedic products & Meta conversion tracking.'
+                : tCtx.isHomecare
+                  ? `Scoped exclusively to ${esc(tCtx.fbPageName)} care intake and caregiver hiring flows.`
+                  : `Scoped exclusively to ${esc(tCtx.fbPageName)} workspace campaigns (isolated from all other clients).`}
           </p>
         </div>
       </div>
@@ -3288,7 +3435,7 @@ async function openCampaignAdModal(campToEdit = null) {
               <i class="fa-solid fa-square-check mr-1 text-[11px]"></i> Multiple Checkbox Options
             </span>
           </div>
-          <span class="text-[11px] text-slate-400 font-mono">AiSensy &amp; Meta targeting</span>
+          <span class="text-[11px] text-slate-400 font-mono">${tCtx.isRta ? 'AiSensy &amp; Meta targeting' : `${esc(tCtx.fbPageName)} &bull; Meta targeting`}</span>
         </div>
         <div class="flex items-center gap-4 text-xs">
           <label class="flex items-center gap-1.5 cursor-pointer">
@@ -3303,7 +3450,7 @@ async function openCampaignAdModal(campToEdit = null) {
 
         <div id="camp-modal-custom-aud-box" class="${camp.audienceType === 'Public' ? 'hidden' : ''} pt-1 space-y-2.5">
           <div class="flex items-center justify-between flex-wrap gap-2 text-xs">
-            <label class="text-[11px] text-slate-300 font-medium">Select AiSensy Target Audiences (Multiple Options):</label>
+            <label class="text-[11px] text-slate-300 font-medium">${tCtx.isRta ? 'Select AiSensy Target Audiences (Multiple Options):' : `Select ${esc(tCtx.fbPageName)} Target Audiences (Multiple Options):`}</label>
             <div class="flex items-center gap-2">
               <span id="camp-modal-aud-count" class="text-emerald-400 text-[11px] font-mono font-semibold bg-emerald-950/60 border border-emerald-900/60 px-2 py-0.5 rounded-md">
                 ${campSelectedAuds.length} audience${campSelectedAuds.length === 1 ? '' : 's'} selected
@@ -3329,7 +3476,7 @@ async function openCampaignAdModal(campToEdit = null) {
           <!-- Checkbox List -->
           <div id="camp-modal-aud-list" class="max-h-56 overflow-y-auto space-y-1.5 p-2 bg-[#202c33]/70 border border-[#2a3942] rounded-xl custom-scrollbar">
             ${audList.length === 0 ? `
-              <div class="p-3 text-center text-xs text-slate-400">No AiSensy custom audiences loaded.</div>
+              <div class="p-3 text-center text-xs text-slate-400">No custom audiences created in ${esc(tCtx.fbPageName)} workspace yet.</div>
             ` : audList.map((a) => {
               const isChecked = campSelectedSet.has(a.name) || campSelectedSet.has(a.id);
               return `
@@ -3403,11 +3550,11 @@ async function openCampaignAdModal(campToEdit = null) {
       <div class="space-y-2.5">
         <div>
           <label class="block text-xs text-slate-300 font-medium mb-1">Ad Headline (Max 60 chars) <span class="text-rose-400">*</span></label>
-          <input id="camp-modal-headline" value="${esc(camp.headline || '')}" maxlength="60" required class="${ADS_INPUT} text-xs" placeholder="e.g. Free HR Career Webinar for Freshers" />
+          <input id="camp-modal-headline" value="${esc(camp.headline || '')}" maxlength="60" required class="${ADS_INPUT} text-xs" placeholder="${tCtx.isRta ? 'e.g. Free HR Career Webinar for Freshers' : `e.g. ${esc(tCtx.fbPageName)} Official Offer`}" />
         </div>
         <div>
           <label class="block text-xs text-slate-300 font-medium mb-1">Primary Text (Ad Body Copy) <span class="text-rose-400">*</span></label>
-          <textarea id="camp-modal-primary" rows="3" required class="${ADS_INPUT} text-xs" placeholder="Describe the webinar offer and hook">${esc(camp.primaryText || '')}</textarea>
+          <textarea id="camp-modal-primary" rows="3" required class="${ADS_INPUT} text-xs" placeholder="${tCtx.isRta ? 'Describe the webinar offer and hook' : 'Describe your product, service offer, and call to action'}">${esc(camp.primaryText || '')}</textarea>
         </div>
       </div>
 
@@ -3421,7 +3568,7 @@ async function openCampaignAdModal(campToEdit = null) {
             </span>
             <span class="text-[10px] text-emerald-400 font-mono">Lead Outgoing</span>
           </label>
-          <textarea id="camp-modal-prefilled" rows="2" class="${ADS_INPUT} text-xs font-mono text-emerald-300">${esc(camp.prefilledMessage || currentPlan.prefilledMessage || ADS.data?.streams?.[streamKey]?.prefilledMessage || 'Hi, I am interested in joining the HR Fresher Webinar. Please register me!')}</textarea>
+          <textarea id="camp-modal-prefilled" rows="2" class="${ADS_INPUT} text-xs font-mono text-emerald-300">${esc(camp.prefilledMessage || defaultPrefilled)}</textarea>
           <div class="text-[10px] text-slate-400 mt-0.5">Rendered first as lead's outgoing message bubble.</div>
         </div>
 
@@ -3433,7 +3580,7 @@ async function openCampaignAdModal(campToEdit = null) {
             </span>
             <span class="text-[10px] text-sky-400 font-mono">Default Welcome</span>
           </label>
-          <textarea id="camp-modal-greeting" rows="2" class="${ADS_INPUT} text-xs">${esc(camp.greeting || currentPlan.greeting || 'Hi! 👋 Welcome to Recruitment Training Academy. Tap a question below to get your FREE webinar details.')}</textarea>
+          <textarea id="camp-modal-greeting" rows="2" class="${ADS_INPUT} text-xs">${esc(camp.greeting || defaultGreeting)}</textarea>
           <div class="text-[10px] text-slate-400 mt-0.5">Delivered by default before icebreakers are tapped.</div>
         </div>
 
@@ -3633,11 +3780,14 @@ async function openCampaignAdModal(campToEdit = null) {
         return;
       }
       const s = streamSelect?.value || camp.stream;
-      const tpl = s === 'FRESHER' ? 'WF-03A' : s === 'EXPERIENCED' ? 'WF-03B' : 'WF-03C';
+      const defaultTpl = tCtx.isRta
+        ? (s === 'FRESHER' ? 'WF-03A' : s === 'EXPERIENCED' ? 'WF-03B' : 'WF-03C')
+        : (getIceTemplateOptions()[0]?.v || 'INQUIRY_START');
+      const defaultBlk = getIceBlockOptions()[0]?.v || 'direct_checkout';
       currentIcebreakers.push({
-        text: 'Tell me more about the program',
-        workflowTemplate: tpl,
-        workflowBlock: 'webinar_details',
+        text: tCtx.isRta ? 'Tell me more about the program' : 'Share pricing & availability details',
+        workflowTemplate: defaultTpl,
+        workflowBlock: defaultBlk,
       });
       refreshIcebreakers();
     };
@@ -3666,8 +3816,8 @@ async function openCampaignAdModal(campToEdit = null) {
     const iceItems = [];
     document.querySelectorAll('[data-ice-item]').forEach((itemEl) => {
       const text = itemEl.querySelector('[data-ice-field="text"]')?.value || '';
-      const workflowTemplate = itemEl.querySelector('[data-ice-field="workflowTemplate"]')?.value || 'WF-03A';
-      const workflowBlock = itemEl.querySelector('[data-ice-field="workflowBlock"]')?.value || 'direct_register';
+      const workflowTemplate = itemEl.querySelector('[data-ice-field="workflowTemplate"]')?.value || (getIceTemplateOptions()[0]?.v || 'INQUIRY_START');
+      const workflowBlock = itemEl.querySelector('[data-ice-field="workflowBlock"]')?.value || (getIceBlockOptions()[0]?.v || 'direct_checkout');
       if (text.trim()) {
         iceItems.push({ text: text.trim(), workflowTemplate, workflowBlock });
       }
@@ -3684,7 +3834,7 @@ async function openCampaignAdModal(campToEdit = null) {
       platforms: platforms.length ? platforms : ['Instagram', 'Facebook'],
       headline: (document.getElementById('camp-modal-headline')?.value || '').trim(),
       primaryText: (document.getElementById('camp-modal-primary')?.value || '').trim(),
-      prefilledMessage: (document.getElementById('camp-modal-prefilled')?.value || '').trim() || (currentPlan.prefilledMessage || 'Hi, I am interested in joining the HR Fresher Webinar. Please register me!'),
+      prefilledMessage: (document.getElementById('camp-modal-prefilled')?.value || '').trim() || defaultPrefilled,
       greeting: (document.getElementById('camp-modal-greeting')?.value || '').trim(),
       icebreakers: iceItems.length ? iceItems : currentIcebreakers,
       status: camp.status || 'DRAFT',
@@ -4984,7 +5134,7 @@ async function loadAds() {
         }
       } : {},
       defaults: {},
-      order: isSmeram ? ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS'] : getTenantAdContext(curTenant).isHomecare ? ['HOME_CARE', 'HOME_NURSING', 'JOB_SEEKER'] : ['FRESHER', 'EXP', 'LEAD']
+      order: getTenantWorkstreamList(curTenant).map((x) => x.code)
     };
   }
 
@@ -4994,7 +5144,7 @@ async function loadAds() {
     ADS.stream = ADS.data.order[0];
   }
   if (!ADS.stream) {
-    ADS.stream = isSmeram ? 'HAIR_OIL_AI_VIDEO' : getTenantAdContext(curTenant).isHomecare ? 'HOME_CARE' : 'FRESHER';
+    ADS.stream = getTenantDefaultStream(curTenant);
   }
   if (curTenant === 'smeram' || ADS.data?.clientType === 'META_ADS_ONLY') {
     ADS.adDestination = 'facebook_instagram_direct';
@@ -5027,7 +5177,8 @@ async function loadAds() {
 // Priority 4: Live Campaign Auto-Budget Balancer (Roadmap v0.7.0)
 async function adsLoadBudgetBalancer() {
   try {
-    const status = await api('/api/admin/ads/rebalance-status').catch(() => null);
+    const curTenant = getCurrentTenantId();
+    const status = await api(`/api/admin/ads/rebalance-status?tenant=${encodeURIComponent(curTenant)}`).catch(() => null);
     if (status && status.breakdown) {
       adsRenderBudgetBalancer(status);
     }
@@ -5716,10 +5867,22 @@ const waFormat = (text) =>
     .replace(/\n/g, '<br>');
 
 function phoneReset() {
+  const curTenant = getCurrentTenantId();
+  const tCtx = getTenantAdContext(curTenant);
   const p = (ADS.plans && ADS.plans[ADS.stream]) || {};
   PHONE.forStream = ADS.stream;
-  const prefilled = p.prefilledMessage || ADS.data?.streams?.[ADS.stream]?.prefilledMessage || (ADS.stream === 'EXPERIENCED' ? 'Hi, I am interested in joining the High Paid Recruiter webinar for experienced TA. Please register me!' : ADS.stream === 'SENIOR' ? 'Hi, I am interested in joining the 10X Interview Program webinar for senior job seekers. Please register me!' : 'Hi, I am interested in joining the HR Fresher Webinar. Please register me!');
-  const greetingText = p.greeting || 'Hi! 👋 Welcome to Recruitment Training Academy. Tap a question below to get your FREE webinar details.';
+  const fallbackPrefilled = tCtx.isRta
+    ? (ADS.stream === 'EXPERIENCED'
+      ? 'Hi, I am interested in joining the High Paid Recruiter webinar for experienced TA. Please register me!'
+      : ADS.stream === 'SENIOR'
+        ? 'Hi, I am interested in joining the 10X Interview Program webinar for senior job seekers. Please register me!'
+        : 'Hi, I am interested in joining the HR Fresher Webinar. Please register me!')
+    : `Hi ${tCtx.fbPageName}, I saw your ad and would like more details.`;
+  const fallbackGreeting = tCtx.isRta
+    ? 'Hi! 👋 Welcome to Recruitment Training Academy. Tap a question below to get your FREE webinar details.'
+    : `Hi! 👋 Welcome to ${tCtx.fbPageName}. How can we assist you today?`;
+  const prefilled = p.prefilledMessage || ADS.data?.streams?.[ADS.stream]?.prefilledMessage || fallbackPrefilled;
+  const greetingText = p.greeting || fallbackGreeting;
   PHONE.log = [
     { type: 'user', body: prefilled },
     { type: 'bot', body: greetingText, buttons: [] },
@@ -5738,11 +5901,11 @@ function phoneAdScreen(p) {
 
   const brandName = tCtx.fbPageName;
   const brandHandle = tCtx.igHandle.replace(/^@/, '');
-  const brandLogo = isSmeramTenant ? '/img/smeram/smeram-logo.jpg' : '/img/rta-logo.png';
-  const destUrl = isSmeramTenant ? (p.adDestination || 'https://smeram-naturals.in/product/hair-oil') : tCtx.isHomecare ? (curTenant === 'sai-mangala-homecare' ? 'https://saimangalahomecare.com' : 'https://murugahomecare.com') : 'https://smeram-naturals.in/';
+  const brandLogo = isSmeramTenant ? '/img/smeram/smeram-logo.jpg' : (tCtx.isRta ? '/img/rta-logo.png' : '/img/favicon.png');
+  const destUrl = isSmeramTenant ? (p.adDestination || 'https://smeram-naturals.in/product/hair-oil') : tCtx.isHomecare ? (curTenant === 'sai-mangala-homecare' ? 'https://saimangalahomecare.com' : 'https://murugahomecare.com') : (p.destinationUrl || 'https://whatsapp.com');
   const ctaText = isSmeramTenant ? (p.ctaRecommended || 'Shop Now') : 'Send WhatsApp Message';
 
-  let poster = p.posterUrl || (isSmeramTenant ? '/img/smeram/AI_Marketing_Video_-_Hair_Oil.mp4' : tCtx.isHomecare ? '/img/poster-smeram-festive.svg' : (ADS.stream === 'EXPERIENCED' ? '/img/poster-expta-masterclass.svg' : ADS.stream === 'SENIOR' ? '/img/poster-senior-masterclass.svg' : '/img/poster-fresher-masterclass.svg'));
+  let poster = p.posterUrl || (isSmeramTenant ? '/img/smeram/AI_Marketing_Video_-_Hair_Oil.mp4' : tCtx.isHomecare ? '/img/poster-smeram-festive.svg' : (tCtx.isRta ? (ADS.stream === 'EXPERIENCED' ? '/img/poster-expta-masterclass.svg' : ADS.stream === 'SENIOR' ? '/img/poster-senior-masterclass.svg' : '/img/poster-fresher-masterclass.svg') : '/img/favicon.png'));
   const isVideo = String(poster).toLowerCase().endsWith('.mp4') || p.format?.includes('Video') || p.productKey === 'HAIR_OIL_AI_VIDEO' || ADS.stream === 'HAIR_OIL_AI_VIDEO';
 
   return `
@@ -5892,7 +6055,7 @@ function phoneRender() {
         </div>
       </div>
 
-      ${ADS.stream === 'FRESHER' ? `
+      ${getTenantAdContext(getCurrentTenantId()).isRta && ADS.stream === 'FRESHER' ? `
         <div class="space-y-1.5 p-2 bg-slate-950/70 border border-slate-800 rounded-xl">
           <div class="flex items-center justify-between text-[11px] text-slate-300 font-semibold px-0.5">
             <span><i class="fa-solid fa-layer-group text-emerald-400 mr-1"></i> Fresher Track Personas:</span>
@@ -5927,7 +6090,7 @@ function phoneRender() {
         <button data-phone="play" class="bg-emerald-700 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-lg transition shadow"${PHONE.busy ? ' disabled' : ''}><i class="fa-solid fa-play text-[11px]"></i> Run full test</button>
         <button data-phone="restart" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg transition"><i class="fa-solid fa-rotate-left text-[11px]"></i> Restart</button>
       </div>
-      <div class="text-[11px] text-slate-500 text-center">Dry run with your real AiSensy templates &amp; dates. Nothing is sent.</div>
+      <div class="text-[11px] text-slate-500 text-center">Dry run simulation using ${getTenantAdContext(getCurrentTenantId()).fbPageName} templates &amp; schedule. Nothing is sent.</div>
     </div>`;
   const chat = document.getElementById('phone-chat');
   if (chat) chat.scrollTop = chat.scrollHeight;
@@ -6294,16 +6457,18 @@ function openMetaAdPreviewModal(campaignId, defaultPlatform = 'Instagram') {
 }
 
 function renderInstagramFeedCard(camp, poster) {
+  const tCtx = getTenantAdContext(getCurrentTenantId());
+  const handle = String(tCtx.igHandle || '@brand').replace(/^@/, '');
   return `
     <div class="w-full max-w-md bg-white text-slate-900 rounded-2xl overflow-hidden shadow-2xl border border-slate-200 font-sans">
       <!-- IG Top Bar -->
       <div class="flex items-center justify-between p-3 border-b border-slate-100">
         <div class="flex items-center gap-2.5">
           <div class="w-8 h-8 rounded-full bg-gradient-to-tr from-amber-500 via-rose-500 to-purple-600 p-[2px]">
-            <img src="/img/rta-logo.png" class="w-full h-full rounded-full object-cover bg-white" alt="RTA" onerror="this.onerror=null; this.src='/img/favicon.png'" />
+            <img src="${tCtx.isRta ? '/img/rta-logo.png' : '/img/favicon.png'}" class="w-full h-full rounded-full object-cover bg-white" alt="${esc(tCtx.fbPageName)}" onerror="this.onerror=null; this.src='/img/favicon.png'" />
           </div>
           <div>
-            <div class="text-xs font-bold leading-none text-slate-900">recruitmenttrainingacademy</div>
+            <div class="text-xs font-bold leading-none text-slate-900">${esc(handle)}</div>
             <div class="text-[10px] text-slate-500 mt-0.5">Sponsored &bull; Instagram Feed</div>
           </div>
         </div>
@@ -6341,9 +6506,9 @@ function renderInstagramFeedCard(camp, poster) {
 
         <!-- Caption -->
         <div class="text-xs leading-relaxed text-slate-800">
-          <span class="font-bold text-slate-900">recruitmenttrainingacademy</span>
+          <span class="font-bold text-slate-900">${esc(handle)}</span>
           ${esc(camp.primaryText)}
-          <span class="block text-blue-600 font-medium text-[11px] mt-1">#RecruitmentCareers #HRJobs #Masterclass #TalentAcquisition</span>
+          <span class="block text-blue-600 font-medium text-[11px] mt-1">${tCtx.isRta ? '#RecruitmentCareers #HRJobs #Masterclass #TalentAcquisition' : `#${esc(handle)}`}</span>
         </div>
 
         <div class="text-[11px] text-slate-400">View all 84 comments</div>
@@ -6354,15 +6519,16 @@ function renderInstagramFeedCard(camp, poster) {
 }
 
 function renderFacebookFeedCard(camp, poster) {
+  const tCtx = getTenantAdContext(getCurrentTenantId());
   return `
     <div class="w-full max-w-lg bg-white text-slate-900 rounded-2xl overflow-hidden shadow-2xl border border-slate-200 font-sans">
       <!-- FB Header -->
       <div class="p-3 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
-          <img src="/img/rta-logo.png" class="w-10 h-10 rounded-full object-cover bg-slate-100" alt="RTA" onerror="this.onerror=null; this.src='/img/favicon.png'" />
+          <img src="${tCtx.isRta ? '/img/rta-logo.png' : '/img/favicon.png'}" class="w-10 h-10 rounded-full object-cover bg-slate-100" alt="${esc(tCtx.fbPageName)}" onerror="this.onerror=null; this.src='/img/favicon.png'" />
           <div>
             <div class="text-xs font-bold text-slate-900 flex items-center gap-1">
-              <span>Recruitment Training Academy</span>
+              <span>${esc(tCtx.fbPageName)}</span>
               <i class="fa-solid fa-circle-check text-blue-600 text-[10px]"></i>
             </div>
             <div class="text-[11px] text-slate-500 flex items-center gap-1">
@@ -6389,8 +6555,8 @@ function renderFacebookFeedCard(camp, poster) {
       <div class="p-3 bg-slate-100/80 border-b border-slate-200 flex items-center justify-between gap-3">
         <div class="min-w-0">
           <div class="text-[10px] text-slate-500 uppercase font-bold tracking-wider truncate">API.WHATSAPP.COM</div>
-          <div class="text-xs font-bold text-slate-900 truncate">${esc(camp.headline || 'Free HR Career Webinar')}</div>
-          <div class="text-[11px] text-slate-600 truncate">Connect with Recruitment Training Academy on WhatsApp</div>
+          <div class="text-xs font-bold text-slate-900 truncate">${esc(camp.headline || `${tCtx.fbPageName} Ad`)}</div>
+          <div class="text-[11px] text-slate-600 truncate">Connect with ${esc(tCtx.fbPageName)} on WhatsApp</div>
         </div>
         <button type="button" onclick="phonePlay(); document.getElementById('ads-placement-preview-dialog')?.classList.add('hidden');" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs px-3.5 py-2 rounded-lg transition shrink-0 flex items-center gap-1.5 shadow-xs">
           <i class="fa-brands fa-whatsapp text-emerald-600 text-sm"></i> Send Message
@@ -6411,6 +6577,8 @@ function renderFacebookFeedCard(camp, poster) {
 }
 
 function renderStoriesReelsCard(camp, poster) {
+  const tCtx = getTenantAdContext(getCurrentTenantId());
+  const handle = String(tCtx.igHandle || '@brand').replace(/^@/, '');
   return `
     <div class="w-full max-w-xs bg-slate-950 text-white rounded-[32px] overflow-hidden shadow-2xl border-4 border-slate-800 aspect-[9/16] relative flex flex-col justify-between p-4 font-sans">
       <!-- Progress Bar on Top -->
@@ -6421,9 +6589,9 @@ function renderStoriesReelsCard(camp, poster) {
       <!-- Profile Header -->
       <div class="flex items-center justify-between relative z-10">
         <div class="flex items-center gap-2">
-          <img src="/img/rta-logo.png" class="w-7 h-7 rounded-full object-cover bg-white p-0.5" alt="RTA" onerror="this.onerror=null; this.src='/img/favicon.png'" />
+          <img src="${tCtx.isRta ? '/img/rta-logo.png' : '/img/favicon.png'}" class="w-7 h-7 rounded-full object-cover bg-white p-0.5" alt="${esc(tCtx.fbPageName)}" onerror="this.onerror=null; this.src='/img/favicon.png'" />
           <div>
-            <div class="text-xs font-bold">recruitmenttrainingacademy</div>
+            <div class="text-xs font-bold">${esc(handle)}</div>
             <div class="text-[10px] text-slate-300">Sponsored Story</div>
           </div>
         </div>
@@ -6527,7 +6695,7 @@ function openMetaPublishGuideModal(campaignId) {
 // Priority 5: Reels & Stories Creative Optimizer (9:16 Vertical)
 // -----------------------------------------------------------------------------
 const CREATIVE_STATE = {
-  stream: isCurrentTenantSmeram() ? 'HAIR_OIL_AI_VIDEO' : 'FRESHER',
+  stream: getTenantDefaultStream(getCurrentTenantId()),
   ratio: '9:16', // '9:16' | '1:1'
   showSafeZone: true,
   mediaType: 'image', // 'image' | 'video'
@@ -6692,18 +6860,23 @@ function adsRenderCreatives() {
   const smeramStreams = ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS'];
   const homecareStreams = ['HOME_CARE', 'HOME_NURSING', 'JOB_SEEKER'];
   const rtaStreams = ['FRESHER', 'EXPERIENCED', 'SENIOR'];
-  const availableStreams = isSmeram ? smeramStreams : (tCtx.isHomecare ? homecareStreams : rtaStreams);
-  const defaultStream = isSmeram ? 'HAIR_OIL_AI_VIDEO' : (tCtx.isHomecare ? 'HOME_CARE' : 'FRESHER');
+  const customStreams = getTenantWorkstreamList(curTenant).map((x) => x.code);
+  const availableStreams = isSmeram ? smeramStreams : (tCtx.isHomecare ? homecareStreams : (tCtx.isRta ? rtaStreams : customStreams));
+  const defaultStream = getTenantDefaultStream(curTenant);
 
   // Strict stream isolation per tenant scope
   if (!availableStreams.includes(CREATIVE_STATE.stream)) {
     CREATIVE_STATE.stream = availableStreams.includes(ADS.stream) ? ADS.stream : defaultStream;
   }
   const stream = CREATIVE_STATE.stream || defaultStream;
-  const cData = CREATIVE_MAP[stream] || CREATIVE_MAP[defaultStream] || (isSmeram ? CREATIVE_MAP.HAIR_OIL : CREATIVE_MAP.FRESHER);
+  const fallbackPoster = isSmeram
+    ? '/img/smeram/product-hair-oil.jpg'
+    : (tCtx.isRta ? '/img/poster-fresher-masterclass.svg' : '/img/favicon.png');
+  const cData = CREATIVE_MAP[stream]
+    || (isSmeram ? CREATIVE_MAP.HAIR_OIL : (tCtx.isRta ? CREATIVE_MAP.FRESHER : { name: tCtx.fbPageName, v9x16: '/img/favicon.png', s1x1: '/img/favicon.png' }));
   const is9x16 = CREATIVE_STATE.ratio === '9:16';
   const isVideo = (cData.videoUrl && CREATIVE_STATE.mediaType === 'video');
-  const currentImgUrl = (is9x16 ? cData.v9x16 : cData.s1x1) || (isSmeram ? '/img/smeram/product-hair-oil.jpg' : '/img/poster-fresher-masterclass.svg');
+  const currentImgUrl = (is9x16 ? cData.v9x16 : cData.s1x1) || fallbackPoster;
   const activeMediaUrl = isVideo ? cData.videoUrl : currentImgUrl;
   const filename = (activeMediaUrl || '').split('/').pop();
 
@@ -6919,14 +7092,15 @@ document.addEventListener('click', async (e) => {
 
   // Attach to Active Campaign Plan
   if (e.target.closest('#btn-use-in-campaign')) {
-    const stream = CREATIVE_STATE.stream || ADS.stream || 'FRESHER';
-    const cData = CREATIVE_MAP[stream] || CREATIVE_MAP.FRESHER;
-    if (ADS.plans && ADS.plans[stream]) {
+    const curT = getCurrentTenantId();
+    const stream = CREATIVE_STATE.stream || ADS.stream || getTenantDefaultStream(curT);
+    const cData = CREATIVE_MAP[stream];
+    if (cData && ADS.plans && ADS.plans[stream]) {
       ADS.plans[stream].posterVerticalUrl = cData.v9x16;
       adsMarkDirty();
       toast(`Attached 9:16 Vertical Creative to ${cData.name} Plan! Click Save Changes above.`);
     } else {
-      toast(`Active plan updated with 9:16 vertical creative.`);
+      toast(`Active plan updated with vertical creative.`);
     }
     return;
   }
