@@ -132,7 +132,7 @@ const sendVersionedHtml = (filename) => (req, res, next) => {
   });
 };
 
-// 0A. Optional Subfolder / Base-Path Mounting (e.g. https://zkgrowth360.in/zkemtads via APP_BASE_PATH=/zkemtads)
+// 0A. Optional Subfolder / Base-Path Mounting (e.g. https://zkads.in/zkemtads via APP_BASE_PATH=/zkemtads)
 const CONFIGURED_BASE_PATH = normalizeBasePath(process.env.APP_BASE_PATH || process.env.PASSENGER_BASE_URI || '');
 app.use((req, res, next) => {
   let bp = CONFIGURED_BASE_PATH || normalizeBasePath(req.get('x-forwarded-prefix') || '');
@@ -153,7 +153,7 @@ app.use((req, res, next) => {
   next();
 });
 
-// 0B. Multi-Domain & Subdomain Routing (zkgrowth360.in/zkemtads, zkmetaads.in, adsapp.zkmetaads.in, adsapi.zkwaconnect.in)
+// 0B. Multi-Domain & Subdomain Routing (zkads.in/zkemtads, zkads.in, adsapp.zkads.in, adsapi.zkwaconnect.in)
 app.use(createDomainRouter({ auth }));
 
 // 1. SaaS Marketing Landing Page (Product Owner / SaaS Owner)
@@ -3434,7 +3434,7 @@ admin.post('/meta/deregister-phone', handle((req) => gateways.deregisterMetaPhon
 function setSessionCookie(req, res, token) {
   if (!token) return;
   const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim().toLowerCase().split(':')[0];
-  const cookieDomain = process.env.COOKIE_DOMAIN || (host.endsWith('zkmetaads.in') ? '.zkmetaads.in' : '');
+  const cookieDomain = process.env.COOKIE_DOMAIN || (host.endsWith('zkads.in') ? '.zkads.in' : '');
   const parts = [
     `auth_token=${encodeURIComponent(token)}`,
     'Path=/',
@@ -3448,7 +3448,7 @@ function setSessionCookie(req, res, token) {
 
 app.post('/api/auth/logout', (req, res) => {
   const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim().toLowerCase().split(':')[0];
-  const cookieDomain = process.env.COOKIE_DOMAIN || (host.endsWith('zkmetaads.in') ? '.zkmetaads.in' : '');
+  const cookieDomain = process.env.COOKIE_DOMAIN || (host.endsWith('zkads.in') ? '.zkads.in' : '');
   const parts = ['auth_token=', 'Path=/', 'SameSite=Lax', 'Max-Age=0'];
   if (cookieDomain) parts.push(`Domain=${cookieDomain}`);
   res.setHeader('Set-Cookie', parts.join('; '));

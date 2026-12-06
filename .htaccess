@@ -1,8 +1,8 @@
 # ============================================================
 # ZKMetaAds Marketing Engine — GoDaddy / Apache Reverse Proxy
 # ============================================================
-# Preserve Host and HTTPS headers so zkmetaads.in,
-# adsapp.zkmetaads.in, and adsapi.zkwaconnect.in route cleanly.
+# Preserve Host and HTTPS headers so zkads.in,
+# adsapp.zkads.in, and adsapi.zkwaconnect.in route cleanly.
 
 RewriteEngine On
 

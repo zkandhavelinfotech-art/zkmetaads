@@ -1,16 +1,16 @@
 # ZKMetaAds Engine — GoDaddy Node.js & Dual-Database Deployment Guide
 
-## 1. Deployment Modes (Launch Now on `zkgrowth360.in/zkemtads` or Full `zkmetaads.in`)
+## 1. Deployment Modes (`zkads.in`)
 
-### Phase 1 — Deploy Now Inside Folder `/zkemtads` on Your Existing Domain (`zkgrowth360.in`)
-You can deploy this Node.js app under a subfolder like **`https://zkgrowth360.in/zkemtads`** (while keeping your main `zkgrowth360.in` website active and linking directly to it for Meta Ads demos/redirections):
+### Phase 1 — Deploy Now Inside Folder `/zkemtads` on Your Existing Domain (`zkads.in`)
+You can deploy this Node.js app under a subfolder like **`https://zkads.in/zkemtads`** (while keeping your main `zkads.in` website active and linking directly to it for Meta Ads demos/redirections):
 
 1. In GoDaddy **cPanel -> File Manager**, upload the project files into folder `zkemtads` (e.g. `/home/<user>/zkemtads`).
 2. In **cPanel -> Setup Node.js App**:
    - **Node.js version**: `20.x` or `22.x LTS`
    - **Application mode**: `Production`
    - **Application root**: `zkemtads`
-   - **Application URL**: `zkgrowth360.in` -> `zkemtads` (`https://zkgrowth360.in/zkemtads`)
+   - **Application URL**: `zkads.in` -> `zkemtads` (`https://zkads.in/zkemtads`)
    - **Application startup file**: `app.js`
 3. Set these **Environment Variables** in `.env` / cPanel Node.js UI:
    ```env
@@ -20,26 +20,26 @@ You can deploy this Node.js app under a subfolder like **`https://zkgrowth360.in
    DB_CLIENT=mysql
    MYSQL_URL=mysql://DB_USER:DB_PASS@127.0.0.1:3306/DB_NAME
    APP_BASE_PATH=/zkemtads
-   MAIN_APP_DOMAIN=zkgrowth360.in
-   ENGINE_APP_DOMAIN=zkgrowth360.in
+   MAIN_APP_DOMAIN=zkads.in
+   ENGINE_APP_DOMAIN=zkads.in
    ENABLE_SUBDOMAIN_REDIRECTS=false
-   COOKIE_DOMAIN=zkgrowth360.in
+   COOKIE_DOMAIN=zkads.in
    ```
-4. Key URLs on `zkgrowth360.in`:
-   - **Main Webapp**: `https://zkgrowth360.in/zkemtads`
-   - **Client Login**: `https://zkgrowth360.in/zkemtads/login`
-   - **Client Admin (All Workspaces)**: `https://zkgrowth360.in/zkemtads/client/admin`
-   - **Super Admin**: `https://zkgrowth360.in/zkemtads/superadmin`
-   - **Meta Ads Redirection / Tracking Link**: `https://zkgrowth360.in/zkemtads/track/smeram?camp=smeram_camp_01&url=...`
-   - **REST API v1 & Swagger UI**: `https://zkgrowth360.in/zkemtads/api/v1/docs`
+4. Key URLs on `zkads.in`:
+   - **Main Webapp**: `https://zkads.in/zkemtads`
+   - **Client Login**: `https://zkads.in/zkemtads/login`
+   - **Client Admin (All Workspaces)**: `https://zkads.in/zkemtads/client/admin`
+   - **Super Admin**: `https://zkads.in/zkemtads/superadmin`
+   - **Meta Ads Redirection / Tracking Link**: `https://zkads.in/zkemtads/track/smeram?camp=smeram_camp_01&url=...`
+   - **REST API v1 & Swagger UI**: `https://zkads.in/zkemtads/api/v1/docs`
 
-### Phase 2 — Upgrade Later When You Purchase `zkmetaads.in`
-Once you purchase `zkmetaads.in`, point all three domains/subdomains in GoDaddy DNS / cPanel Domains to your Node.js app, clear `APP_BASE_PATH=`, and (optionally) set `REDIRECT_SUBPATH_TO_MAIN_DOMAIN=true` to forward old `zkgrowth360.in/zkemtads` visitors directly to `https://zkmetaads.in`:
+### Dedicated Domain Deployment (Recommended)
+Point the domains/subdomains in GoDaddy DNS / cPanel Domains to your Node.js app, clear `APP_BASE_PATH=`, and set `REDIRECT_SUBPATH_TO_MAIN_DOMAIN=true` only if you need to redirect traffic from a subfolder deployment to the root domain:
 
 | Domain / Subdomain | Role | Routes |
 | :--- | :--- | :--- |
-| **`zkmetaads.in`** | Main SaaS Marketing Webapp | `/` (Marketing), `/signup` (Client Signup), `/login` (Client Login), `/pricing` |
-| **`adsapp.zkmetaads.in`** | ZKMetaAds Marketing Engine App | `/client/admin` / `/admin` (Client Dashboard), `/superadmin` (Super Admin Dashboard), `/superadmin/login` (Super Admin Login) |
+| **`zkads.in`** | Main SaaS Marketing Webapp | `/` (Marketing), `/signup` (Client Signup), `/login` (Client Login), `/pricing` |
+| **`adsapp.zkads.in`** | ZKMetaAds Marketing Engine App | `/client/admin` / `/admin` (Client Dashboard), `/superadmin` (Super Admin Dashboard), `/superadmin/login` (Super Admin Login) |
 | **`adsapi.zkwaconnect.in`** | REST API v1 & Swagger Docs | `/api/v1/*` (Version 1 API), `/docs` / `/api/v1/docs` (Swagger UI), `/api/v1/openapi.json` (OpenAPI 3.0 Spec) |
 
 ---
@@ -65,10 +65,10 @@ npm run db:setup:postgres
    PORT=3000
    DB_CLIENT=mysql
    MYSQL_URL=mysql://DB_USER:DB_PASS@127.0.0.1:3306/DB_NAME
-   MAIN_APP_DOMAIN=zkmetaads.in
-   ENGINE_APP_DOMAIN=adsapp.zkmetaads.in
+   MAIN_APP_DOMAIN=zkads.in
+   ENGINE_APP_DOMAIN=adsapp.zkads.in
    API_DOMAIN=adsapi.zkwaconnect.in
-   COOKIE_DOMAIN=.zkmetaads.in
+   COOKIE_DOMAIN=.zkads.in
    ENABLE_SUBDOMAIN_REDIRECTS=true
    ```
 3. Import `schema.mysql.sql` via **phpMyAdmin** or run:
