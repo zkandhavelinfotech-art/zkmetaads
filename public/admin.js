@@ -6,6 +6,52 @@ var fmt = (d) => (d ? new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolk
 // =============================================================================
 // Multi-Tenant Meta Account Profile & Google Workspace Bridge (Dynamic)
 // =============================================================================
+window.applyClientAdsAndGoogleVisibility = function({ tid, profile = null, hasLiveMetaAds = false, hasGoogleAccount = false, metaLoaded = false } = {}) {
+  const role = (typeof savedRole !== 'undefined' ? savedRole : (localStorage.getItem('userRole') || '')).toLowerCase();
+  const isSuper = (role === 'superadmin');
+  const isDirectClient = Boolean(window.IS_DIRECT_CUSTOMER_MODE) && !isSuper;
+  const activeProfile = profile || (typeof TENANT_PROFILES !== 'undefined' ? TENANT_PROFILES[tid] : null) || {};
+  const isMetaOnly = (activeProfile.type === 'META_ADS_ONLY' || tid === 'smeram');
+
+  // Developer / App Review links are strictly Agency / SuperAdmin tools
+  const appReviewLink = $('#nav-link-app-review');
+  const setupGuideLink = $('#meta-app-review-guide-link');
+  const cloudDrawer = $('#google-cloud-setup-drawer');
+  const tokenOverride = $('#google-token-override-wrap');
+  if (appReviewLink) appReviewLink.classList.toggle('hidden', isDirectClient);
+  if (setupGuideLink) setupGuideLink.classList.toggle('hidden', isDirectClient);
+  if (cloudDrawer) cloudDrawer.classList.toggle('hidden', !isSuper);
+  if (tokenOverride) tokenOverride.classList.toggle('hidden', isDirectClient);
+
+  // Meta Ads on direct client dashboards: only show if client actually has a connected/dedicated Meta Ads account
+  const metaGroup = $('#sidebar-group-meta');
+  const navMetaLogin = $('#nav-tab-meta-login');
+  const navAds = $('#nav-tab-ads');
+  const showAdsForDirectClient = isMetaOnly || (metaLoaded && hasLiveMetaAds);
+
+  if (isDirectClient) {
+    if (navMetaLogin) navMetaLogin.classList.add('hidden');
+    if (metaGroup) metaGroup.classList.toggle('hidden', !showAdsForDirectClient);
+    if (navAds) navAds.classList.toggle('hidden', !showAdsForDirectClient);
+    if (!showAdsForDirectClient && typeof activeTab !== 'undefined' && (activeTab === 'ads' || activeTab === 'meta-login')) {
+      if (typeof showTab === 'function') showTab('overview');
+    } else if (activeTab === 'meta-login') {
+      if (typeof showTab === 'function') showTab(showAdsForDirectClient ? 'ads' : 'overview');
+    }
+  } else {
+    if (metaGroup) metaGroup.classList.remove('hidden');
+    if (navMetaLogin) navMetaLogin.classList.remove('hidden');
+    if (navAds) navAds.classList.remove('hidden');
+  }
+
+  // Google Workspace / OAuth bridge card: only show in signed-in Client Dashboard when they have Google / Google-Meta Ads linked
+  const googleCard = $('#google-workspace-bridge-card');
+  if (googleCard) {
+    const showGoogleCard = !isDirectClient || Boolean(hasGoogleAccount);
+    googleCard.classList.toggle('hidden', !showGoogleCard);
+  }
+};
+
 window.renderMetaAccountProfile = async function(tenantId) {
   const tid = (tenantId || ((typeof getCurrentTenantId === 'function') ? getCurrentTenantId() : (currentTenant || 'smeram'))).toLowerCase();
   const isSm = (tid === 'smeram');
@@ -14,19 +60,33 @@ window.renderMetaAccountProfile = async function(tenantId) {
 
   let metaData = null;
   let metaReadiness = null;
+  let metaLoaded = false;
+  const authTok = (() => { try { return localStorage.getItem('jwtToken') || localStorage.getItem('rtaAdminToken') || localStorage.getItem('adminToken') || ''; } catch (e) { return ''; } })();
+  const reqHeaders = { 'x-tenant-id': tid, ...(authTok ? { Authorization: `Bearer ${authTok}` } : {}) };
   try {
-    const res = await fetch('/api/meta/status', { headers: { 'x-tenant-id': tid } });
+    const res = await fetch('/api/meta/status', { headers: reqHeaders });
     if (res.ok) {
       metaData = await res.json();
     }
-    const liveRes = await fetch('/api/meta-ads/readiness', { headers: { 'x-tenant-id': tid } });
-    if (liveRes.ok) metaReadiness = await liveRes.json();
+    const liveRes = await fetch('/api/meta-ads/readiness', { headers: reqHeaders });
+    if (liveRes.ok) {
+      metaReadiness = await liveRes.json();
+      metaLoaded = true;
+    }
   } catch (e) {
     console.warn('Live meta status fetch error, using fallback:', e);
   }
 
-  // 1. Google Profile Sync (Dynamic)
+  // 1. Google Profile Sync (Dynamic — only expose in client dashboard when workspace actually has Google/Meta Ads linked)
   const isGoogleConn = Boolean(metaData && metaData.googleConnected === true && (metaData.gmailAccount || metaData.googleEmail));
+  const hasGoogleAdsAccount = Boolean(metaData?.googleAdsConnected || metaData?.googleAdsAccountId || isGoogleConn);
+  const isLiveMeta = Boolean(metaReadiness?.liveMeta);
+  window.applyClientAdsAndGoogleVisibility({
+    tid,
+    hasLiveMetaAds: isLiveMeta,
+    hasGoogleAccount: hasGoogleAdsAccount,
+    metaLoaded,
+  });
   const gmailAcc = isGoogleConn ? (metaData.gmailAccount || metaData.googleEmail || '') : '';
   const gUserName = isGoogleConn ? (metaData.googleUserName || metaData.userName || (gmailAcc ? gmailAcc.split('@')[0] : 'Google User')) : 'No Google Account Connected';
 
@@ -843,6 +903,14 @@ window.handleSaveAdAccountCredentials = async function(event) {
 window.openGmailLoginModal = function(presetEmail = null) {
   const modal = document.getElementById('modal-gmail-login');
   if (!modal) return;
+  const role = (typeof savedRole !== 'undefined' ? savedRole : (localStorage.getItem('userRole') || '')).toLowerCase();
+  const isSuper = (role === 'superadmin');
+  const isDirectClient = Boolean(window.IS_DIRECT_CUSTOMER_MODE) && !isSuper;
+  const cloudDrawer = document.getElementById('google-cloud-setup-drawer');
+  const tokenOverride = document.getElementById('google-token-override-wrap');
+  if (cloudDrawer) cloudDrawer.classList.toggle('hidden', !isSuper);
+  if (tokenOverride) tokenOverride.classList.toggle('hidden', isDirectClient);
+
   const tid = ((typeof getCurrentTenantId === 'function') ? getCurrentTenantId() : (currentTenant || 'smeram')).toLowerCase();
   const currentEmail = document.getElementById('meta-gmail-input')?.value?.trim();
   const emailInput = document.getElementById('gmail-modal-email');
@@ -961,9 +1029,9 @@ window.triggerGoogleOAuthPopup = function() {
   const w = 520, h = 640;
   const y = window.top.outerHeight / 2 + window.top.screenY - (h / 2);
   const x = window.top.outerWidth / 2 + window.top.screenX - (w / 2);
-  const popup = window.open(`/auth/google?tenant=${tid}`, 'GoogleAuth', `toolbar=no, location=no, directories=no, status=no, menubar=no, scrollbars=no, resizable=no, copyhistory=no, width=${w}, height=${h}, top=${y}, left=${x}`);
+  const popup = window.open(`/auth/google?mode=connect&tenant=${tid}`, 'GoogleAuth', `toolbar=no, location=no, directories=no, status=no, menubar=no, scrollbars=no, resizable=no, copyhistory=no, width=${w}, height=${h}, top=${y}, left=${x}`);
   if (!popup) {
-    window.location.href = `/auth/google?tenant=${tid}`;
+    window.location.href = `/auth/google?mode=connect&tenant=${tid}`;
   }
 };
 
@@ -1620,6 +1688,10 @@ function applyTenantProfileToUI(tenantId) {
 
   // Tenant-specific sidebar group isolation
   const isMetaOnly = (profile.type === 'META_ADS_ONLY' || tid === 'smeram');
+  const isDirectClient = Boolean(window.IS_DIRECT_CUSTOMER_MODE) && (savedRole !== 'superadmin');
+  if (typeof window.applyClientAdsAndGoogleVisibility === 'function') {
+    window.applyClientAdsAndGoogleVisibility({ tid, profile });
+  }
   const waGroup = $('#sidebar-group-wa');
   const crmGroup = $('#sidebar-group-crm');
   const webGroup = $('#sidebar-group-webinars');
@@ -1649,7 +1721,7 @@ function applyTenantProfileToUI(tenantId) {
     if (webGroup) webGroup.classList.remove('hidden');
     if (autoGroup) autoGroup.classList.remove('hidden');
     if (d2cGroup) d2cGroup.classList.add('hidden');
-    if (goLiveBtn) goLiveBtn.classList.remove('hidden');
+    if (goLiveBtn) goLiveBtn.classList.toggle('hidden', isDirectClient);
     if (wfLabel) wfLabel.textContent = 'Workflows (WF01-20)';
   } else {
     if (waGroup) waGroup.classList.remove('hidden');
@@ -1657,7 +1729,7 @@ function applyTenantProfileToUI(tenantId) {
     if (webGroup) webGroup.classList.add('hidden');
     if (autoGroup) autoGroup.classList.remove('hidden');
     if (d2cGroup) d2cGroup.classList.add('hidden');
-    if (goLiveBtn) goLiveBtn.classList.remove('hidden');
+    if (goLiveBtn) goLiveBtn.classList.toggle('hidden', isDirectClient);
     if (wfLabel) wfLabel.textContent = 'Workspace Workflows';
   }
 
@@ -1876,10 +1948,11 @@ window.switchWorkspaceTenant = function(newTenant) {
 const initGoogleAuthParamsCheck = () => {
   try {
     const _p = new URLSearchParams(window.location.search || '');
+    const isDirectClient = Boolean(window.IS_DIRECT_CUSTOMER_MODE) && (savedRole !== 'superadmin');
     if (_p.get('google_auth') === 'success') {
-      if (typeof showTab === 'function') showTab('meta-login');
-      if (typeof toast === 'function') toast('✓ Google Workspace account authenticated and paired!');
-    } else if (_p.get('open_google_modal') === 'true') {
+      if (typeof showTab === 'function') showTab(isDirectClient ? 'overview' : 'meta-login');
+      if (typeof toast === 'function') toast('✓ Google Workspace account authenticated!');
+    } else if (_p.get('open_google_modal') === 'true' && !isDirectClient) {
       if (typeof showTab === 'function') showTab('meta-login');
       setTimeout(() => { if (typeof openGmailLoginModal === 'function') openGmailLoginModal(); }, 300);
     }

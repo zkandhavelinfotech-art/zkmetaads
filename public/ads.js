@@ -27,11 +27,15 @@ function formatMetaSyncTime(iso, fallback = 'Never synced to Meta') {
 function classifyMetaCampaignStatus(c = {}) {
   const rawEff = String(c.metaEffectiveStatus || '').trim().toUpperCase();
   const rawLocal = String(c.campaignStatus || c.status || '').trim().toUpperCase();
+  const deliveryStage = String(c.deliveryStage || '').trim().toUpperCase();
   const hasRealMetaId = /^\d+$/.test(String(c.metaCampaignId || '')) && !['SIMULATION', 'SIMULATION_FALLBACK'].includes(String(c.deploymentMode || '').toUpperCase());
   const st = rawEff || rawLocal;
 
   let bucket = 'NOT_SYNCED';
-  if (['ACTIVE', 'LIVE_ACTIVE', 'ACTIVE (META)'].includes(st)) bucket = 'ACTIVE';
+  if (deliveryStage === 'DELIVERY_ERROR') bucket = 'ISSUES';
+  else if (deliveryStage === 'PREPARING') bucket = 'PREPARING';
+  else if (['PUBLISHING', 'PAUSING'].includes(deliveryStage)) bucket = 'PUBLISHING';
+  else if (['ACTIVE', 'LIVE_ACTIVE', 'ACTIVE (META)'].includes(st)) bucket = 'ACTIVE';
   else if (['WITH_ISSUES', 'DISAPPROVED', 'ERROR'].includes(st)) bucket = 'ISSUES';
   else if (['IN_REVIEW', 'IN_PROCESS', 'PENDING_REVIEW', 'PREAPPROVED', 'PENDING_BILLING_INFO'].includes(st)) bucket = 'IN_REVIEW';
   else if (st.includes('PAUSED') || st === 'SYNCED_PAUSED' || st === 'STOPPED' || st === 'ON_HOLD' || st === 'ARCHIVED') bucket = 'PAUSED';
@@ -45,6 +49,9 @@ function classifyMetaCampaignStatus(c = {}) {
     isInReview: bucket === 'IN_REVIEW',
     isNotSynced: bucket === 'NOT_SYNCED',
     isIssues: bucket === 'ISSUES',
+    isPreparing: bucket === 'PREPARING',
+    isPublishing: bucket === 'PUBLISHING',
+    isSyncedPaused: hasRealMetaId && bucket === 'PAUSED',
     effectiveLabel: rawEff || (hasRealMetaId ? (bucket === 'ACTIVE' ? 'ACTIVE' : 'PAUSED') : 'NOT_SYNCED'),
   };
 }
@@ -3255,7 +3262,9 @@ function adsBind() {
       })
         .then((res) => {
           if (res.campaigns) ADS.campaigns = res.campaigns;
-          toast(`Campaign status updated to ${nextStatus} on Meta.`);
+          toast(res.message || (nextStatus === 'LIVE_ACTIVE'
+            ? 'Activation submitted to Meta. Sync status to see whether it is In Review, Active, or has issues.'
+            : 'Meta confirmed the campaign is paused.'));
           adsRenderCampaigns();
         })
         .catch((err) => {
@@ -3298,20 +3307,33 @@ function adsBind() {
     const campLaunch = e.target.closest('[data-camp-launch]');
     if (campLaunch) {
       const campId = campLaunch.dataset.campLaunch;
-      const urlParams = new URLSearchParams(window.location.search);
       const curTenant = getCurrentTenantId();
-      const origHtml = campLaunch.innerHTML;
-      campLaunch.disabled = true;
-      campLaunch.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Deploying...';
+      const campaign = (ADS.campaigns || []).find((c) => String(c.id) === String(campId));
+      if (campaign) {
+        campaign.status = 'PREPARING';
+        campaign.deliveryStage = 'PREPARING';
+        campaign.deliveryMessage = 'Checking campaign details and preparing the Meta campaign hierarchy.';
+        adsRenderCampaigns();
+      }
+      const pollUrl = `/api/admin/ads/campaigns?tenant=${encodeURIComponent(curTenant)}`;
+      const progressPoll = setInterval(() => {
+        api(pollUrl).then((state) => {
+          if (state.campaigns) {
+            ADS.campaigns = state.campaigns;
+            adsRenderCampaigns();
+          }
+        }).catch(() => {});
+      }, 700);
       api(`/api/admin/ads/campaigns/${campId}/launch?tenant=${encodeURIComponent(curTenant)}`, { method: 'POST' })
         .then((res) => {
-          toast(`🚀 Campaign "${res.campaign?.name || campId}" launched live on Meta Marketing API!`);
+          clearInterval(progressPoll);
+          toast(res.message || `Campaign "${res.campaign?.name || campId}" synced to Meta as paused. Activate it to request Meta review.`);
           return loadAds();
         })
         .catch((err) => {
+          clearInterval(progressPoll);
           toast(`Meta launch error: ${err.message}`, false);
-          campLaunch.disabled = false;
-          campLaunch.innerHTML = origHtml;
+          return loadAds();
         });
       return;
     }
@@ -3420,6 +3442,7 @@ async function openCampaignAdModal(campToEdit = null) {
   const tenantStreams = getTenantWorkstreamList(curTenant);
   const validCodes = tenantStreams.map((x) => x.code);
   const isEdit = Boolean(campToEdit && campToEdit.id);
+  const isMetaPublishedCampaign = Boolean(isEdit && /^\d+$/.test(String(campToEdit?.metaCampaignId || '')));
   const streamKey = (campToEdit?.stream && validCodes.includes(campToEdit.stream))
     ? campToEdit.stream
     : (validCodes.includes(ADS.stream) ? ADS.stream : getTenantDefaultStream(curTenant));
@@ -3448,12 +3471,57 @@ async function openCampaignAdModal(campToEdit = null) {
     dailyBudget: currentPlan.dailyBudget || 500,
     durationDays: currentPlan.durationDays || 7,
     platforms: currentPlan.platforms ? [...currentPlan.platforms] : ['Instagram', 'Facebook'],
+    objective: campToEdit?.objective || 'OUTCOME_TRAFFIC',
+    adDestination: campToEdit?.adDestination || 'website',
+    destinationUrl: campToEdit?.destinationUrl || '',
+    budgetType: campToEdit?.budgetType || 'DAILY',
+    lifetimeBudget: campToEdit?.lifetimeBudget || (currentPlan.dailyBudget || 500) * (currentPlan.durationDays || 7),
+    startTime: campToEdit?.startTime || '',
+    endTime: campToEdit?.endTime || '',
+    ageMin: campToEdit?.ageMin || 18,
+    ageMax: campToEdit?.ageMax || 65,
+    gender: campToEdit?.gender || 'ALL',
+    locations: campToEdit?.locations || 'India',
+    interests: campToEdit?.interests || '',
+    optimizationGoal: campToEdit?.optimizationGoal || '',
+    bidStrategy: campToEdit?.bidStrategy || 'LOWEST_COST_WITHOUT_CAP',
+    targetCostPerAction: campToEdit?.targetCostPerAction || '',
+    specialAdCategories: campToEdit?.specialAdCategories || [],
+    imageUrl: campToEdit?.imageUrl || campToEdit?.posterUrl || '',
+    videoUrl: campToEdit?.videoUrl || '',
+    pixelId: campToEdit?.pixelId || '',
+    conversionEvent: campToEdit?.conversionEvent || 'PURCHASE',
+    audienceExpansion: campToEdit?.audienceExpansion !== false,
     headline: currentPlan.headline || defaultHeadline,
     primaryText: currentPlan.primaryText || '',
     prefilledMessage: (campToEdit && campToEdit.prefilledMessage) || currentPlan.prefilledMessage || ADS.data?.streams?.[streamKey]?.prefilledMessage || defaultPrefilled,
     greeting: currentPlan.greeting || defaultGreeting,
     icebreakers: adsClone(currentPlan.icebreakers || []),
   };
+
+  Object.assign(camp, {
+    objective: camp.objective || 'OUTCOME_TRAFFIC',
+    adDestination: camp.adDestination || 'website',
+    destinationUrl: camp.destinationUrl || '',
+    budgetType: camp.budgetType || 'DAILY',
+    lifetimeBudget: camp.lifetimeBudget || (Number(camp.dailyBudget || 500) * Number(camp.durationDays || 7)),
+    startTime: camp.startTime || '',
+    endTime: camp.endTime || '',
+    ageMin: camp.ageMin || 18,
+    ageMax: camp.ageMax || 65,
+    gender: camp.gender || 'ALL',
+    locations: camp.locations || 'India',
+    interests: camp.interests || '',
+    optimizationGoal: camp.optimizationGoal || '',
+    bidStrategy: camp.bidStrategy || 'LOWEST_COST_WITHOUT_CAP',
+    targetCostPerAction: camp.targetCostPerAction || '',
+    specialAdCategories: camp.specialAdCategories || [],
+    imageUrl: camp.imageUrl || camp.posterUrl || '',
+    videoUrl: camp.videoUrl || '',
+    pixelId: camp.pixelId || '',
+    conversionEvent: camp.conversionEvent || 'PURCHASE',
+    audienceExpansion: camp.audienceExpansion !== false,
+  });
 
   await adsLoadAudiences();
   const audList = ADS.audiences?.audiences || [];
@@ -3564,7 +3632,15 @@ async function openCampaignAdModal(campToEdit = null) {
     `).join('');
   };
 
-  const platformsList = ['Instagram', 'Facebook', 'Audience Network', 'Messenger'];
+  const platformsList = ['Facebook', 'Instagram'];
+  const campaignMetaAccount = ADS.metaAdAccountId || ADS.metaSync?.adAccountId || 'Not linked';
+  const toDateTimeLocal = (value) => {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    return localDate.toISOString().slice(0, 16);
+  };
 
   body.innerHTML = `
     <div class="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
@@ -3573,13 +3649,13 @@ async function openCampaignAdModal(campToEdit = null) {
           <span class="w-7 h-7 rounded-lg bg-blue-600/20 text-blue-400 font-bold text-sm flex items-center justify-center border border-blue-500/30">
             <i class="fa-solid ${isEdit ? 'fa-pen-to-square' : 'fa-plus'}"></i>
           </span>
-          <span class="font-semibold text-white text-base">${isEdit ? 'Edit Campaign Ad' : 'Create New Campaign Ad'}</span>
+          <span class="font-semibold text-white text-base">${isEdit ? 'Edit Campaign' : 'Create Campaign'}</span>
           <span id="camp-modal-stream-pill" class="text-xs px-2.5 py-0.5 rounded-full font-semibold border ${streamKey === 'FRESHER' ? 'bg-emerald-950/80 text-emerald-300 border-emerald-800' : streamKey === 'EXPERIENCED' ? 'bg-blue-950/80 text-blue-300 border-blue-800' : 'bg-violet-950/80 text-violet-300 border-violet-800'}">
             ${esc(streamKey)}
           </span>
         </div>
         <p class="text-xs text-slate-400 mt-1">
-          Configure Click-to-WhatsApp ad details. Saved ads appear in your Campaign Ads List below and can be demo tested or exported.
+          Configure a Meta campaign, audience, budget, schedule, placements and ad creative in one guided setup.
         </p>
       </div>
       <button type="button" data-close class="text-slate-400 hover:text-white p-1 text-lg leading-none">&times;</button>
@@ -3591,7 +3667,14 @@ async function openCampaignAdModal(campToEdit = null) {
       <div id="camp-modal-alert-msg" class="leading-relaxed font-medium"></div>
     </div>
 
-    <form id="camp-modal-form" class="space-y-4 pt-1">
+    <form id="camp-modal-form" class="space-y-4 pt-1" novalidate>
+      <div class="rounded-2xl border border-blue-400/20 bg-gradient-to-r from-blue-950 via-slate-900 to-indigo-950 p-4 sm:p-5 shadow-lg shadow-blue-950/30">
+        <div class="flex flex-wrap items-start justify-between gap-3"><div><div class="text-[10px] font-bold uppercase tracking-[0.22em] text-blue-300">Meta Ads campaign builder</div><h2 class="mt-1 text-lg sm:text-xl font-bold text-white">${isEdit ? 'Edit your campaign setup' : 'Build a campaign step by step'}</h2><p class="mt-1 max-w-2xl text-xs text-slate-300">Set the objective, audience, budget, placements and creative. Meta reviews submitted ads before they can deliver.</p></div><div class="flex flex-col items-start gap-2 sm:items-end"><span class="inline-flex items-center gap-2 rounded-full border border-blue-400/20 bg-blue-400/10 px-3 py-1.5 text-[11px] font-semibold text-blue-200"><i class="fa-brands fa-meta"></i> Publish paused · review required</span><span class="max-w-xs truncate text-[10px] text-slate-400" title="Connected Meta ad account">Ad account: ${esc(campaignMetaAccount)}</span></div></div>
+        <div id="camp-wizard-progress" class="mt-5 grid grid-cols-3 gap-2 sm:grid-cols-6"></div>
+      </div>
+      <section class="camp-wizard-panel space-y-4" data-wizard-panel="0">
+      <div class="flex items-center gap-3"><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/15 text-blue-300"><i class="fa-solid fa-bullseye"></i></span><div><h3 class="text-sm font-bold text-white">Campaign setup</h3><p class="text-[11px] text-slate-400">Choose what the campaign should accomplish.</p></div></div>
+      ${isMetaPublishedCampaign ? '<div class="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-100"><i class="fa-solid fa-circle-info mr-1"></i> This campaign already exists in Meta. Changes saved here update the ZKAds draft; live Meta editing for its settings is not available in this form.</div>' : ''}
       <!-- 1. Campaign Name & Workstream Selection -->
       <div class="grid sm:grid-cols-2 gap-3">
         <div class="sm:col-span-2">
@@ -3623,6 +3706,14 @@ async function openCampaignAdModal(campToEdit = null) {
         </div>
       </div>
 
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div><label class="block text-xs text-slate-300 font-medium mb-1">Campaign objective <span class="text-rose-400">*</span></label><select id="camp-modal-objective" ${isMetaPublishedCampaign ? 'disabled' : ''} class="${ADS_INPUT} text-xs font-semibold"><option value="OUTCOME_AWARENESS" ${camp.objective === 'OUTCOME_AWARENESS' ? 'selected' : ''}>Awareness</option><option value="OUTCOME_TRAFFIC" ${camp.objective === 'OUTCOME_TRAFFIC' ? 'selected' : ''}>Traffic</option><option value="OUTCOME_ENGAGEMENT" ${camp.objective === 'OUTCOME_ENGAGEMENT' ? 'selected' : ''}>Engagement / messaging</option><option value="OUTCOME_LEADS" ${camp.objective === 'OUTCOME_LEADS' ? 'selected' : ''}>Leads</option><option value="OUTCOME_APP_PROMOTION" disabled>App promotion · app setup required</option><option value="OUTCOME_SALES" ${camp.objective === 'OUTCOME_SALES' ? 'selected' : ''}>Sales / conversions</option></select><p class="mt-1 text-[10px] text-slate-500">${isMetaPublishedCampaign ? 'Meta locks the objective after campaign creation.' : 'Some objectives require a Pixel, app, Page, lead form or extra permissions.'}</p></div>
+        <div><label class="block text-xs text-slate-300 font-medium mb-1">Special ad category</label><select id="camp-modal-special-category" class="${ADS_INPUT} text-xs"><option value="NONE">None</option><option value="CREDIT" ${camp.specialAdCategories.includes('CREDIT') ? 'selected' : ''}>Credit</option><option value="EMPLOYMENT" ${camp.specialAdCategories.includes('EMPLOYMENT') ? 'selected' : ''}>Employment</option><option value="HOUSING" ${camp.specialAdCategories.includes('HOUSING') ? 'selected' : ''}>Housing</option><option value="ISSUES_ELECTIONS_POLITICS" ${camp.specialAdCategories.includes('ISSUES_ELECTIONS_POLITICS') ? 'selected' : ''}>Social issues, elections or politics</option></select><p class="mt-1 text-[10px] text-slate-500">Declare a category when your ad falls under Meta's special ad rules.</p></div>
+      </div>
+      </section>
+
+      <section class="camp-wizard-panel hidden space-y-4" data-wizard-panel="1">
+      <div class="flex items-center gap-3"><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300"><i class="fa-solid fa-users"></i></span><div><h3 class="text-sm font-bold text-white">Audience</h3><p class="text-[11px] text-slate-400">Choose saved audiences and add targeting controls.</p></div></div>
       <!-- 2. Target Audience (Public or Custom/Lookalike) -->
       <div class="p-3 bg-slate-950/60 border border-slate-800 rounded-xl space-y-2.5">
         <div class="flex items-center justify-between flex-wrap gap-2">
@@ -3678,11 +3769,11 @@ async function openCampaignAdModal(campToEdit = null) {
               const isChecked = campSelectedSet.has(a.name) || campSelectedSet.has(a.id);
               return `
                 <label class="camp-modal-aud-item flex items-start gap-2.5 p-2.5 rounded-lg cursor-pointer transition border ${isChecked ? 'bg-emerald-950/30 border-emerald-700/60' : 'bg-slate-900/50 border-slate-800 hover:bg-slate-800/60 hover:border-slate-700'}" data-aud-name="${esc(a.name)}" data-aud-type="${esc(a.type || '')}" data-aud-phone="${esc(a.contactNumbers || '')}">
-                  <input type="checkbox" name="camp-modal-aud-cb" class="camp-modal-aud-cb mt-0.5 accent-emerald-500 rounded cursor-pointer w-4 h-4 shrink-0" value="${esc(a.name)}" ${isChecked ? 'checked' : ''} />
+                  <input type="checkbox" name="camp-modal-aud-cb" data-aud-name="${esc(a.name)}" data-meta-id="${esc(a.id || '')}" data-meta-exclude="${/EXCLUSION|EXCLUDE/i.test(`${a.status || ''} ${a.name || ''} ${a.type || ''}`)}" class="camp-modal-aud-cb mt-0.5 accent-emerald-500 rounded cursor-pointer w-4 h-4 shrink-0" value="${esc(a.name)}" ${isChecked ? 'checked' : ''} />
                   <div class="flex-1 min-w-0">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
                       <span class="text-xs font-semibold text-white truncate">${esc(a.name)}</span>
-                      <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 font-mono shrink-0">${esc(a.type || 'Custom')}</span>
+                      <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 font-mono shrink-0">${esc(a.type || 'Custom')}${/EXCLUSION|EXCLUDE/i.test(`${a.status || ''} ${a.name || ''} ${a.type || ''}`) ? ' · Exclude' : ''}</span>
                     </div>
                     <div class="flex items-center gap-3 text-[11px] text-slate-400 mt-0.5 flex-wrap font-mono">
                       <span class="text-emerald-400"><i class="fa-solid fa-users text-[10px]"></i> Size: ${a.size || 0}</span>
@@ -3717,9 +3808,21 @@ async function openCampaignAdModal(campToEdit = null) {
         </div>
       </div>
 
+      <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 rounded-xl border border-slate-800 bg-slate-950/40 p-3">
+        <div class="sm:col-span-2"><label class="block text-[11px] text-slate-300 mb-1">Locations <span class="text-slate-500">(country, state or supported city names)</span></label><input id="camp-modal-locations" value="${esc(camp.locations)}" class="${ADS_INPUT} text-xs" placeholder="India, Tamil Nadu, Chennai" /></div>
+        <div><label class="block text-[11px] text-slate-300 mb-1">Minimum age</label><input id="camp-modal-age-min" type="number" min="18" max="65" value="${camp.ageMin}" class="${ADS_INPUT} text-xs" /></div>
+        <div><label class="block text-[11px] text-slate-300 mb-1">Maximum age</label><input id="camp-modal-age-max" type="number" min="18" max="65" value="${camp.ageMax}" class="${ADS_INPUT} text-xs" /></div>
+        <div><label class="block text-[11px] text-slate-300 mb-1">Gender</label><select id="camp-modal-gender" class="${ADS_INPUT} text-xs"><option value="ALL" ${camp.gender === 'ALL' ? 'selected' : ''}>All</option><option value="MEN" ${camp.gender === 'MEN' ? 'selected' : ''}>Men</option><option value="WOMEN" ${camp.gender === 'WOMEN' ? 'selected' : ''}>Women</option></select></div>
+        <div class="sm:col-span-2"><label class="block text-[11px] text-slate-300 mb-1">Detailed interests <span class="text-slate-500">(comma-separated; Meta validates interests)</span></label><input id="camp-modal-interests" value="${esc(camp.interests)}" class="${ADS_INPUT} text-xs" placeholder="e.g. Online shopping, skincare" /></div>
+        <label class="sm:col-span-4 flex items-center gap-2 text-xs text-slate-300"><input id="camp-modal-advantage" type="checkbox" ${camp.audienceExpansion ? 'checked' : ''} class="accent-blue-500" /> Allow Advantage audience expansion when supported by this objective</label>
+      </div>
+      </section>
+
+      <section class="camp-wizard-panel hidden space-y-4" data-wizard-panel="2">
+      <div class="flex items-center gap-3"><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300"><i class="fa-solid fa-wallet"></i></span><div><h3 class="text-sm font-bold text-white">Budget, schedule & placements</h3><p class="text-[11px] text-slate-400">Control spend, run dates, delivery optimization and channels.</p></div></div>
       <!-- 3. Budget, Duration & Platforms -->
       <div class="grid sm:grid-cols-2 gap-3">
-        <div>
+        <div id="camp-modal-daily-wrap" class="${camp.budgetType === 'LIFETIME' ? 'hidden' : ''}">
           <label class="block text-xs text-slate-300 font-medium mb-1">Daily Budget (₹ / day) <span class="text-rose-400">*</span></label>
           <input type="number" id="camp-modal-budget" value="${camp.dailyBudget || 500}" min="100" step="50" required class="${ADS_INPUT} text-xs font-mono" />
           <p class="text-[11px] text-slate-500 mt-0.5">Minimum ₹100/day for Meta ads.</p>
@@ -3745,7 +3848,30 @@ async function openCampaignAdModal(campToEdit = null) {
         </div>
       </div>
 
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 rounded-xl border border-slate-800 bg-slate-950/40 p-3">
+        <div><label class="block text-[11px] text-slate-300 mb-1">Budget type</label><select id="camp-modal-budget-type" class="${ADS_INPUT} text-xs"><option value="DAILY" ${camp.budgetType === 'DAILY' ? 'selected' : ''}>Daily budget</option><option value="LIFETIME" ${camp.budgetType === 'LIFETIME' ? 'selected' : ''}>Lifetime budget</option></select></div>
+        <div id="camp-modal-lifetime-wrap" class="${camp.budgetType === 'LIFETIME' ? '' : 'hidden'}"><label class="block text-[11px] text-slate-300 mb-1">Lifetime budget (₹)</label><input id="camp-modal-lifetime-budget" type="number" min="100" step="50" value="${camp.lifetimeBudget}" class="${ADS_INPUT} text-xs" /></div>
+        <div><label class="block text-[11px] text-slate-300 mb-1">Optimization goal</label><select id="camp-modal-optimization" class="${ADS_INPUT} text-xs"><option value="">Automatic for objective</option><option value="REACH" ${camp.optimizationGoal === 'REACH' ? 'selected' : ''}>Reach</option><option value="IMPRESSIONS" ${camp.optimizationGoal === 'IMPRESSIONS' ? 'selected' : ''}>Impressions</option><option value="LINK_CLICKS" ${camp.optimizationGoal === 'LINK_CLICKS' ? 'selected' : ''}>Link clicks</option><option value="LANDING_PAGE_VIEWS" ${camp.optimizationGoal === 'LANDING_PAGE_VIEWS' ? 'selected' : ''}>Landing page views</option><option value="POST_ENGAGEMENT" ${camp.optimizationGoal === 'POST_ENGAGEMENT' ? 'selected' : ''}>Post engagement</option><option value="LEAD_GENERATION" ${camp.optimizationGoal === 'LEAD_GENERATION' ? 'selected' : ''}>Lead generation</option><option value="OFFSITE_CONVERSIONS" ${camp.optimizationGoal === 'OFFSITE_CONVERSIONS' ? 'selected' : ''}>Conversions</option><option value="CONVERSATIONS" ${camp.optimizationGoal === 'CONVERSATIONS' ? 'selected' : ''}>Conversations</option></select></div>
+        <div><label class="block text-[11px] text-slate-300 mb-1">Bid strategy</label><select id="camp-modal-bid-strategy" class="${ADS_INPUT} text-xs"><option value="LOWEST_COST_WITHOUT_CAP" ${camp.bidStrategy === 'LOWEST_COST_WITHOUT_CAP' ? 'selected' : ''}>Highest volume (no cap)</option><option value="COST_CAP" ${camp.bidStrategy === 'COST_CAP' ? 'selected' : ''}>Cost cap</option><option value="BID_CAP" ${camp.bidStrategy === 'BID_CAP' ? 'selected' : ''}>Bid cap</option></select></div>
+        <div><label class="block text-[11px] text-slate-300 mb-1">Target cost / bid cap (₹)</label><input id="camp-modal-target-cpa" type="number" min="0" step="10" value="${camp.targetCostPerAction}" class="${ADS_INPUT} text-xs" placeholder="Optional" /></div>
+        <div><label class="block text-[11px] text-slate-300 mb-1">Start date & time</label><input id="camp-modal-start" type="datetime-local" value="${esc(toDateTimeLocal(camp.startTime))}" class="${ADS_INPUT} text-xs" /></div>
+        <div><label class="block text-[11px] text-slate-300 mb-1">End date & time <span class="text-slate-500">(optional)</span></label><input id="camp-modal-end" type="datetime-local" value="${esc(toDateTimeLocal(camp.endTime))}" class="${ADS_INPUT} text-xs" /></div>
+        <p class="sm:col-span-2 lg:col-span-3 text-[10px] text-slate-500">This publisher sets budget on the ad set; Meta campaign budget optimization (CBO) and daypart scheduling are not available in this wizard. Network selection is Facebook / Instagram; Meta controls individual feed, story and reel placements. Dates are sent to Meta in UTC.</p>
+      </div>
+      </section>
+
+      <section class="camp-wizard-panel hidden space-y-4" data-wizard-panel="3">
+      <div class="flex items-center gap-3"><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-300"><i class="fa-solid fa-image"></i></span><div><h3 class="text-sm font-bold text-white">Ad creative</h3><p class="text-[11px] text-slate-400">Add ad copy, a destination and a public media asset.</p></div></div>
       <!-- 4. Ad Creative Copy -->
+      <div class="grid sm:grid-cols-2 gap-3 rounded-xl border border-slate-800 bg-slate-950/40 p-3">
+        <div><label class="block text-xs text-slate-300 font-medium mb-1">Destination</label><select id="camp-modal-destination" class="${ADS_INPUT} text-xs"><option value="website" ${camp.adDestination === 'website' ? 'selected' : ''}>Website</option><option value="click_to_whatsapp" ${camp.adDestination === 'click_to_whatsapp' ? 'selected' : ''}>WhatsApp messages</option><option value="instant_lead_form" disabled ${camp.adDestination === 'instant_lead_form' ? 'selected' : ''}>Instant lead form · form setup required</option><option value="instagram_profile" disabled ${camp.adDestination === 'instagram_profile' ? 'selected' : ''}>Instagram profile · destination setup required</option></select><p class="mt-1 text-[10px] text-slate-500">Instant forms and Instagram profile destinations are disabled until their Meta assets are connected.</p></div>
+        <div><label class="block text-xs text-slate-300 font-medium mb-1">Call to action</label><select id="camp-modal-cta" class="${ADS_INPUT} text-xs"><option value="SHOP_NOW">Shop now</option><option value="LEARN_MORE">Learn more</option><option value="SIGN_UP">Sign up</option><option value="CONTACT_US">Contact us</option><option value="SEND_WHATSAPP_MESSAGE">Send WhatsApp message</option></select></div>
+        <div class="sm:col-span-2"><label class="block text-xs text-slate-300 font-medium mb-1">Destination URL <span class="text-slate-500">(HTTPS for website ads)</span></label><input id="camp-modal-destination-url" type="url" value="${esc(camp.destinationUrl)}" class="${ADS_INPUT} text-xs" placeholder="https://yourdomain.com/landing-page" /></div>
+        <div><label class="block text-xs text-slate-300 font-medium mb-1">Public image URL</label><input id="camp-modal-image-url" type="url" value="${esc(camp.imageUrl)}" class="${ADS_INPUT} text-xs" placeholder="https://.../creative.jpg" /></div>
+        <div><label class="block text-xs text-slate-300 font-medium mb-1">Public video URL <span class="text-slate-500">(optional)</span></label><input id="camp-modal-video-url" type="url" value="${esc(camp.videoUrl)}" class="${ADS_INPUT} text-xs" placeholder="https://.../creative.mp4" /></div>
+        <div><label class="block text-xs text-slate-300 font-medium mb-1">Meta Pixel ID <span class="text-slate-500">(required for website Sales)</span></label><input id="camp-modal-pixel" value="${esc(camp.pixelId)}" class="${ADS_INPUT} text-xs" /></div>
+        <div><label class="block text-xs text-slate-300 font-medium mb-1">Conversion event</label><select id="camp-modal-conversion-event" class="${ADS_INPUT} text-xs"><option value="PURCHASE" ${camp.conversionEvent === 'PURCHASE' ? 'selected' : ''}>Purchase</option><option value="LEAD" ${camp.conversionEvent === 'LEAD' ? 'selected' : ''}>Lead</option><option value="ADD_TO_CART" ${camp.conversionEvent === 'ADD_TO_CART' ? 'selected' : ''}>Add to cart</option><option value="INITIATED_CHECKOUT" ${camp.conversionEvent === 'INITIATED_CHECKOUT' ? 'selected' : ''}>Initiated checkout</option><option value="VIEW_CONTENT" ${camp.conversionEvent === 'VIEW_CONTENT' ? 'selected' : ''}>View content</option></select></div>
+      </div>
       <div class="space-y-2.5">
         <div>
           <label class="block text-xs text-slate-300 font-medium mb-1">Ad Headline (Max 60 chars) <span class="text-rose-400">*</span></label>
@@ -3757,8 +3883,12 @@ async function openCampaignAdModal(campToEdit = null) {
         </div>
       </div>
 
+      </section>
+
+      <section class="camp-wizard-panel hidden space-y-4" data-wizard-panel="4">
+      <div class="flex items-center gap-3"><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-green-500/15 text-green-300"><i class="fa-brands fa-whatsapp"></i></span><div><h3 class="text-sm font-bold text-white">WhatsApp conversation setup</h3><p class="text-[11px] text-slate-400">Optional message and workflow settings for Click-to-WhatsApp campaigns.</p></div></div>
       <!-- 5. WhatsApp Pre-filled, Greeting & Icebreakers -->
-      <div class="space-y-2.5 border-t border-slate-800 pt-3">
+      <div data-whatsapp-setting class="space-y-2.5 border-t border-slate-800 pt-3">
         <div>
           <label class="block text-xs text-slate-300 font-medium mb-1 flex items-center justify-between">
             <span class="flex items-center gap-1.5">
@@ -3799,10 +3929,19 @@ async function openCampaignAdModal(campToEdit = null) {
         </div>
       </div>
 
+      </section>
+
+      <section class="camp-wizard-panel hidden space-y-4" data-wizard-panel="5">
+        <div class="flex items-center gap-3"><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300"><i class="fa-solid fa-clipboard-check"></i></span><div><h3 class="text-sm font-bold text-white">Review campaign</h3><p class="text-[11px] text-slate-400">Check the setup before saving this draft.</p></div></div>
+        <div id="camp-wizard-review" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        <div class="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-100"><i class="fa-solid fa-circle-info mr-1"></i> Saving creates a draft in ZKAds. Launching sends the campaign hierarchy to Meta as paused; activating requests a review and does not guarantee approval or delivery.</div>
+      </section>
+
       <!-- Modal Footer -->
       <div class="pt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800">
         <div class="flex items-center gap-2">
           <button type="button" data-close class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-3.5 py-2 rounded-lg transition">Cancel</button>
+          <button type="button" id="camp-wizard-back" class="hidden text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3.5 py-2 rounded-lg transition"><i class="fa-solid fa-arrow-left mr-1"></i> Back</button>
           ${isEdit ? `
             <button type="button" id="camp-modal-load-editor" class="text-xs bg-slate-800 hover:bg-slate-700 text-blue-300 border border-blue-500/30 px-3 py-2 rounded-lg transition flex items-center gap-1.5" title="Load into Main Page Editor">
               <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Load into Page Editor
@@ -3810,11 +3949,12 @@ async function openCampaignAdModal(campToEdit = null) {
           ` : ''}
         </div>
         <div class="flex items-center gap-2">
+          <button type="button" id="camp-wizard-next" class="text-xs bg-blue-600 hover:bg-blue-500 text-white font-semibold px-4 py-2 rounded-lg flex items-center gap-1.5 shadow transition">Continue <i class="fa-solid fa-arrow-right text-[10px]"></i></button>
           <button type="button" id="camp-modal-test-btn" class="text-xs bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 px-3.5 py-2 rounded-lg flex items-center gap-1.5 transition">
             <i class="fa-solid fa-play text-[10px]"></i> Test Demo First
           </button>
-          <button type="submit" id="camp-modal-save-btn" class="text-xs bg-blue-600 hover:bg-blue-500 text-white font-medium px-4 py-2 rounded-lg flex items-center gap-1.5 shadow transition">
-            <i class="fa-solid fa-check"></i> Save Campaign Ad
+          <button type="submit" id="camp-modal-save-btn" class="hidden text-xs bg-blue-600 hover:bg-blue-500 text-white font-medium px-4 py-2 rounded-lg flex items-center gap-1.5 shadow transition">
+            <i class="fa-solid fa-check"></i> Save Draft
           </button>
         </div>
       </div>
@@ -3822,6 +3962,138 @@ async function openCampaignAdModal(campToEdit = null) {
   `;
 
   dialog.classList.remove('hidden');
+
+  const wizardSteps = ['Campaign', 'Audience', 'Budget', 'Creative', 'WhatsApp', 'Review'];
+  let activeWizardStep = 0;
+  const wizardPanels = Array.from(body.querySelectorAll('[data-wizard-panel]'));
+  const wizardProgress = document.getElementById('camp-wizard-progress');
+  const wizardBack = document.getElementById('camp-wizard-back');
+  const wizardNext = document.getElementById('camp-wizard-next');
+  const wizardSave = document.getElementById('camp-modal-save-btn');
+  const wizardTest = document.getElementById('camp-modal-test-btn');
+  const wizardReview = document.getElementById('camp-wizard-review');
+  const wizardAlert = (message) => {
+    const alertBox = document.getElementById('camp-modal-alert');
+    const alertMsg = document.getElementById('camp-modal-alert-msg');
+    if (alertBox && alertMsg) {
+      alertMsg.textContent = message;
+      alertBox.classList.remove('hidden');
+      alertBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  };
+  const wizardStepValid = (step) => {
+    if (step === 0 && !document.getElementById('camp-modal-name')?.value.trim()) return 'Enter a campaign name to continue.';
+    if (step === 2) {
+      const budgetType = document.getElementById('camp-modal-budget-type')?.value || 'DAILY';
+      const budgetValue = Number(budgetType === 'LIFETIME' ? document.getElementById('camp-modal-lifetime-budget')?.value : document.getElementById('camp-modal-budget')?.value);
+      if (!Number.isFinite(budgetValue) || budgetValue < 100) return 'Set a budget of at least ₹100.';
+      if (!document.querySelector('input[name="camp-modal-platforms"]:checked')) return 'Select at least one Meta placement.';
+      const bidStrategy = document.getElementById('camp-modal-bid-strategy')?.value;
+      if (['COST_CAP', 'BID_CAP'].includes(bidStrategy) && !(Number(document.getElementById('camp-modal-target-cpa')?.value) > 0)) return 'Enter a target bid amount for the selected bid strategy.';
+      const minAge = Number(document.getElementById('camp-modal-age-min')?.value || 18);
+      const maxAge = Number(document.getElementById('camp-modal-age-max')?.value || 65);
+      if (minAge < 18 || maxAge > 65 || minAge > maxAge) return 'Set a valid audience age range from 18 to 65.';
+      const start = document.getElementById('camp-modal-start')?.value;
+      const end = document.getElementById('camp-modal-end')?.value;
+      if (start && end && new Date(end) <= new Date(start)) return 'The end date must be after the start date.';
+    }
+    if (step === 3) {
+      if (!document.getElementById('camp-modal-headline')?.value.trim()) return 'Add an ad headline.';
+      if (!document.getElementById('camp-modal-primary')?.value.trim()) return 'Add the primary text for your ad.';
+      const destination = document.getElementById('camp-modal-destination')?.value;
+      const url = document.getElementById('camp-modal-destination-url')?.value.trim();
+      if (destination === 'website' && url && !/^https:\/\//i.test(url)) return 'Website destination must use HTTPS.';
+      if (destination === 'website' && url && !/^https:\/\/[^\s]+$/i.test(url)) return 'Enter a valid HTTPS destination URL.';
+    }
+    return '';
+  };
+  const refreshWizardReview = () => {
+    if (!wizardReview) return;
+    const value = (id, fallback = 'Not set') => document.getElementById(id)?.value || fallback;
+    const channels = Array.from(document.querySelectorAll('input[name="camp-modal-platforms"]:checked')).map((x) => x.value).join(', ') || 'None selected';
+    const budgetType = value('camp-modal-budget-type', 'DAILY');
+    const budget = budgetType === 'LIFETIME' ? `₹${value('camp-modal-lifetime-budget')} lifetime` : `₹${value('camp-modal-budget')} per day`;
+    const category = value('camp-modal-special-category', 'NONE');
+    const cards = [
+      ['Objective', value('camp-modal-objective').replace('OUTCOME_', '').replaceAll('_', ' ')],
+      ['Campaign', value('camp-modal-name')],
+      ['Audience', `${value('camp-modal-locations', 'India')} · ${value('camp-modal-age-min', '18')}–${value('camp-modal-age-max', '65')} · ${value('camp-modal-gender', 'ALL')}`],
+      ['Budget', budget],
+      ['Placements', channels],
+      ['Destination', value('camp-modal-destination').replaceAll('_', ' ')],
+      ['Schedule', `${value('camp-modal-start', 'Start shortly after Meta submission')} → ${value('camp-modal-end', `${value('camp-modal-duration', '7')} day duration`)}`],
+      ['Special category', category === 'NONE' ? 'None' : category],
+      ['Creative media', value('camp-modal-image-url', 'No image') + (document.getElementById('camp-modal-video-url')?.value ? ' + video' : '')],
+    ];
+    const warnings = [];
+    const destination = value('camp-modal-destination', 'website');
+    if (campaignMetaAccount === 'Not linked') warnings.push('Connect and select an authorized Meta ad account before live publishing.');
+    if (!['website', 'click_to_whatsapp'].includes(destination)) warnings.push('This destination is not supported by the current publisher flow. Choose Website or WhatsApp messages.');
+    if (destination === 'website' && !/^https:\/\/[^\s]+$/i.test(value('camp-modal-destination-url', ''))) warnings.push('Add a public HTTPS destination URL before live publishing.');
+    if (!value('camp-modal-image-url', '') && !value('camp-modal-video-url', '')) warnings.push('Add a public HTTPS image or video asset before live publishing.');
+    if (value('camp-modal-objective') === 'OUTCOME_SALES' && destination === 'website' && !/^\d+$/.test(value('camp-modal-pixel', ''))) warnings.push('A valid Meta Pixel ID is required for website Sales campaigns.');
+    wizardReview.innerHTML = cards.map(([label, content]) => `<div class="rounded-xl border border-slate-800 bg-slate-950/60 p-3"><div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">${esc(label)}</div><div class="mt-1 break-words text-xs font-semibold text-slate-100">${esc(content)}</div></div>`).join('') + (warnings.length ? `<div class="sm:col-span-2 lg:col-span-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-100"><div class="font-bold"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Complete before live publishing</div><ul class="mt-1 list-disc pl-5">${warnings.map((warning) => `<li>${esc(warning)}</li>`).join('')}</ul></div>` : `<div class="sm:col-span-2 lg:col-span-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-200"><i class="fa-solid fa-circle-check mr-1"></i>Required destination and media inputs are present. Meta still validates ad policy, account eligibility and permissions.</div>`);
+  };
+  const renderWizard = () => {
+    wizardPanels.forEach((panel, idx) => panel.classList.toggle('hidden', idx !== activeWizardStep));
+    if (wizardProgress) wizardProgress.innerHTML = wizardSteps.map((label, idx) => `<button type="button" data-wizard-goto="${idx}" class="flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition ${idx === activeWizardStep ? 'border-blue-400/50 bg-blue-400/10 text-blue-100' : idx < activeWizardStep ? 'border-emerald-500/20 bg-emerald-500/5 text-emerald-200' : 'border-slate-800 bg-slate-950/40 text-slate-500'}"><span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${idx === activeWizardStep ? 'bg-blue-500 text-white' : idx < activeWizardStep ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'} text-[10px] font-bold">${idx < activeWizardStep ? '<i class="fa-solid fa-check"></i>' : idx + 1}</span><span class="hidden sm:block text-[10px] font-semibold">${label}</span></button>`).join('');
+    if (wizardBack) wizardBack.classList.toggle('hidden', activeWizardStep === 0);
+    if (wizardNext) wizardNext.classList.toggle('hidden', activeWizardStep === wizardSteps.length - 1);
+    if (wizardSave) wizardSave.classList.toggle('hidden', activeWizardStep !== wizardSteps.length - 1);
+    if (wizardTest) wizardTest.classList.toggle('hidden', activeWizardStep !== wizardSteps.length - 1);
+    if (activeWizardStep === wizardSteps.length - 1) refreshWizardReview();
+  };
+  if (wizardProgress) wizardProgress.onclick = (event) => {
+    const button = event.target.closest('[data-wizard-goto]');
+    if (!button) return;
+    const target = Number(button.dataset.wizardGoto);
+    if (target > activeWizardStep) {
+      for (let step = activeWizardStep; step < target; step++) {
+        const error = wizardStepValid(step);
+        if (error) { activeWizardStep = step; renderWizard(); return wizardAlert(error); }
+      }
+    }
+    activeWizardStep = target;
+    renderWizard();
+  };
+  if (wizardNext) wizardNext.onclick = () => {
+    const error = wizardStepValid(activeWizardStep);
+    if (error) return wizardAlert(error);
+    document.getElementById('camp-modal-alert')?.classList.add('hidden');
+    activeWizardStep = Math.min(wizardSteps.length - 1, activeWizardStep + 1);
+    renderWizard();
+  };
+  if (wizardBack) wizardBack.onclick = () => { activeWizardStep = Math.max(0, activeWizardStep - 1); renderWizard(); };
+  const budgetTypeSelect = document.getElementById('camp-modal-budget-type');
+  if (budgetTypeSelect) budgetTypeSelect.onchange = () => {
+    document.getElementById('camp-modal-lifetime-wrap')?.classList.toggle('hidden', budgetTypeSelect.value !== 'LIFETIME');
+    document.getElementById('camp-modal-daily-wrap')?.classList.toggle('hidden', budgetTypeSelect.value === 'LIFETIME');
+  };
+  const ctaSelect = document.getElementById('camp-modal-cta');
+  if (ctaSelect) ctaSelect.value = camp.callToAction || (camp.adDestination === 'click_to_whatsapp' ? 'SEND_WHATSAPP_MESSAGE' : 'SHOP_NOW');
+  const objectiveSelect = document.getElementById('camp-modal-objective');
+  const optimizationSelect = document.getElementById('camp-modal-optimization');
+  const syncDestinationObjective = () => {
+    const destination = document.getElementById('camp-modal-destination')?.value;
+    const forced = destination === 'click_to_whatsapp'
+      ? ['OUTCOME_ENGAGEMENT', 'CONVERSATIONS', 'SEND_WHATSAPP_MESSAGE']
+      : null;
+    if (forced) {
+      if (objectiveSelect) objectiveSelect.value = forced[0];
+      if (optimizationSelect) optimizationSelect.value = forced[1];
+      if (ctaSelect) ctaSelect.value = forced[2];
+    }
+    if (optimizationSelect) optimizationSelect.disabled = Boolean(forced);
+  };
+  const toggleWhatsAppFields = () => {
+    const active = document.getElementById('camp-modal-destination')?.value === 'click_to_whatsapp';
+    document.querySelectorAll('[data-whatsapp-setting]').forEach((el) => el.classList.toggle('hidden', !active));
+  };
+  document.getElementById('camp-modal-destination')?.addEventListener('change', toggleWhatsAppFields);
+  toggleWhatsAppFields();
+  document.getElementById('camp-modal-destination')?.addEventListener('change', syncDestinationObjective);
+  syncDestinationObjective();
+  renderWizard();
 
   const streamSelect = document.getElementById('camp-modal-stream');
   const streamPill = document.getElementById('camp-modal-stream-pill');
@@ -3850,7 +4122,7 @@ async function openCampaignAdModal(campToEdit = null) {
 
   const updateCampModalAudPills = () => {
     const checked = Array.from(document.querySelectorAll('input[name="camp-modal-aud-cb"]:checked'))
-      .map((cb) => cb.value.trim())
+      .map((cb) => (cb.dataset.audName || cb.value).trim())
       .filter(Boolean);
     if (campModalCount) {
       campModalCount.textContent = `${checked.length} selected`;
@@ -3947,7 +4219,7 @@ async function openCampaignAdModal(campToEdit = null) {
       if (rmBtn) {
         const nameToRemove = rmBtn.dataset.audRemove;
         document.querySelectorAll('.camp-modal-aud-cb').forEach((cb) => {
-          if (cb.value === nameToRemove) cb.checked = false;
+          if (cb.value === nameToRemove || cb.dataset.audName === nameToRemove) cb.checked = false;
         });
         updateCampModalAudPills();
       }
@@ -4007,8 +4279,14 @@ async function openCampaignAdModal(campToEdit = null) {
     const stream = document.getElementById('camp-modal-stream')?.value || camp.stream;
     const audType = document.querySelector('input[name="camp-modal-aud-type"]:checked')?.value || 'Public';
     const checkedAuds = Array.from(document.querySelectorAll('input[name="camp-modal-aud-cb"]:checked'))
-      .map((cb) => cb.value.trim())
+      .map((cb) => (cb.dataset.audName || cb.value).trim())
       .filter(Boolean);
+    const metaCustomAudienceIds = Array.from(document.querySelectorAll('input[name="camp-modal-aud-cb"]:checked'))
+      .filter((cb) => cb.dataset.metaExclude !== 'true')
+      .map((cb) => cb.dataset.metaId || '').filter((id) => /^\d+$/.test(id));
+    const excludedMetaCustomAudienceIds = Array.from(document.querySelectorAll('input[name="camp-modal-aud-cb"]:checked'))
+      .filter((cb) => cb.dataset.metaExclude === 'true')
+      .map((cb) => cb.dataset.metaId || '').filter((id) => /^\d+$/.test(id));
     const customAud = audType === 'Public' ? '' : checkedAuds.join(', ');
     const platforms = Array.from(document.querySelectorAll('input[name="camp-modal-platforms"]:checked')).map((cb) => cb.value);
 
@@ -4028,9 +4306,33 @@ async function openCampaignAdModal(campToEdit = null) {
       stream,
       audienceType: audType,
       customAudiences: customAud,
+      metaCustomAudienceIds,
+      excludedMetaCustomAudienceIds,
       dailyBudget: Number(document.getElementById('camp-modal-budget')?.value) || 500,
+      budgetType: document.getElementById('camp-modal-budget-type')?.value || 'DAILY',
+      lifetimeBudget: Number(document.getElementById('camp-modal-lifetime-budget')?.value) || 0,
       durationDays: Number(document.getElementById('camp-modal-duration')?.value) || 7,
       platforms: platforms.length ? platforms : ['Instagram', 'Facebook'],
+      objective: document.getElementById('camp-modal-objective')?.value || 'OUTCOME_TRAFFIC',
+      specialAdCategories: [document.getElementById('camp-modal-special-category')?.value || 'NONE'],
+      adDestination: document.getElementById('camp-modal-destination')?.value || 'website',
+      callToAction: document.getElementById('camp-modal-cta')?.value || 'SHOP_NOW',
+      destinationUrl: (document.getElementById('camp-modal-destination-url')?.value || '').trim(),
+      imageUrl: (document.getElementById('camp-modal-image-url')?.value || '').trim(),
+      videoUrl: (document.getElementById('camp-modal-video-url')?.value || '').trim(),
+      pixelId: (document.getElementById('camp-modal-pixel')?.value || '').trim(),
+      conversionEvent: document.getElementById('camp-modal-conversion-event')?.value || 'PURCHASE',
+      optimizationGoal: document.getElementById('camp-modal-optimization')?.value || '',
+      bidStrategy: document.getElementById('camp-modal-bid-strategy')?.value || 'LOWEST_COST_WITHOUT_CAP',
+      targetCostPerAction: Number(document.getElementById('camp-modal-target-cpa')?.value) || 0,
+      startTime: document.getElementById('camp-modal-start')?.value ? new Date(document.getElementById('camp-modal-start').value).toISOString() : '',
+      endTime: document.getElementById('camp-modal-end')?.value ? new Date(document.getElementById('camp-modal-end').value).toISOString() : '',
+      locations: (document.getElementById('camp-modal-locations')?.value || 'India').trim(),
+      ageMin: Number(document.getElementById('camp-modal-age-min')?.value) || 18,
+      ageMax: Number(document.getElementById('camp-modal-age-max')?.value) || 65,
+      gender: document.getElementById('camp-modal-gender')?.value || 'ALL',
+      interests: (document.getElementById('camp-modal-interests')?.value || '').trim(),
+      audienceExpansion: Boolean(document.getElementById('camp-modal-advantage')?.checked),
       headline: (document.getElementById('camp-modal-headline')?.value || '').trim(),
       primaryText: (document.getElementById('camp-modal-primary')?.value || '').trim(),
       prefilledMessage: (document.getElementById('camp-modal-prefilled')?.value || '').trim() || defaultPrefilled,
@@ -4086,6 +4388,16 @@ async function openCampaignAdModal(campToEdit = null) {
       const saveBtn = document.getElementById('camp-modal-save-btn');
       if (alertBox) alertBox.classList.add('hidden');
 
+      for (const step of [0, 2, 3]) {
+        const validationMessage = wizardStepValid(step);
+        if (validationMessage) {
+          activeWizardStep = step;
+          renderWizard();
+          wizardAlert(validationMessage);
+          return;
+        }
+      }
+
       const built = buildCampaignFromForm(camp.id);
 
       if (!validCodes.includes(built.stream)) {
@@ -4108,7 +4420,8 @@ async function openCampaignAdModal(campToEdit = null) {
         return;
       }
 
-      if (isNaN(built.dailyBudget) || built.dailyBudget < 100) {
+      const configuredBudget = built.budgetType === 'LIFETIME' ? built.lifetimeBudget : built.dailyBudget;
+      if (isNaN(configuredBudget) || configuredBudget < 100) {
         if (alertBox && alertMsg) {
           alertMsg.innerHTML = `<strong>Daily Budget Too Low:</strong> Minimum budget is ₹100/day.`;
           alertBox.classList.remove('hidden');
@@ -4204,6 +4517,8 @@ function adsRenderCampaigns() {
   const activeCount = countBy('ACTIVE');
   const pausedCount = countBy('PAUSED');
   const reviewCount = countBy('IN_REVIEW');
+  const preparingCount = countBy('PREPARING');
+  const publishingCount = countBy('PUBLISHING');
   const notSyncedCount = countBy('NOT_SYNCED');
   const syncedCount = list.filter((c) => classify(c).isSynced).length;
   const issuesCount = countBy('ISSUES');
@@ -4213,6 +4528,8 @@ function adsRenderCampaigns() {
     if (activeTab === 'ACTIVE') return cls.isActive;
     if (activeTab === 'PAUSED') return cls.isPaused;
     if (activeTab === 'IN_REVIEW') return cls.isInReview;
+    if (activeTab === 'PREPARING') return cls.isPreparing;
+    if (activeTab === 'PUBLISHING') return cls.isPublishing;
     if (activeTab === 'NOT_SYNCED') return cls.isNotSynced;
     if (activeTab === 'SYNCED') return cls.isSynced;
     if (activeTab === 'ISSUES') return cls.isIssues;
@@ -4251,6 +4568,8 @@ function adsRenderCampaigns() {
           <button type="button" data-ads-camp-filter="ACTIVE" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${activeTab === 'ACTIVE' ? 'bg-emerald-700 text-white shadow' : 'bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-800/50'}">Active <span class="ml-1 font-mono">${activeCount}</span></button>
           <button type="button" data-ads-camp-filter="PAUSED" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${activeTab === 'PAUSED' ? 'bg-slate-600 text-white shadow' : 'bg-slate-800 hover:bg-slate-700 text-slate-300'}">Paused <span class="ml-1 font-mono">${pausedCount}</span></button>
           <button type="button" data-ads-camp-filter="IN_REVIEW" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${activeTab === 'IN_REVIEW' ? 'bg-sky-600 text-white shadow' : 'bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-800/50'}">In Review <span class="ml-1 font-mono">${reviewCount}</span></button>
+          <button type="button" data-ads-camp-filter="PREPARING" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${activeTab === 'PREPARING' ? 'bg-violet-600 text-white shadow' : 'bg-slate-800 hover:bg-slate-700 text-violet-300 border border-violet-800/50'}">Preparing <span class="ml-1 font-mono">${preparingCount}</span></button>
+          <button type="button" data-ads-camp-filter="PUBLISHING" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${activeTab === 'PUBLISHING' ? 'bg-blue-600 text-white shadow' : 'bg-slate-800 hover:bg-slate-700 text-blue-300 border border-blue-800/50'}">Publishing <span class="ml-1 font-mono">${publishingCount}</span></button>
           <button type="button" data-ads-camp-filter="NOT_SYNCED" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${activeTab === 'NOT_SYNCED' ? 'bg-amber-600 text-white shadow' : 'bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-800/50'}">Draft / Not Synced <span class="ml-1 font-mono">${notSyncedCount}</span></button>
           <button type="button" data-ads-camp-filter="SYNCED" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${activeTab === 'SYNCED' ? 'bg-blue-700 text-white shadow' : 'bg-slate-800 hover:bg-slate-700 text-sky-300 border border-blue-800/50'}">Synced to Meta <span class="ml-1 font-mono">${syncedCount}</span></button>
           <button type="button" data-ads-camp-filter="ISSUES" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${activeTab === 'ISSUES' ? 'bg-rose-700 text-white shadow' : 'bg-slate-800 hover:bg-slate-700 text-rose-300 border border-rose-800/50'}">With Issues <span class="ml-1 font-mono">${issuesCount}</span></button>
@@ -4281,7 +4600,18 @@ function adsRenderCampaigns() {
               const streamName = ADS.data?.streams?.[c.stream]?.name || c.stream;
               const streamCls = c.stream === 'FRESHER' ? 'bg-emerald-600/20 text-emerald-300' : c.stream === 'EXPERIENCED' ? 'bg-blue-600/20 text-blue-300' : 'bg-violet-600/20 text-violet-300';
               const cls = classify(c);
-              const statusCls = cls.isActive
+              const deliveryLabel = cls.isPreparing ? 'PREPARING'
+                : cls.isPublishing ? 'PUBLISHING TO META'
+                  : cls.isInReview ? 'IN REVIEW · META'
+                    : cls.isIssues ? 'WITH ISSUES'
+                      : cls.isActive ? 'ACTIVE ON META'
+                        : cls.isPaused ? (String(c.metaEffectiveStatus || '').toUpperCase() === 'PAUSED' ? 'PAUSED ON META' : 'SYNCED · PAUSED')
+                          : 'DRAFT · NOT SUBMITTED';
+              const statusCls = cls.isPreparing
+                ? 'bg-violet-950 text-violet-300 border border-violet-800'
+                : cls.isPublishing
+                  ? 'bg-blue-950 text-blue-300 border border-blue-800'
+                  : cls.isActive
                 ? 'bg-emerald-600/20 text-emerald-300 border border-emerald-700/60'
                 : cls.isIssues
                   ? 'bg-rose-950 text-rose-300 border border-rose-800'
@@ -4339,8 +4669,10 @@ function adsRenderCampaigns() {
                   </td>
                   <td class="py-2.5 px-3 space-y-1">
                     <div>
-                      <span class="text-[10px] px-2 py-0.5 rounded-full ${statusCls} font-bold">${esc(cls.isActive ? 'ACTIVE (META)' : cls.effectiveLabel)}</span>
+                      <span class="text-[10px] px-2 py-0.5 rounded-full ${statusCls} font-bold">${esc(deliveryLabel)}</span>
                     </div>
+                    ${c.deliveryMessage ? `<div class="text-[10px] text-slate-300 max-w-xs">${esc(c.deliveryMessage)}</div>` : cls.isActive ? `<div class="text-[10px] ${Number(c.impressions || 0) > 0 ? 'text-emerald-300' : 'text-amber-300'}">${Number(c.impressions || 0) > 0 ? 'Impressions reported in selected range' : 'No delivery reported in selected range'}</div>` : ''}
+                    ${c.deliveryError ? `<div class="text-[10px] text-rose-300 max-w-xs">${esc(c.deliveryError)}</div>` : ''}
                     <div class="text-[10px] font-mono ${cls.isSynced ? 'text-sky-300' : 'text-amber-400'}">
                       ${cls.isSynced ? `Meta ID: ${esc(c.metaCampaignId)}` : 'Local Draft (Not pushed to Meta)'}
                     </div>
@@ -4356,15 +4688,17 @@ function adsRenderCampaigns() {
                       <button type="button" data-camp-sync="${esc(c.id)}" class="text-xs bg-sky-950/80 hover:bg-sky-900 text-sky-300 border border-sky-700/60 px-2.5 py-1 rounded-md flex items-center gap-1 transition shadow" title="Sync status &amp; Analytics with Meta Ads Manager">
                         <i class="fa-solid fa-arrows-rotate text-[10px]"></i> Sync Meta
                       </button>
-                      ${cls.isSynced ? `
+                      ${cls.isSynced && (cls.isActive || cls.isPaused) ? `
                         <button type="button" data-camp-toggle-status="${esc(c.id)}" data-next-status="${cls.isActive ? 'PAUSED' : 'LIVE_ACTIVE'}" class="text-xs ${cls.isActive ? 'bg-amber-950/80 hover:bg-amber-900 text-amber-200 border border-amber-700/60' : 'bg-emerald-600 hover:bg-emerald-500 text-white'} px-2.5 py-1 rounded-md flex items-center gap-1 transition shadow" title="${cls.isActive ? 'Pause campaign on Meta' : 'Activate campaign on Meta'}">
                           <i class="fa-solid ${cls.isActive ? 'fa-pause' : 'fa-play'} text-[10px]"></i> ${cls.isActive ? 'Pause' : 'Activate'}
                         </button>
-                      ` : `
+                      ` : !cls.isSynced && (cls.isPreparing || cls.isPublishing) ? `
+                        <span class="text-xs text-sky-300 px-2.5 py-1"><i class="fa-solid fa-spinner fa-spin mr-1"></i>${cls.isPreparing ? 'Preparing' : 'Publishing'}</span>
+                      ` : !cls.isSynced ? `
                         <button type="button" data-camp-launch="${esc(c.id)}" class="text-xs bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 px-2.5 py-1 rounded-md flex items-center gap-1 transition shadow" title="Deploy to Meta Ads Manager (PAUSED)">
                           <i class="fa-solid fa-rocket text-[10px]"></i> Launch
                         </button>
-                      `}
+                      ` : ''}
                       <button type="button" data-camp-test="${esc(c.id)}" class="text-xs bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 px-2.5 py-1 rounded-md flex items-center gap-1 transition" title="Run demo test or Meta Experience Preview">
                         <i class="fa-solid fa-play text-[10px]"></i> Test Demo
                       </button>

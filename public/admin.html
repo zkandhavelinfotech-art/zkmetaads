@@ -229,10 +229,10 @@
       </div>
 
       <!-- 2. META MARKETING SUITE -->
-      <div>
+      <div id="sidebar-group-meta">
         <div class="sidebar-group-title">Meta Marketing Suite</div>
         <div class="space-y-0.5">
-          <button data-tab="meta-login" class="sidebar-nav-item" title="Meta Account Profile, Gmail Linkage & Ad Account Authentication">
+          <button data-tab="meta-login" id="nav-tab-meta-login" class="sidebar-nav-item" title="Meta Account Profile, Gmail Linkage & Ad Account Authentication">
             <div class="flex items-center gap-2.5 truncate">
               <i class="fa-brands fa-facebook w-4 text-center text-[#1877F2]"></i>
               <span class="truncate font-semibold text-white">Meta Account Profile</span>
@@ -240,7 +240,7 @@
             <span id="sidebar-meta-auth-badge"
               class="text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-800 font-mono font-bold">AUTH</span>
           </button>
-          <button data-tab="ads" class="sidebar-nav-item" title="Meta CTWA ad campaigns & budget">
+          <button data-tab="ads" id="nav-tab-ads" class="sidebar-nav-item" title="Meta CTWA ad campaigns & budget">
             <div class="flex items-center gap-2.5 truncate">
               <i class="fa-solid fa-bullhorn w-4 text-center text-emerald-400"></i>
               <span class="truncate">Meta Ads Manager</span>
@@ -248,7 +248,7 @@
             <span id="sidebar-ads-badge"
               class="text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-800 font-mono">CTWA</span>
           </button>
-          <a href="/meta-review.html" target="_blank" class="sidebar-nav-item text-sky-300 hover:text-white"
+          <a href="/meta-review.html" id="nav-link-app-review" target="_blank" class="sidebar-nav-item text-sky-300 hover:text-white"
             title="Meta Login Product & App Review Verification Hub">
             <div class="flex items-center gap-2.5 truncate">
               <i class="fa-brands fa-meta w-4 text-center text-sky-400"></i>
@@ -1240,8 +1240,8 @@
 
         <!-- 2-Column Authentication & Account Status Cards -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <!-- Column 1: Business Google / Gmail Authentication Bridge -->
-          <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+          <!-- Column 1: Business Google / Gmail Authentication Bridge (Only shown when workspace has Google / Google Ads enabled or Agency mode) -->
+          <div id="google-workspace-bridge-card" class="hidden bg-slate-900/70 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
             <div class="flex items-center justify-between border-b border-slate-800 pb-3">
               <div class="flex items-center gap-2.5">
                 <div class="w-8 h-8 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center text-sm">
@@ -1810,7 +1810,7 @@
               <button type="button" onclick="selectDiscoveredMetaAssets()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">Save selection</button>
             </div>
             <p id="meta-app-setup-note" class="text-[10px] text-slate-500 leading-relaxed"></p>
-            <a href="/meta-ads-live-setup" target="_blank" class="inline-flex text-[10px] text-sky-400 hover:underline">Open Meta app and OAuth setup guide <i class="fa-solid fa-arrow-up-right-from-square ml-1"></i></a>
+            <a id="meta-app-review-guide-link" href="/meta-ads-live-setup" target="_blank" class="inline-flex text-[10px] text-sky-400 hover:underline">Open Meta app and OAuth setup guide <i class="fa-solid fa-arrow-up-right-from-square ml-1"></i></a>
           </div>
           <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-3 min-w-0">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -5936,13 +5936,13 @@
         </div>
       </div>
 
-      <!-- Google Cloud Console OAuth Client Setup Drawer -->
-      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+      <!-- Google Cloud Console OAuth Client Setup Drawer (Super Admin Only) -->
+      <div id="google-cloud-setup-drawer" class="hidden bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
         <div class="flex items-center justify-between">
           <div class="text-[11px] font-bold text-slate-200 flex items-center gap-1.5">
             <i class="fa-solid fa-key text-amber-400"></i> Google Cloud OAuth Configuration
           </div>
-          <span class="text-[9px] bg-blue-950 text-blue-300 px-2 py-0.5 rounded font-mono border border-blue-800">OAuth 2.0</span>
+          <span class="text-[9px] bg-blue-950 text-blue-300 px-2 py-0.5 rounded font-mono border border-blue-800">Super Admin</span>
         </div>
         <p class="text-[10px] text-slate-400">Configure your Google Cloud Console Client ID to activate live sign in with accounts.google.com.</p>
         <div class="space-y-1">
@@ -5962,7 +5962,7 @@
       <div>
         <button type="button" onclick="triggerGoogleOAuthPopup()" class="w-full bg-white hover:bg-slate-100 text-slate-800 font-bold py-3 px-4 rounded-2xl text-xs flex items-center justify-center gap-2.5 shadow-lg shadow-black/40 transition">
           <svg class="w-5 h-5" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
-          <span class="text-sm font-semibold tracking-tight">Sign in with Google (OAuth 2.0)</span>
+          <span class="text-sm font-semibold tracking-tight">Continue with Google</span>
         </button>
       </div>
 
@@ -5988,11 +5988,11 @@
           </div>
         </div>
 
-        <!-- Optional Access Token / Direct Auth -->
-        <div>
+        <!-- Optional Access Token / Direct Auth (Super Admin / Agency Only) -->
+        <div id="google-token-override-wrap" class="hidden">
           <div class="flex items-center justify-between mb-1">
             <label class="block text-xs font-semibold text-slate-200">
-              Google OAuth Token / Key <span class="text-slate-400 text-[10px] font-normal">(Optional)</span>
+              Google Access Token / Key <span class="text-slate-400 text-[10px] font-normal">(Optional)</span>
             </label>
             <span class="text-[10px] text-emerald-400 font-mono">1-Click Auth</span>
           </div>
@@ -6002,17 +6002,17 @@
             </span>
             <input type="text" id="gmail-modal-token" placeholder="ya29... (Leave blank for standard link)"
               class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-9 pr-3.5 py-2 text-white font-mono text-xs focus:border-blue-500 focus:outline-none transition" />
-            <input type="password" id="gmail-modal-password" class="hidden" value="OAuth2Verified" />
+            <input type="password" id="gmail-modal-password" class="hidden" value="GoogleLinked" />
             <button type="button" id="btn-toggle-gmail-pwd" onclick="toggleGmailPasswordVisibility()" class="hidden" title="Toggle visibility"><i class="fa-regular fa-eye" id="icon-gmail-pwd-eye"></i></button>
           </div>
         </div>
 
-        <!-- Security / 2-Step Verification badge -->
+        <!-- Security badge -->
         <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-[11px] text-slate-300 flex items-center gap-2.5">
           <i class="fa-solid fa-shield-halved text-emerald-400 text-sm shrink-0"></i>
           <div>
-            <div class="font-semibold text-white">Google OAuth 2.0 Security Bridge</div>
-            <div class="text-[10px] text-slate-400">Tokens are securely scoped to <code class="text-sky-300">openid email profile</code> with zero third-party exposure.</div>
+            <div class="font-semibold text-white">Verified Google Workspace Bridge</div>
+            <div class="text-[10px] text-slate-400">Encrypted connection scoped only to your authorized workspace account.</div>
           </div>
         </div>
 

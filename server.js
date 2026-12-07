@@ -47,7 +47,7 @@ const adsReporting = require('./lib/ads-reporting');
 const adsReportSchedules = require('./lib/ads-report-schedules');
 const suiteEvents = require('./lib/suite-events');
 const { createApiV1Router, renderSwaggerHtml } = require('./lib/api-v1');
-const { createDomainRouter, normalizeBasePath, prefixAppPath } = require('./lib/domain-router');
+const { createDomainRouter, getRequestProto, normalizeBasePath, prefixAppPath } = require('./lib/domain-router');
 const homecareAgency = require('./lib/homecare-agency');
 const apiRateLimiter = require('./lib/api-rate-limiter');
 
@@ -386,14 +386,32 @@ app.get('/auth/facebook/callback', async (req, res) => {
   }
 });
 
-// Official Google OAuth Flow
+// Official Google OAuth Flow (SSO Login + Signed-in Workspace Link)
+function buildGoogleRedirectUri(req) {
+  const proto = getRequestProto(req);
+  return `${proto}://${req.get('host')}${prefixAppPath(req.appBasePath, '/auth/google/callback')}`;
+}
+
+function resolveUserDestination(req, user) {
+  const isSuper = String(user?.role || '').toUpperCase() === 'SUPERADMIN';
+  const targetTenant = user?.tenantId || 'rta';
+  const customerRoles = ['CLIENT_VIEWER', 'CLIENT_ANALYST'];
+  const destination = isSuper
+    ? '/superadmin'
+    : customerRoles.includes(String(user?.role || '').toUpperCase())
+      ? '/client/ads'
+      : `/client/admin?tenant=${encodeURIComponent(targetTenant)}&direct=1`;
+  return prefixAppPath(req.appBasePath, destination);
+}
+
 app.get('/api/google/config', (req, res) => {
-  const redirectUri = `${req.protocol}://${req.get('host')}${prefixAppPath(req.appBasePath, '/auth/google/callback')}`;
+  const redirectUri = buildGoogleRedirectUri(req);
   res.json({
     hasClientId: Boolean(process.env.GOOGLE_CLIENT_ID),
+    hasClientSecret: Boolean(process.env.GOOGLE_CLIENT_SECRET),
     clientIdPreview: process.env.GOOGLE_CLIENT_ID ? `${process.env.GOOGLE_CLIENT_ID.slice(0, 12)}...apps.googleusercontent.com` : null,
     redirectUri,
-    mode: process.env.GOOGLE_CLIENT_ID ? 'OAUTH_READY' : 'CREDENTIALS_NEEDED'
+    mode: process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? 'OAUTH_READY' : 'CREDENTIALS_NEEDED'
   });
 });
 
@@ -429,13 +447,8 @@ app.post('/api/google/save-credentials', auth.requireSuperAdmin, async (req, res
   res.json({ success: true, message: 'Google OAuth Client ID & Secret configured successfully!' });
 });
 
-app.get('/auth/google', auth.requireAuth, auth.enforceTenantScope, (req, res) => {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const tid = req.user?.role === 'SUPERADMIN' ? (req.query.tenant || 'rta') : auth.getTenantId(req);
-  const redirectUri = `${req.protocol}://${req.get('host')}${prefixAppPath(req.appBasePath, '/auth/google/callback')}`;
-
-  if (!clientId) {
-    return res.send(`<!DOCTYPE html>
+function renderGoogleSetupHtml(redirectUri, tid) {
+  return `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
@@ -459,29 +472,23 @@ app.get('/auth/google', auth.requireAuth, auth.enforceTenantScope, (req, res) =>
   <div class="card">
     <h2><span class="badge">SETUP</span> Connect Google Workspace OAuth</h2>
     <p>To enable real Google Sign-In with <strong>accounts.google.com</strong>, paste your Google Cloud OAuth Client ID below.</p>
-    
     <div style="background:#0b1320; border:1px solid #1e293b; border-radius:10px; padding:10px 12px; margin-bottom:14px; font-size:11px; line-height:1.6;">
       <div style="font-weight:700; color:#38bdf8; margin-bottom:4px;">Quick 60-Second Setup:</div>
       1. Open <a href="https://console.cloud.google.com/apis/credentials" target="_blank" style="color:#60a5fa; text-decoration:underline; font-weight:600;">Google Cloud Console Credentials &nearr;</a><br>
-      2. Click <strong>Create Credentials &rarr; OAuth client ID</strong> (Application type: <em>Web application</em>)<br>
+      2. Click <strong>Create Credentials &rarr; OAuth client ID</strong> (Web application)<br>
       3. Add Authorized Redirect URI below &amp; copy your Client ID:
     </div>
-
-    <label>Authorized Redirect URI (Copy into Google Cloud):</label>
+    <label>Authorized Redirect URI:</label>
     <div class="box">${redirectUri}</div>
-
     <form id="setupForm" onsubmit="saveAndContinue(event)">
       <label>Google Client ID</label>
       <input type="text" id="clientId" placeholder="123456789-xyz.apps.googleusercontent.com" required />
-      
-      <label>Google Client Secret (Optional)</label>
+      <label>Google Client Secret</label>
       <input type="password" id="clientSecret" placeholder="GOCSPX-xxxxxxxxxxxx" />
-
       <button type="submit" id="btnSave">Save &amp; Continue with Google</button>
     </form>
     <div id="status" style="margin-top:12px; font-size:11px; text-align:center; display:none;"></div>
   </div>
-
   <script>
     async function saveAndContinue(e) {
       e.preventDefault();
@@ -500,11 +507,9 @@ app.get('/auth/google', auth.requireAuth, auth.enforceTenantScope, (req, res) =>
         const d = await res.json();
         if (d.success) {
           st.style.color = '#34d399';
-          st.innerText = '✓ Saved! Redirecting to accounts.google.com...';
+          st.innerText = 'Saved! Redirecting to accounts.google.com...';
           st.style.display = 'block';
-          setTimeout(() => {
-            window.location.href = '/auth/google?tenant=${tid}';
-          }, 800);
+          setTimeout(() => { window.location.href = '/auth/google?mode=connect&tenant=${encodeURIComponent(tid || 'rta')}'; }, 600);
         } else {
           throw new Error(d.error || 'Failed to save');
         }
@@ -518,27 +523,61 @@ app.get('/auth/google', auth.requireAuth, auth.enforceTenantScope, (req, res) =>
     }
   </script>
 </body>
-</html>`);
+</html>`;
+}
+
+app.get('/auth/google', (req, res, next) => {
+  const mode = String(req.query.mode || 'login').toLowerCase();
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const redirectUri = buildGoogleRedirectUri(req);
+  const scopes = 'openid email profile';
+
+  // Mode 1: Workspace Connect from inside signed-in Settings (requires auth + tenant scope)
+  if (mode === 'connect') {
+    return auth.requireAuth(req, res, () => auth.enforceTenantScope(req, res, () => {
+      const tid = req.user?.role === 'SUPERADMIN' ? (req.query.tenant || 'rta') : auth.getTenantId(req);
+      if (!clientId) {
+        return res.send(renderGoogleSetupHtml(redirectUri, tid));
+      }
+      const state = auth.signJwt({ purpose: 'google_workspace_connect', tenantId: tid, actorId: req.user?.id || null }, 600);
+      const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scopes)}&state=${encodeURIComponent(state)}&access_type=offline&prompt=consent`;
+      return res.redirect(url);
+    }));
   }
 
-  const scopes = 'openid email profile';
-  const state = auth.signJwt({ purpose: 'google_workspace_connect', tenantId: tid, actorId: req.user?.id || null }, 600);
-  const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scopes)}&state=${encodeURIComponent(state)}&access_type=offline&prompt=consent`;
-  res.redirect(url);
+  // Mode 2: Direct Google SSO Auto-Login from /login, /login/smeram, /login/rta
+  const requestedTenant = req.query.tenant ? String(req.query.tenant).trim().toLowerCase() : null;
+  if (!clientId || !clientSecret) {
+    const loginBack = prefixAppPath(req.appBasePath, '/login');
+    return res.redirect(`${loginBack}?error=${encodeURIComponent('Google sign-in is not configured on this server. Please sign in with your Username or Email and Password.')}`);
+  }
+  const state = auth.signJwt({ purpose: 'google_sso_login', tenantId: requestedTenant }, 600);
+  const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scopes)}&state=${encodeURIComponent(state)}&prompt=select_account`;
+  return res.redirect(url);
 });
 
 app.get('/auth/google/callback', async (req, res) => {
-  const { code, state } = req.query;
+  const { code, state, error: oauthError } = req.query;
   const stateClaims = auth.verifyJwt(String(state || ''));
-  if (!stateClaims || stateClaims.purpose !== 'google_workspace_connect' || !stateClaims.tenantId) {
-    return res.status(400).send('Google connection state is invalid or expired. Return to the signed-in workspace and try again.');
+  const loginBase = prefixAppPath(req.appBasePath, '/login');
+
+  if (!stateClaims || !['google_workspace_connect', 'google_sso_login'].includes(stateClaims.purpose)) {
+    return res.redirect(`${loginBase}?error=${encodeURIComponent('Google sign-in session expired. Please try again or sign in with your username and password.')}`);
   }
-  const tid = stateClaims.tenantId;
-  let connected = false;
+
+  if (oauthError) {
+    if (stateClaims.purpose === 'google_sso_login') {
+      return res.redirect(`${loginBase}?error=${encodeURIComponent('Google sign-in was cancelled. Sign in with your username and password below.')}`);
+    }
+    return res.status(400).send('Google connection was cancelled.');
+  }
+
+  let googleProfile = null;
   if (code && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
     try {
       const axios = require('axios');
-      const redirectUri = `${req.protocol}://${req.get('host')}${prefixAppPath(req.appBasePath, '/auth/google/callback')}`;
+      const redirectUri = buildGoogleRedirectUri(req);
       const tokenRes = await axios.post('https://oauth2.googleapis.com/token', {
         code,
         client_id: process.env.GOOGLE_CLIENT_ID,
@@ -551,24 +590,73 @@ app.get('/auth/google/callback', async (req, res) => {
         const profileRes = await axios.get('https://www.googleapis.com/oauth2/v2/userinfo', {
           headers: { Authorization: `Bearer ${accessToken}` }
         });
-        const email = profileRes.data?.email;
-        const name = profileRes.data?.name;
-        if (email && profileRes.data?.verified_email) {
-          await metalogin.connectGoogle({ tenantId: tid, gmail: email, userName: name });
-          connected = true;
+        if (profileRes.data?.email && profileRes.data?.verified_email) {
+          googleProfile = profileRes.data;
         }
       }
     } catch (err) {
       console.warn('Google OAuth token exchange warning:', err.message);
     }
   }
+
+  // Flow A: Google Auto-Login -> Resolve user, issue cookie + JWT, redirect straight to dashboard page
+  if (stateClaims.purpose === 'google_sso_login') {
+    if (!googleProfile?.email) {
+      return res.redirect(`${loginBase}?error=${encodeURIComponent('Could not verify your Google email address. Please sign in with your username/email and password.')}`);
+    }
+    const session = await auth.authenticateGoogleUser(googleProfile.email, stateClaims.tenantId || null);
+    if (!session) {
+      const nameParam = googleProfile.name ? `&name=${encodeURIComponent(googleProfile.name)}` : '';
+      return res.redirect(`${loginBase}?google_unregistered=1&email=${encodeURIComponent(googleProfile.email)}${nameParam}`);
+    }
+
+    setSessionCookie(req, res, session.token);
+    const redirectUrl = resolveUserDestination(req, session.user);
+    const safeToken = JSON.stringify(session.token);
+    const safeRole = JSON.stringify(String(session.user.role || 'CLIENT_ADMIN').toLowerCase());
+    const safeTenant = JSON.stringify(session.user.tenantId || 'rta');
+    const safeLoginMode = JSON.stringify(session.user.role === 'SUPERADMIN' ? 'agency' : 'customer');
+    const safeRedirect = JSON.stringify(redirectUrl).replace(/</g, '\\u003c');
+
+    return res.send(`<!doctype html><html><head><meta charset="utf-8"><title>Signing in...</title></head><body style="background:#0b141a;color:#f8fafc;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><div style="text-align:center"><p style="font-size:14px;font-weight:600">Google Sign-In verified. Opening your workspace...</p></div><script>
+      try {
+        localStorage.setItem('jwtToken', ${safeToken});
+        localStorage.setItem('adminToken', ${safeToken});
+        localStorage.setItem('rtaAdminToken', ${safeToken});
+        localStorage.setItem('userRole', ${safeRole});
+        localStorage.setItem('tenantId', ${safeTenant});
+        localStorage.setItem('activeTenant', ${safeTenant});
+        localStorage.setItem('loginMode', ${safeLoginMode});
+      } catch (e) {}
+      if (window.opener) {
+        try {
+          window.opener.postMessage({ type: 'GOOGLE_AUTH_SUCCESS', token: ${safeToken}, role: ${safeRole}, tenant: ${safeTenant}, redirectUrl: ${safeRedirect} }, window.location.origin);
+        } catch (e) {}
+        setTimeout(function() { window.close(); }, 300);
+      } else {
+        window.location.replace(${safeRedirect});
+      }
+    </script></body></html>`);
+  }
+
+  // Flow B: Signed-in Workspace Connection
+  const tid = stateClaims.tenantId;
+  if (!tid) {
+    return res.status(400).send('Google connection state is missing tenant scope.');
+  }
+  let connected = false;
+  if (googleProfile?.email) {
+    await metalogin.connectGoogle({ tenantId: tid, gmail: googleProfile.email, userName: googleProfile.name });
+    connected = true;
+  }
   const safeTid = JSON.stringify(tid).replace(/</g, '\\u003c');
-  res.send(`<!doctype html><html><head><title>Google Workspace Connection</title></head><body style="background:#0f172a;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><div style="text-align:center"><p>${connected ? 'Google Workspace account connected.' : 'Google Workspace connection failed.'}</p><p style="font-size:12px;color:#94a3b8">Closing window?</p></div><script>
+  const wsRedirect = JSON.stringify(prefixAppPath(req.appBasePath, `/client/admin?tenant=${encodeURIComponent(tid)}&google_auth=${connected ? 'success' : 'error'}&direct=1`)).replace(/</g, '\\u003c');
+  return res.send(`<!doctype html><html><head><title>Google Workspace Connection</title></head><body style="background:#0f172a;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><div style="text-align:center"><p>${connected ? 'Google Workspace account connected.' : 'Google Workspace connection failed.'}</p><p style="font-size:12px;color:#94a3b8">Returning to workspace...</p></div><script>
     if (window.opener) {
       try { window.opener.postMessage({ type: 'GOOGLE_AUTH_RESULT', success: ${connected}, tenant: ${safeTid} }, window.location.origin); } catch (e) {}
-      setTimeout(() => window.close(), 600);
+      setTimeout(() => window.close(), 500);
     } else {
-      window.location.href = '/admin.html?google_auth=${connected ? 'success' : 'error'}&tenant=' + encodeURIComponent(${safeTid});
+      window.location.replace(${wsRedirect});
     }
   </script></body></html>`);
 });
@@ -2542,6 +2630,20 @@ const getSavedCampaignsForTenant = async (tenantId = 'rta') => {
   return list;
 };
 
+const persistSavedCampaignsForTenant = async (tenantId, list) => {
+  await settings.setValue(`ad_saved_campaigns_${tenantId}`, list);
+  if (tenantId === 'rta') await settings.setValue('ad_saved_campaigns', list);
+};
+
+const updateSavedCampaignForTenant = async (tenantId, campaignId, changes) => {
+  const list = await getSavedCampaignsForTenant(tenantId);
+  const index = list.findIndex(c => String(c.id) === String(campaignId) || String(c.metaCampaignId) === String(campaignId));
+  if (index < 0) throw Object.assign(new Error(`Campaign ${campaignId} was not found in this workspace.`), { status: 404 });
+  list[index] = { ...list[index], ...changes, updatedAt: new Date().toISOString() };
+  await persistSavedCampaignsForTenant(tenantId, list);
+  return { campaign: list[index], campaigns: list };
+};
+
 admin.get(
   '/ads/campaigns',
   handle(async (req) => {
@@ -2604,51 +2706,43 @@ admin.post(
     const currentList = await getSavedCampaignsForTenant(tenantId);
     const campaign = currentList.find((c) => c.id === id);
     if (!campaign) throw Object.assign(new Error(`Campaign #${id} not found`), { status: 404 });
-
-    const tenantInfo = await tenants.getTenant(tenantId).catch(() => null);
-    const launchResult = await meta.deployCampaignAd({ ...campaign, initialStatus: 'PAUSED' }, {
-      tenantId,
-      facebookPageId: tenantInfo?.facebook_page_id,
-      instagramActorId: tenantInfo?.instagram_actor_id,
-      clientType: tenantInfo?.client_type
-    });
-
-    const isLivePush = launchResult.mode === 'LIVE';
-    const nowIso = new Date().toISOString();
-    const updatedCampaign = {
-      ...campaign,
-      // Creation is non-spending. The tenant Meta Ads API activation endpoint is
-      // the only truthful way to transition this hierarchy to LIVE_ACTIVE.
-      status: isLivePush ? 'SYNCED_PAUSED' : 'DRAFT',
-      metaEffectiveStatus: isLivePush ? 'PAUSED' : 'NOT_SYNCED',
-      metaCampaignId: isLivePush ? launchResult.campaignId : null,
-      metaAdSetId: isLivePush ? (launchResult.adsetId || (launchResult.adsets?.[0]?.id)) : null,
-      metaAdId: isLivePush ? launchResult.adId : null,
-      metaCreativeId: isLivePush ? launchResult.creativeId : null,
-      lastMetaSyncedAt: isLivePush ? nowIso : null,
-      liveDeployment: launchResult,
-      updatedAt: nowIso
-    };
-
-    const nextList = currentList.map(c => c.id === id ? updatedCampaign : c);
-    await settings.setValue(`ad_saved_campaigns_${tenantId}`, nextList);
-    if (tenantId === 'rta') await settings.setValue('ad_saved_campaigns', nextList);
-
-    // Record billing usage for Meta Ad deployment
+    await updateSavedCampaignForTenant(tenantId, id, { status: 'PREPARING', deliveryStage: 'PREPARING', deliveryMessage: 'Checking campaign details and preparing the Meta campaign hierarchy.', deliveryError: null });
     try {
-      await billing.recordUsage({
+      await updateSavedCampaignForTenant(tenantId, id, { status: 'PUBLISHING', deliveryStage: 'PUBLISHING', deliveryMessage: 'Submitting campaign, ad set, creative and ad to Meta as paused.' });
+      const tenantInfo = await tenants.getTenant(tenantId).catch(() => null);
+      const launchResult = await meta.deployCampaignAd({ ...campaign, initialStatus: 'PAUSED' }, {
         tenantId,
-        metric: 'ad_spend',
-        amount: campaign.dailyBudget || 500,
-        metadata: { campaignName: campaign.name, destination: campaign.adDestination || 'website' }
+        facebookPageId: tenantInfo?.facebook_page_id,
+        instagramActorId: tenantInfo?.instagram_actor_id,
+        clientType: tenantInfo?.client_type
       });
-    } catch (e) {}
 
-    return {
-      success: true,
-      campaign: updatedCampaign,
-      deployment: launchResult
-    };
+      const isLivePush = launchResult.mode === 'LIVE';
+      const nowIso = new Date().toISOString();
+      const updatedCampaign = {
+        ...campaign,
+        status: isLivePush ? 'SYNCED_PAUSED' : 'DRAFT',
+        deliveryStage: isLivePush ? 'SYNCED_PAUSED' : 'DRAFT',
+        deliveryMessage: isLivePush ? 'Campaign hierarchy is synced to Meta and paused. Activate it to submit for Meta review.' : 'No live Meta publication was confirmed; this remains a local draft.',
+        metaEffectiveStatus: isLivePush ? 'PAUSED' : 'NOT_SYNCED',
+        metaCampaignId: isLivePush ? launchResult.campaignId : null,
+        metaAdSetId: isLivePush ? (launchResult.adsetId || (launchResult.adsets?.[0]?.id)) : null,
+        metaAdId: isLivePush ? launchResult.adId : null,
+        metaCreativeId: isLivePush ? launchResult.creativeId : null,
+        lastMetaSyncedAt: isLivePush ? nowIso : null,
+        liveDeployment: launchResult,
+        updatedAt: nowIso
+      };
+      const nextList = (await getSavedCampaignsForTenant(tenantId)).map(c => c.id === id ? updatedCampaign : c);
+      await persistSavedCampaignsForTenant(tenantId, nextList);
+      try {
+        await billing.recordUsage({ tenantId, metric: 'ad_spend', amount: campaign.dailyBudget || 500, metadata: { campaignName: campaign.name, destination: campaign.adDestination || 'website' } });
+      } catch (e) {}
+      return { success: isLivePush, campaign: updatedCampaign, deployment: launchResult, message: updatedCampaign.deliveryMessage };
+    } catch (error) {
+      await updateSavedCampaignForTenant(tenantId, id, { status: 'DELIVERY_ERROR', deliveryStage: 'DELIVERY_ERROR', deliveryMessage: 'Meta setup or publishing failed. Review the error and retry.', deliveryError: String(error.message || 'Meta campaign setup failed.').slice(0, 1000) }).catch(() => {});
+      throw error;
+    }
   })
 );
 
@@ -2699,6 +2793,13 @@ admin.post(
           metaAdId: r.metaAdId || nextList[idx].metaAdId,
           metaCreativeId: r.metaCreativeId || nextList[idx].metaCreativeId,
           status: mappedStatus,
+          deliveryStage: mappedStatus,
+          deliveryMessage: mappedStatus === 'LIVE_ACTIVE'
+            ? (Number(r.impressions || 0) > 0 ? 'Meta reports Active and impressions were recorded in the selected date range.' : 'Meta reports Active; no impressions were reported in the selected date range.')
+            : mappedStatus === 'IN_REVIEW' ? 'Meta reports this campaign is In Review.'
+              : mappedStatus === 'WITH_ISSUES' ? 'Meta reports an issue. Review the campaign in Meta Ads Manager.'
+                : 'Meta reports this campaign is paused.',
+          deliveryError: null,
           metaEffectiveStatus: r.effectiveStatus,
           dailyBudget: r.dailyBudget > 0 ? r.dailyBudget : nextList[idx].dailyBudget,
           amountSpent: r.spend,
@@ -2725,6 +2826,13 @@ admin.post(
           durationDays: 7,
           platforms: ['Instagram', 'Facebook'],
           status: mappedStatus,
+          deliveryStage: mappedStatus,
+          deliveryMessage: mappedStatus === 'LIVE_ACTIVE'
+            ? (Number(r.impressions || 0) > 0 ? 'Meta reports Active and impressions were recorded in the selected date range.' : 'Meta reports Active; no impressions were reported in the selected date range.')
+            : mappedStatus === 'IN_REVIEW' ? 'Meta reports this campaign is In Review.'
+              : mappedStatus === 'WITH_ISSUES' ? 'Meta reports an issue. Review the campaign in Meta Ads Manager.'
+                : 'Meta reports this campaign is paused.',
+          deliveryError: null,
           metaEffectiveStatus: r.effectiveStatus,
           metaCampaignId: r.metaCampaignId,
           metaAdSetId: r.metaAdSetId,
@@ -2807,6 +2915,13 @@ admin.post(
         metaAdId: r.metaAdId || campaign.metaAdId,
         metaCreativeId: r.metaCreativeId || campaign.metaCreativeId,
         status: mappedStatus,
+        deliveryStage: mappedStatus,
+        deliveryMessage: mappedStatus === 'LIVE_ACTIVE'
+          ? (Number(r.impressions || 0) > 0 ? 'Meta reports Active and impressions were recorded in the selected date range.' : 'Meta reports Active; no impressions were reported in the selected date range.')
+          : mappedStatus === 'IN_REVIEW' ? 'Meta reports this campaign is In Review.'
+            : mappedStatus === 'WITH_ISSUES' ? 'Meta reports an issue. Review the campaign in Meta Ads Manager.'
+              : 'Meta reports this campaign is paused.',
+        deliveryError: null,
         metaEffectiveStatus: r.effectiveStatus,
         dailyBudget: r.dailyBudget > 0 ? r.dailyBudget : campaign.dailyBudget,
         amountSpent: r.spend,
@@ -2884,29 +2999,36 @@ admin.post(
     const campaign = currentList.find((c) => c.id === id);
     if (!campaign) throw Object.assign(new Error(`Campaign #${id} not found`), { status: 404 });
 
-    let syncedAt = campaign.lastMetaSyncedAt || null;
-    let nextEffectiveStatus = campaign.metaEffectiveStatus || 'NOT_SYNCED';
-    // Sync status change to Meta Marketing API (ACTIVE vs PAUSED)
-    if (campaign.metaCampaignId || campaign.metaAdSetId) {
-      const metaTarget = (status === 'LIVE_ACTIVE') ? 'ACTIVE' : 'PAUSED';
-      const upd = await meta.updateCampaignStatus(campaign.metaCampaignId, campaign.metaAdSetId, metaTarget, campaign.metaAdId, tenantId);
-      if (upd?.success && upd.mode !== 'SIMULATION' && upd.mode !== 'SIMULATION_FALLBACK') {
-        syncedAt = new Date().toISOString();
-        nextEffectiveStatus = metaTarget;
+    const isActivate = status === 'LIVE_ACTIVE';
+    const isPause = status === 'PAUSED' || status === 'STOPPED';
+    if (isActivate && !campaign.metaCampaignId) throw Object.assign(new Error('Sync the campaign to Meta in paused state before activating it.'), { status: 409 });
+    if (isActivate || isPause) {
+      const transient = isActivate ? 'PUBLISHING' : 'PAUSING';
+      await updateSavedCampaignForTenant(tenantId, id, { status: transient, deliveryStage: transient, deliveryMessage: isActivate ? 'Activation request sent to Meta; checking for Meta review and effective delivery status.' : 'Pause request sent to Meta.' });
+      try {
+        const metaTarget = isActivate ? 'ACTIVE' : 'PAUSED';
+        const upd = await meta.updateCampaignStatus(campaign.metaCampaignId, campaign.metaAdSetId, metaTarget, campaign.metaAdId, tenantId);
+        const isConfirmedLiveApi = upd?.success && upd.mode !== 'SIMULATION' && upd.mode !== 'SIMULATION_FALLBACK';
+        const finalStatus = isActivate
+          ? (isConfirmedLiveApi ? 'PUBLISHING' : 'SYNCED_PAUSED')
+          : (isConfirmedLiveApi ? status : campaign.status);
+        const deliveryStage = finalStatus;
+        const deliveryMessage = isActivate
+          ? (isConfirmedLiveApi ? 'Submitted to Meta. Sync again to see Meta In Review, Active, or With Issues; an accepted activation request does not confirm delivery.' : 'Simulation only: Meta did not receive an activation request.')
+          : (isConfirmedLiveApi ? 'Meta confirmed the campaign is paused.' : 'Simulation only: no live Meta pause was confirmed.');
+        const updatedCampaign = { ...campaign, status: finalStatus, deliveryStage, deliveryMessage, metaEffectiveStatus: isConfirmedLiveApi ? (isActivate ? campaign.metaEffectiveStatus : 'PAUSED') : campaign.metaEffectiveStatus, publishSubmittedAt: isActivate && isConfirmedLiveApi ? new Date().toISOString() : campaign.publishSubmittedAt, updatedAt: new Date().toISOString() };
+        const nextList = (await getSavedCampaignsForTenant(tenantId)).map(c => c.id === id ? updatedCampaign : c);
+        await persistSavedCampaignsForTenant(tenantId, nextList);
+        return { success: isConfirmedLiveApi, campaign: updatedCampaign, campaigns: nextList, tenantId, message: deliveryMessage };
+      } catch (error) {
+        await updateSavedCampaignForTenant(tenantId, id, { status: 'DELIVERY_ERROR', deliveryStage: 'DELIVERY_ERROR', deliveryMessage: isActivate ? 'Meta activation request failed. The campaign is not confirmed active.' : 'Meta pause request failed.', deliveryError: String(error.message || 'Meta status update failed.').slice(0, 1000) }).catch(() => {});
+        throw error;
       }
     }
 
-    const updatedCampaign = {
-      ...campaign,
-      status,
-      metaEffectiveStatus: nextEffectiveStatus,
-      lastMetaSyncedAt: syncedAt,
-      updatedAt: new Date().toISOString()
-    };
+    const updatedCampaign = { ...campaign, status, deliveryStage: status, deliveryMessage: status === 'DRAFT' ? 'Saved locally; not submitted to Meta.' : campaign.deliveryMessage, updatedAt: new Date().toISOString() };
     const nextList = currentList.map(c => c.id === id ? updatedCampaign : c);
-    await settings.setValue(`ad_saved_campaigns_${tenantId}`, nextList);
-    if (tenantId === 'rta') await settings.setValue('ad_saved_campaigns', nextList);
-
+    await persistSavedCampaignsForTenant(tenantId, nextList);
     return { success: true, campaign: updatedCampaign, campaigns: nextList, tenantId };
   })
 );
@@ -3750,21 +3872,17 @@ app.post('/api/auth/logout', (req, res) => {
 });
 
 app.post('/api/auth/login', handle(async (req, res) => {
-  const { email, password, profile } = req.body || {};
+  const { email, username, identifier, password, profile } = req.body || {};
+  const loginIdentifier = String(identifier || username || email || '').trim();
 
-  // 1. Live database password verification via PBKDF2 hash
-  if (email && password) {
-    const result = await auth.authenticate(email, password);
+  // 1. Live database password verification via PBKDF2 hash (supports Email or Username)
+  if (loginIdentifier && password) {
+    const result = await auth.authenticate(loginIdentifier, password);
     if (!result) {
-      throw Object.assign(new Error('Invalid email or password'), { status: 401 });
+      throw Object.assign(new Error('Invalid username/email or password'), { status: 401 });
     }
-    const isSuper = result.user.role === 'SUPERADMIN';
     const targetTenant = result.user.tenantId || 'rta';
-    const customerRoles = ['CLIENT_VIEWER', 'CLIENT_ANALYST'];
-    const destination = isSuper ? '/superadmin' : customerRoles.includes(String(result.user.role).toUpperCase())
-      ? '/client/ads'
-      : `/client/admin?tenant=${encodeURIComponent(targetTenant)}`;
-    const redirectUrl = prefixAppPath(req.appBasePath, destination);
+    const redirectUrl = resolveUserDestination(req, result.user);
     setSessionCookie(req, res, result.token);
     return {
       success: true,
