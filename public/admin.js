@@ -6,6 +6,52 @@ var fmt = (d) => (d ? new Date(d).toLocaleString('en-IN', { timeZone: 'Asia/Kolk
 // =============================================================================
 // Multi-Tenant Meta Account Profile & Google Workspace Bridge (Dynamic)
 // =============================================================================
+window.applyClientAdsAndGoogleVisibility = function({ tid, profile = null, hasLiveMetaAds = false, hasGoogleAccount = false, metaLoaded = false } = {}) {
+  const role = (typeof savedRole !== 'undefined' ? savedRole : (localStorage.getItem('userRole') || '')).toLowerCase();
+  const isSuper = (role === 'superadmin');
+  const isDirectClient = Boolean(window.IS_DIRECT_CUSTOMER_MODE) && !isSuper;
+  const activeProfile = profile || (typeof TENANT_PROFILES !== 'undefined' ? TENANT_PROFILES[tid] : null) || {};
+  const isMetaOnly = (activeProfile.type === 'META_ADS_ONLY' || tid === 'smeram');
+
+  // Developer / App Review links are strictly Agency / SuperAdmin tools
+  const appReviewLink = $('#nav-link-app-review');
+  const setupGuideLink = $('#meta-app-review-guide-link');
+  const cloudDrawer = $('#google-cloud-setup-drawer');
+  const tokenOverride = $('#google-token-override-wrap');
+  if (appReviewLink) appReviewLink.classList.toggle('hidden', isDirectClient);
+  if (setupGuideLink) setupGuideLink.classList.toggle('hidden', isDirectClient);
+  if (cloudDrawer) cloudDrawer.classList.toggle('hidden', !isSuper);
+  if (tokenOverride) tokenOverride.classList.toggle('hidden', isDirectClient);
+
+  // Meta Ads on direct client dashboards: only show if client actually has a connected/dedicated Meta Ads account
+  const metaGroup = $('#sidebar-group-meta');
+  const navMetaLogin = $('#nav-tab-meta-login');
+  const navAds = $('#nav-tab-ads');
+  const showAdsForDirectClient = isMetaOnly || (metaLoaded && hasLiveMetaAds);
+
+  if (isDirectClient) {
+    if (navMetaLogin) navMetaLogin.classList.add('hidden');
+    if (metaGroup) metaGroup.classList.toggle('hidden', !showAdsForDirectClient);
+    if (navAds) navAds.classList.toggle('hidden', !showAdsForDirectClient);
+    if (!showAdsForDirectClient && typeof activeTab !== 'undefined' && (activeTab === 'ads' || activeTab === 'meta-login')) {
+      if (typeof showTab === 'function') showTab('overview');
+    } else if (activeTab === 'meta-login') {
+      if (typeof showTab === 'function') showTab(showAdsForDirectClient ? 'ads' : 'overview');
+    }
+  } else {
+    if (metaGroup) metaGroup.classList.remove('hidden');
+    if (navMetaLogin) navMetaLogin.classList.remove('hidden');
+    if (navAds) navAds.classList.remove('hidden');
+  }
+
+  // Google Workspace / OAuth bridge card: only show in signed-in Client Dashboard when they have Google / Google-Meta Ads linked
+  const googleCard = $('#google-workspace-bridge-card');
+  if (googleCard) {
+    const showGoogleCard = !isDirectClient || Boolean(hasGoogleAccount);
+    googleCard.classList.toggle('hidden', !showGoogleCard);
+  }
+};
+
 window.renderMetaAccountProfile = async function(tenantId) {
   const tid = (tenantId || ((typeof getCurrentTenantId === 'function') ? getCurrentTenantId() : (currentTenant || 'smeram'))).toLowerCase();
   const isSm = (tid === 'smeram');
@@ -13,17 +59,34 @@ window.renderMetaAccountProfile = async function(tenantId) {
   const formattedBal = `₹${bal.toLocaleString('en-IN')}`;
 
   let metaData = null;
+  let metaReadiness = null;
+  let metaLoaded = false;
+  const authTok = (() => { try { return localStorage.getItem('jwtToken') || localStorage.getItem('rtaAdminToken') || localStorage.getItem('adminToken') || ''; } catch (e) { return ''; } })();
+  const reqHeaders = { 'x-tenant-id': tid, ...(authTok ? { Authorization: `Bearer ${authTok}` } : {}) };
   try {
-    const res = await fetch(`/api/meta/status?tenant=${encodeURIComponent(tid)}`);
+    const res = await fetch('/api/meta/status', { headers: reqHeaders });
     if (res.ok) {
       metaData = await res.json();
+    }
+    const liveRes = await fetch('/api/meta-ads/readiness', { headers: reqHeaders });
+    if (liveRes.ok) {
+      metaReadiness = await liveRes.json();
+      metaLoaded = true;
     }
   } catch (e) {
     console.warn('Live meta status fetch error, using fallback:', e);
   }
 
-  // 1. Google Profile Sync (Dynamic)
+  // 1. Google Profile Sync (Dynamic — only expose in client dashboard when workspace actually has Google/Meta Ads linked)
   const isGoogleConn = Boolean(metaData && metaData.googleConnected === true && (metaData.gmailAccount || metaData.googleEmail));
+  const hasGoogleAdsAccount = Boolean(metaData?.googleAdsConnected || metaData?.googleAdsAccountId || isGoogleConn);
+  const isLiveMeta = Boolean(metaReadiness?.liveMeta);
+  window.applyClientAdsAndGoogleVisibility({
+    tid,
+    hasLiveMetaAds: isLiveMeta,
+    hasGoogleAccount: hasGoogleAdsAccount,
+    metaLoaded,
+  });
   const gmailAcc = isGoogleConn ? (metaData.gmailAccount || metaData.googleEmail || '') : '';
   const gUserName = isGoogleConn ? (metaData.googleUserName || metaData.userName || (gmailAcc ? gmailAcc.split('@')[0] : 'Google User')) : 'No Google Account Connected';
 
@@ -82,14 +145,17 @@ window.renderMetaAccountProfile = async function(tenantId) {
   }
 
   // 2. Meta Profile Identity (Dynamic)
-  const isMetaConn = metaData ? (metaData.isConnected !== false && metaData.connected !== false) : true;
-  const mUserName = (metaData && metaData.userName) || (isSm ? 'Smeram Industries' : 'Recruitment Training Academy');
-  const mUid = (metaData && metaData.userId) || (isSm ? '1668276348359388' : 'BM_4410294101');
+  const isHomecare = (tid === 'muruga-homecare' || tid === 'sai-mangala-homecare');
+  const hcName = tid === 'sai-mangala-homecare' ? 'Sai Mangala Homecare Service' : 'Muruga Homecare Service';
+  const hcHandle = tid === 'sai-mangala-homecare' ? '@saimangala_homecare' : '@muruga_homecare';
+  const isMetaConn = Boolean(metaReadiness?.liveMeta);
+  const mUserName = isMetaConn ? (metaReadiness?.liveUserName || 'Meta account connected') : 'Meta account not verified';
+  const mUid = metaReadiness?.selectedAdAccountId || '';
   const mRoleText = (!isMetaConn)
     ? 'Session Disconnected • Click Re-Authorize or Connect via Meta OAuth / Access Token'
     : ((metaData && metaData.businessManagerId)
       ? `Meta Business Portfolio • ${metaData.businessManagerId}`
-      : (isSm ? 'Meta Business Portfolio • Smeram Naturals D2C' : 'RTA Recruitment Funnel Suite'));
+      : (isSm ? 'Meta Business Portfolio • Smeram Naturals D2C' : isHomecare ? `Homecare Agency Workspace • ${hcName}` : 'RTA Recruitment Funnel Suite'));
 
   const mStatusBadge = $('#meta-panel-user-status');
   if (mStatusBadge) {
@@ -117,18 +183,15 @@ window.renderMetaAccountProfile = async function(tenantId) {
   if (mUidEl) mUidEl.textContent = isMetaConn ? mUid : 'Not Authorized';
 
   // 3. Facebook Page & Instagram Linking Status (Dynamic)
-  const activePage = (metaData?.pages || []).find(p => String(p.id) === String(metaData?.selectedPageId)) || metaData?.pages?.[0] || {
-    id: isSm ? '1439741722551615' : '109283746592019',
-    name: isSm ? 'Smeram Naturals' : 'Recruitment Training Academy',
-    instagramHandle: isSm ? '@smeram_naturals' : '@rta_academy',
-    instagramLinked: true
+  const activePage = (metaReadiness?.selectedPageId && (metaData?.pages || []).find(p => String(p.id) === String(metaReadiness.selectedPageId))) || {
+    id: '', name: 'No authorized Page selected', instagramHandle: '', instagramLinked: false
   };
 
-  const igHandle = activePage.instagramHandle || (isSm ? '@smeram_naturals' : '@rta_academy');
-  const isIgLinked = activePage.instagramLinked !== false;
+  const igHandle = metaReadiness?.instagramConnected ? (activePage.instagramHandle || 'Instagram account linked') : 'Instagram not authorized';
+  const isIgLinked = Boolean(metaReadiness?.instagramConnected);
 
   const fbPageDisplay = $('#fb-page-display-name');
-  if (fbPageDisplay) fbPageDisplay.textContent = `${activePage.name} (${activePage.id})`;
+  if (fbPageDisplay) fbPageDisplay.textContent = metaReadiness?.selectedPageId ? `${activePage.name} (${metaReadiness.selectedPageId})` : 'No live Facebook Page selected';
 
   const igDisplay = $('#ig-handle-display-name');
   if (igDisplay) igDisplay.textContent = isIgLinked ? igHandle : 'Not paired • Click to link';
@@ -179,23 +242,11 @@ window.renderMetaAccountProfile = async function(tenantId) {
 
   // Multi-Portfolio Selector
   const portSelect = $('#meta-portfolio-select');
-  if (portSelect) {
-    if (isSm) {
-      portSelect.innerHTML = `
-        <option value="1668276348359388" selected>Smeram Naturals (D2C Portfolio - 1668276348359388)</option>
-        <option value="1188979787029754">Smeram Industries Ad Account (act_1188979787029754)</option>
-      `;
-    } else {
-      portSelect.innerHTML = `
-        <option value="BM_4410294101" selected>RTA Learning Academy (BM_4410294101)</option>
-        <option value="102938475610293">RTA Recruitment Ad Account (act_102938475610293)</option>
-      `;
-    }
-  }
+  if (portSelect) portSelect.innerHTML = '<option value="">Discover live Business Portfolios</option>';
 
   // Pixel ID
   const pixEl = $('#profile-card-pixel-id');
-  if (pixEl) pixEl.textContent = isSm ? '1439741722551615' : '109283746592019';
+  if (pixEl) pixEl.textContent = metaReadiness?.pixelAvailable ? 'Authorized Pixel available' : 'No live Pixel verified';
 
   // Form inputs
   const inAdAcc = $('#input-meta-ad-account-id');
@@ -207,10 +258,10 @@ window.renderMetaAccountProfile = async function(tenantId) {
   const panBal = $('#panel-ad-balance-text');
   const panLim = $('#panel-ad-limit-text');
 
-  if (inAdAcc) inAdAcc.value = (metaData && (metaData.selectedAdAccountId || metaData.adAccountId)) || (isSm ? 'act_1188979787029754' : 'act_102938475610293');
-  if (inBm) inBm.value = (metaData && metaData.businessManagerId) || (isSm ? '1668276348359388 (Smeram Naturals)' : 'BM_4410294101 (RTA Learning Academy)');
-  if (inPageId) inPageId.value = activePage.id || (isSm ? '1439741722551615' : '109283746592019');
-  if (inPageName) inPageName.value = activePage.name || (isSm ? 'Smeram Naturals' : 'Recruitment Training Academy');
+  if (inAdAcc) inAdAcc.value = metaReadiness?.selectedAdAccountId || '';
+  if (inBm) inBm.value = '';
+  if (inPageId) inPageId.value = metaReadiness?.selectedPageId || '';
+  if (inPageName) inPageName.value = metaReadiness?.selectedPageId ? (activePage.name || '') : '';
   if (inAuthName) inAuthName.value = mUserName;
   if (inToken && metaData && (metaData.accessToken || metaData.metaAccessToken)) inToken.value = metaData.accessToken || metaData.metaAccessToken;
   if (panBal) panBal.textContent = formattedBal;
@@ -219,19 +270,9 @@ window.renderMetaAccountProfile = async function(tenantId) {
   // Populate & sync Designated Facebook Page selector for Meta App Review Demonstration
   const panelPageSelect = $('#meta-panel-page-select');
   const adminPageSelect = $('#admin-page-select');
-  const pageList = (metaData && Array.isArray(metaData.pages) && metaData.pages.length > 0)
-    ? metaData.pages
-    : (isSm
-      ? [
-          { id: '1439741722551615', name: 'Smeram Naturals' },
-          { id: '994120583194013', name: 'Smeram Herbal Remedies Official' }
-        ]
-      : [
-          { id: '109283746592019', name: 'Recruitment Training Academy' },
-          { id: '104829104928172', name: 'Talent Acquisition Institute India' }
-        ]);
+  const pageList = metaReadiness?.selectedPageId ? [activePage] : [];
 
-  let activePageId = String(activePage.id || (isSm ? '1439741722551615' : '109283746592019'));
+  let activePageId = String(activePage.id || '');
   if (!pageList.some(p => String(p.id) === activePageId)) {
     activePageId = String(pageList[0]?.id || activePageId);
   }
@@ -244,7 +285,7 @@ window.renderMetaAccountProfile = async function(tenantId) {
   }).join('');
 
   const activePageObj = pageList.find(p => String(p.id) === activePageId) || pageList[0] || {};
-  const activePageName = activePageObj.name || activePageObj.pageName || (isSm ? 'Smeram Naturals' : 'Recruitment Training Academy');
+  const activePageName = activePageObj.name || activePageObj.pageName || 'No live Facebook Page selected';
   const previewPill = $('#active-page-preview-text');
   if (previewPill) {
     previewPill.textContent = `${activePageName} (${activePageId})`;
@@ -269,6 +310,19 @@ window.renderMetaAccountProfile = async function(tenantId) {
       adminPageSelect.selectedIndex = 0;
     }
   }
+
+  const scopeText = $('#meta-scope-status-text');
+  if (scopeText) {
+    const scopesReady = Boolean(metaReadiness?.checks?.find((check) => check.id === 'permissions')?.ready);
+    scopeText.innerHTML = scopesReady
+      ? '<i class="fa-solid fa-circle-check text-emerald-400"></i> Required permissions verified with Meta'
+      : '<i class="fa-solid fa-circle-exclamation text-amber-400"></i> Permissions not live verified';
+  }
+  const tokenDays = $('#meta-token-days-left');
+  if (tokenDays) tokenDays.textContent = metaReadiness?.liveMeta ? 'Live token · expiry check required' : 'No live token verified';
+  const statusBadge = $('#meta-panel-user-status');
+  if (statusBadge && isMetaConn && !metaReadiness?.ready) statusBadge.innerHTML = '<i class="fa-solid fa-circle-exclamation text-amber-400"></i> LIVE CONNECTION · SETUP INCOMPLETE';
+  if (typeof window.refreshMetaAdsWorkspace === 'function') window.refreshMetaAdsWorkspace({ campaigns: false });
 
   // Trigger sync of popover & header billing
   const _sync = (typeof syncTenantPopoverBilling === 'function' ? syncTenantPopoverBilling : window.syncTenantPopoverBilling); if (typeof _sync === 'function') _sync(tid);
@@ -403,49 +457,383 @@ window.toggleMetaTokenVisibility = function() {
 };
 
 window.discoverDirectMetaAssets = async function() {
-  const tid = ((typeof getCurrentTenantId === 'function') ? getCurrentTenantId() : (currentTenant || 'smeram')).toLowerCase();
-  const token = document.getElementById('input-meta-access-token')?.value?.trim();
   const feedback = document.getElementById('meta-account-update-feedback');
-
-  if (typeof toast === 'function') toast('Connecting to Meta Graph API v23.0 & Discovering Live Assets...');
+  if (typeof toast === 'function') toast('Discovering authorized Meta Business assets...');
   try {
-    const res = await fetch(`/api/meta/discover-assets?tenant=${encodeURIComponent(tid)}${token ? '&token=' + encodeURIComponent(token) : ''}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tenantId: tid, accessToken: token })
-    });
-    const data = await res.json();
-    if (data.success || data.isLiveApiConnected) {
-      if (data.matchedAdAccount) {
-        const inAdAcc = document.getElementById('input-meta-ad-account-id');
-        if (inAdAcc) inAdAcc.value = data.matchedAdAccount.id;
-        const panBal = document.getElementById('panel-ad-balance-text');
-        if (panBal && data.matchedAdAccount.balance) {
-          panBal.textContent = `₹${data.matchedAdAccount.balance.toLocaleString('en-IN')}`;
-        }
-      }
-      if (data.livePages && data.livePages.length > 0) {
-        const inPageId = document.getElementById('input-meta-page-id');
-        const inPageName = document.getElementById('input-meta-page-name');
-        if (inPageId) inPageId.value = data.livePages[0].id;
-        if (inPageName) inPageName.value = data.livePages[0].name;
-      }
+    const data = await api('/api/meta-ads/assets');
+    const fill = (id, rows) => {
+      const list = document.getElementById(id);
+      if (!list) return;
+      list.replaceChildren();
+      (rows || []).forEach((row) => {
+        const option = document.createElement('option');
+        option.value = String(row.id || '');
+        option.label = String(row.name || row.id || '');
+        list.appendChild(option);
+      });
+    };
+    const accounts = data.availableAdAccounts || [];
+    const pages = data.availablePages || [];
+    const businesses = data.availableBusinesses || [];
+    const pixels = data.availablePixels || [];
+    fill('meta-ad-account-options', accounts);
+    fill('meta-page-options', pages);
+    fill('meta-business-options', businesses);
+    fill('meta-pixel-options', pixels);
+    const chooseAvailable = (inputId, rows, idFor = (row) => row.id) => {
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      const current = input.value.trim();
+      const found = rows.find((row) => String(idFor(row)) === current);
+      input.value = found ? current : (rows.length === 1 ? String(idFor(rows[0])) : '');
+    };
+    chooseAvailable('input-meta-ad-account-id', accounts);
+    chooseAvailable('input-meta-page-id', pages);
+    chooseAvailable('input-meta-bm-id', businesses);
+    chooseAvailable('input-meta-pixel-id', pixels);
+    const selectedPage = pages.find((row) => String(row.id) === document.getElementById('input-meta-page-id')?.value);
+    if (selectedPage && document.getElementById('input-meta-page-name')) document.getElementById('input-meta-page-name').value = selectedPage.name || '';
+    if (data.isLiveApiConnected && accounts.length && pages.length) {
       if (feedback) {
         feedback.className = 'text-xs p-3 rounded-xl bg-emerald-950/80 border border-emerald-800 text-emerald-200 font-mono block';
-        feedback.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i> Live Meta Marketing API Connected! Discovered ${data.liveAdAccounts?.length || 1} Ad Account(s) and ${data.livePages?.length || 1} Facebook Page(s).`;
+        feedback.textContent = `Live Meta connection: ${accounts.length} authorized ad account(s), ${businesses.length} Business Portfolio(s), and ${pages.length} Facebook Page(s) found. Review the selected IDs, then save the selection.`;
       }
-      if (typeof toast === 'function') toast('✅ Live Meta assets discovered and mapped successfully!');
-      if (typeof window.renderMetaAccountProfile === 'function') window.renderMetaAccountProfile(tid);
+      if (typeof toast === 'function') toast('Meta assets discovered. Select the assets to use.');
+      const selectedAccountId = document.getElementById('input-meta-ad-account-id')?.value?.trim();
+      const selectedPageId = document.getElementById('input-meta-page-id')?.value?.trim();
+      if (!data.isDemoData && selectedAccountId && selectedPageId) {
+        const saved = await window.selectDiscoveredMetaAssets();
+        if (saved && accounts.length === 1 && pages.length === 1 && typeof toast === 'function') toast('Your only authorized account and Page were selected automatically.');
+      }
     } else {
       if (feedback) {
         feedback.className = 'text-xs p-3 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 font-mono block';
-        feedback.innerHTML = `<i class="fa-solid fa-circle-info text-sky-400 mr-1.5"></i> Meta assets synchronized for workspace "${tid}". (Mode: ${data.mode || 'Active Workspace'})`;
+        feedback.textContent = data.message || 'Connect Meta OAuth to discover authorized assets.';
       }
-      if (typeof toast === 'function') toast(`Meta assets synchronized for workspace ${tid}`);
+      if (typeof toast === 'function') toast(data.message || 'No live Meta assets found.', false);
     }
+    await refreshMetaAdsWorkspace();
   } catch (err) {
     console.error('Discover meta assets error:', err);
+    if (feedback) {
+      feedback.className = 'text-xs p-3 rounded-xl bg-rose-950/80 border border-rose-800 text-rose-200 font-mono block';
+      feedback.textContent = err.message;
+    }
     if (typeof toast === 'function') toast('Meta asset discovery: ' + err.message, false);
+  }
+};
+
+window.openMetaCampaignWizard = function() {
+  const wizardTab = document.querySelector('[data-subtab="wizard"]');
+  if (wizardTab) wizardTab.click();
+  const wizard = document.getElementById('ads-plan');
+  wizard?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+window.checkMetaPermissions = async function() {
+  const label = document.getElementById('meta-scope-status-text');
+  if (label) label.textContent = 'Checking granted permissions with Meta…';
+  try {
+    const data = await api('/api/meta/permissions-check');
+    if (label) label.innerHTML = data.liveVerified && data.allGranted
+      ? '<i class="fa-solid fa-circle-check text-emerald-400"></i> Required permissions verified with Meta'
+      : `<i class="fa-solid fa-circle-exclamation text-amber-400"></i> ${data.liveVerified ? `Missing: ${esc((data.missingScopes || []).join(', '))}` : 'No live permission check. Connect through Meta OAuth.'}`;
+    toast(data.liveVerified && data.allGranted ? 'Meta permissions verified.' : data.message, Boolean(data.liveVerified && data.allGranted));
+    await window.refreshMetaAdsWorkspace({ campaigns: false });
+  } catch (error) {
+    if (label) label.textContent = error.message || 'Meta permission check failed.';
+    toast(error.message || 'Meta permission check failed.', false);
+  }
+};
+
+window.handleRefreshToken = async function() {
+  try {
+    const result = await api('/api/meta/refresh-token', { method: 'POST', body: {} });
+    const label = document.getElementById('meta-token-days-left');
+    if (label) label.textContent = result.tokenExpiresAt ? `Expires ${new Date(result.tokenExpiresAt).toLocaleDateString('en-IN')}` : 'Meta returned no expiry';
+    toast(result.message || 'Meta token exchange completed.');
+    await window.refreshMetaAdsWorkspace({ campaigns: false });
+  } catch (error) {
+    toast(error.message || 'Meta token exchange failed. Reconnect with OAuth.', false);
+  }
+};
+
+window.refreshMetaAdsWorkspace = async function(options = {}) {
+  const checksEl = document.getElementById('meta-ads-readiness');
+  const listEl = document.getElementById('meta-live-campaign-list');
+  const caption = document.getElementById('meta-live-campaign-caption');
+  const appNote = document.getElementById('meta-app-setup-note');
+  if (!checksEl) return;
+  checksEl.innerHTML = '<p class="text-xs text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Checking Meta connection, permissions, and assets…</p>';
+  try {
+    const readiness = await api('/api/meta-ads/readiness');
+    const checks = Array.isArray(readiness.checks) ? readiness.checks : [];
+    checksEl.innerHTML = checks.map((check) => `
+      <div class="flex items-start gap-2 rounded-lg border ${check.ready ? 'border-emerald-900/70 bg-emerald-950/20' : 'border-amber-900/70 bg-amber-950/20'} px-2.5 py-2">
+        <i class="fa-solid ${check.ready ? 'fa-circle-check text-emerald-400' : 'fa-circle-exclamation text-amber-400'} mt-0.5 text-xs"></i>
+        <div class="min-w-0"><div class="text-[11px] font-semibold ${check.ready ? 'text-emerald-200' : 'text-amber-200'}">${esc(check.label)}</div><div class="text-[10px] text-slate-400 break-words">${esc(check.detail)}</div></div>
+      </div>`).join('');
+    if (appNote) {
+      const missing = [!readiness.appSetup?.appIdConfigured && 'META_APP_ID', !readiness.appSetup?.appSecretConfigured && 'META_APP_SECRET'].filter(Boolean);
+      appNote.textContent = missing.length
+        ? `Server setup needed: ${missing.join(' and ')}. Register this exact callback in Meta Login settings: ${window.location.origin}${readiness.appSetup?.callbackPath || '/auth/facebook/callback'}. Meta review/advanced access is granted by Meta.`
+        : `OAuth callback: ${window.location.origin}${readiness.appSetup?.callbackPath || '/auth/facebook/callback'}. A live grant and authorized business assets are still required.`;
+    }
+    const isReady = Boolean(readiness.ready);
+    if (caption) caption.textContent = isReady
+      ? `Live Meta data · ${readiness.selectedAdAccountId} · Last refreshed just now`
+      : 'Campaign data stays unavailable until OAuth, permissions, ad account, and Page are verified.';
+    if (!isReady) {
+      if (listEl) listEl.innerHTML = '<div class="py-8 text-center"><p class="text-sm text-amber-200 font-semibold">Finish Meta setup to manage live campaigns</p><p class="text-xs text-slate-400 mt-1">Complete the checklist, then refresh this panel.</p></div>';
+    } else if (options.campaigns !== false && listEl) {
+      await window.loadLiveMetaCampaigns();
+    }
+    window.metaAdsReadiness = readiness;
+    const accountPill = document.getElementById('header-meta-account-pill');
+    if (accountPill) accountPill.textContent = readiness.selectedAdAccountId ? `${readiness.selectedAdAccountId} · Live authorized account` : 'No live ad account selected';
+  } catch (error) {
+    checksEl.innerHTML = `<div class="rounded-lg border border-rose-900 bg-rose-950/30 p-3 text-xs text-rose-200">${esc(error.message || 'Could not check Meta readiness.')}</div>`;
+    if (listEl) listEl.innerHTML = '<p class="text-xs text-slate-400 py-6 text-center">Live campaign data could not be loaded.</p>';
+  }
+};
+
+window.loadLiveMetaCampaigns = async function() {
+  const listEl = document.getElementById('meta-live-campaign-list');
+  if (!listEl) return;
+  const preset = document.getElementById('meta-live-date-preset')?.value || 'last_30d';
+  listEl.innerHTML = '<p class="text-xs text-slate-400 py-6 text-center"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Loading campaigns and insights from Meta…</p>';
+  try {
+    const data = await api(`/api/meta-ads/campaigns/live?datePreset=${encodeURIComponent(preset)}`);
+    const campaigns = data.campaigns || [];
+    window.liveMetaCampaignNames = Object.fromEntries(campaigns.map((campaign) => [String(campaign.metaCampaignId), String(campaign.name || '')]));
+    if (!campaigns.length) {
+      listEl.innerHTML = '<div class="py-8 text-center"><p class="text-sm text-slate-200">No campaigns found in this Meta ad account.</p><button type="button" onclick="openMetaCampaignWizard()" class="mt-3 px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">Create your first campaign</button></div>';
+      return;
+    }
+    listEl.innerHTML = `<table class="w-full min-w-[760px] text-left text-xs"><thead><tr class="text-[10px] uppercase tracking-wide text-slate-500 border-b border-slate-800"><th class="py-2 pr-3">Campaign</th><th class="py-2 pr-3">Delivery</th><th class="py-2 pr-3">Objective</th><th class="py-2 pr-3 text-right">Spend</th><th class="py-2 pr-3 text-right">Impressions</th><th class="py-2 pr-3 text-right">Clicks</th><th class="py-2">Actions</th></tr></thead><tbody>${campaigns.map((campaign) => {
+      const id = String(campaign.metaCampaignId || '');
+      const status = String(campaign.effectiveStatus || campaign.rawStatus || 'UNKNOWN').toUpperCase();
+      const active = ['ACTIVE', 'IN_PROCESS', 'PENDING_REVIEW'].includes(status);
+      return `<tr class="border-b border-slate-800/70 hover:bg-slate-800/30"><td class="py-2.5 pr-3"><div class="font-semibold text-slate-100">${esc(campaign.name)}</div><div class="text-[10px] text-slate-500 font-mono">${esc(id)}</div></td><td class="py-2.5 pr-3"><span class="rounded-full px-2 py-1 text-[10px] ${active ? 'bg-emerald-950 text-emerald-300' : 'bg-slate-800 text-slate-300'}">${esc(status)}</span></td><td class="py-2.5 pr-3 text-slate-300">${esc(campaign.objective || '—')}</td><td class="py-2.5 pr-3 text-right text-slate-200">${esc(campaign.spend ?? '0')}</td><td class="py-2.5 pr-3 text-right text-slate-200">${esc(Number(campaign.impressions || 0).toLocaleString())}</td><td class="py-2.5 pr-3 text-right text-slate-200">${esc(Number(campaign.clicks || 0).toLocaleString())}</td><td class="py-2.5"><div class="flex items-center gap-1"><button type="button" onclick="toggleLiveMetaCampaign('${esc(id)}','${active ? 'PAUSED' : 'ACTIVE'}')" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-sky-300" title="${active ? 'Pause' : 'Activate'}">${active ? 'Pause' : 'Activate'}</button><button type="button" onclick="renameLiveMetaCampaign('${esc(id)}')" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200" title="Edit name"><i class="fa-solid fa-pen"></i></button><button type="button" onclick="loadLiveMetaHierarchy('${esc(id)}',this)" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200" title="View ad sets and ads"><i class="fa-solid fa-chevron-down"></i></button></div></td></tr><tr id="meta-hierarchy-${esc(id)}" class="hidden"><td colspan="7" class="p-3 bg-slate-950/60"></td></tr>`;
+    }).join('')}</tbody></table>`;
+  } catch (error) {
+    listEl.innerHTML = `<div class="py-6 text-center text-xs text-rose-300">${esc(error.message || 'Meta campaign request failed.')}</div>`;
+  }
+};
+
+window.toggleLiveMetaCampaign = async function(campaignId, status) {
+  try {
+    await api(`/api/meta-ads/campaigns/${encodeURIComponent(campaignId)}`, { method: 'PATCH', body: { status } });
+    toast(`Meta campaign ${status.toLowerCase()}.`);
+    await window.loadLiveMetaCampaigns();
+  } catch (error) { toast(error.message || 'Could not update the Meta campaign.', false); }
+};
+
+window.renameLiveMetaCampaign = async function(campaignId) {
+  const currentName = window.liveMetaCampaignNames?.[String(campaignId)] || '';
+  const name = window.prompt('Campaign name', currentName || '');
+  if (name === null || name.trim() === currentName) return;
+  try {
+    await api(`/api/meta-ads/campaigns/${encodeURIComponent(campaignId)}`, { method: 'PATCH', body: { name: name.trim() } });
+    toast('Campaign name updated in Meta.');
+    await window.loadLiveMetaCampaigns();
+  } catch (error) { toast(error.message || 'Could not edit the Meta campaign.', false); }
+};
+
+window.loadLiveMetaHierarchy = async function(campaignId, button) {
+  const row = document.getElementById(`meta-hierarchy-${campaignId}`);
+  const cell = row?.querySelector('td');
+  if (!row || !cell) return;
+  if (!row.classList.contains('hidden')) { row.classList.add('hidden'); return; }
+  row.classList.remove('hidden');
+  cell.innerHTML = '<span class="text-xs text-slate-400">Loading ad sets and ads from Meta…</span>';
+  try {
+    const data = await api(`/api/meta-ads/campaigns/${encodeURIComponent(campaignId)}/adsets`);
+    const adsets = data.data || [];
+    window.liveMetaAdSets = Object.fromEntries(adsets.map((adset) => [String(adset.id), adset]));
+    if (!adsets.length) { cell.innerHTML = '<span class="text-xs text-slate-400">No ad sets found for this campaign.</span>'; return; }
+    cell.innerHTML = `<div class="space-y-2">${adsets.map((adset) => `<div class="rounded-lg border border-slate-800 p-2.5"><div class="flex flex-wrap items-center justify-between gap-2"><div><div class="text-xs font-semibold text-slate-200">${esc(adset.name)}</div><div class="text-[10px] text-slate-500">${esc(adset.effective_status || adset.status || '')} · ${esc(adset.optimization_goal || '')} · ${adset.daily_budget ? `${esc((Number(adset.daily_budget) / 100).toFixed(2))} budget/day` : 'Budget at campaign level'}</div></div><div class="flex gap-1"><button type="button" onclick="editLiveMetaAdSet('${esc(adset.id)}')" class="px-2 py-1 rounded bg-slate-800 text-slate-200 text-[10px]">Edit settings</button><button type="button" onclick="openMetaAdEditor('${esc(adset.id)}')" class="px-2 py-1 rounded bg-emerald-900/70 text-emerald-200 text-[10px]">Add ad</button><button type="button" onclick="loadLiveMetaAds('${esc(adset.id)}',this)" class="px-2 py-1 rounded bg-slate-800 text-sky-300 text-[10px]">View ads</button></div></div><div class="meta-adset-ads mt-2"></div></div>`).join('')}</div>`;
+  } catch (error) { cell.innerHTML = `<span class="text-xs text-rose-300">${esc(error.message || 'Could not load ad sets.')}</span>`; }
+};
+
+window.loadLiveMetaAds = async function(adSetId, button) {
+  const container = button?.parentElement?.parentElement?.querySelector('.meta-adset-ads');
+  if (!container) return;
+  container.innerHTML = '<span class="text-[10px] text-slate-400">Loading ads…</span>';
+  try {
+    const data = await api(`/api/meta-ads/adsets/${encodeURIComponent(adSetId)}/ads`);
+    const ads = data.data || [];
+    window.liveMetaAdNames = Object.fromEntries(ads.map((ad) => [String(ad.id), String(ad.name || '')]));
+    container.innerHTML = ads.length ? ads.map((ad) => `<div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 py-2"><div class="text-[11px] text-slate-200">${esc(ad.name)} <span class="text-slate-500">· ${esc(ad.effective_status || ad.status || '')}</span><div class="text-[9px] text-slate-500 font-mono">${esc(ad.id)}</div></div><div class="flex gap-1"><button type="button" onclick="openMetaAdEditor('', '${esc(ad.id)}')" class="px-2 py-1 rounded bg-slate-800 text-[10px] text-slate-200">Edit creative</button><button type="button" onclick="toggleLiveMetaAd('${esc(ad.id)}','${String(ad.effective_status || ad.status).toUpperCase() === 'ACTIVE' ? 'PAUSED' : 'ACTIVE'}')" class="px-2 py-1 rounded bg-slate-800 text-[10px] text-sky-300">${String(ad.effective_status || ad.status).toUpperCase() === 'ACTIVE' ? 'Pause' : 'Activate'}</button></div></div>`).join('') : '<span class="text-[10px] text-slate-400">No ads in this ad set.</span>';
+  } catch (error) { container.innerHTML = `<span class="text-[10px] text-rose-300">${esc(error.message || 'Could not load ads.')}</span>`; }
+};
+
+window.openMetaAdEditor = function(adSetId, adId = '') {
+  const modal = document.getElementById('meta-ad-editor');
+  if (!modal) return;
+  document.getElementById('meta-ad-editor-adset').value = adSetId || '';
+  document.getElementById('meta-ad-editor-ad').value = adId || '';
+  document.getElementById('meta-ad-editor-name').value = adId ? (window.liveMetaAdNames?.[String(adId)] || '') : '';
+  document.getElementById('meta-ad-editor-url').value = '';
+  document.getElementById('meta-ad-editor-media').value = '';
+  document.getElementById('meta-ad-editor-headline').value = '';
+  document.getElementById('meta-ad-editor-copy').value = '';
+  document.getElementById('meta-ad-editor-error').classList.add('hidden');
+  document.getElementById('meta-ad-editor-title').textContent = adId ? 'Replace ad creative' : 'Create Meta ad';
+  document.getElementById('meta-ad-editor-submit').textContent = adId ? 'Replace creative' : 'Create ad paused';
+  modal.classList.remove('hidden');
+  document.getElementById('meta-ad-editor-name').focus();
+};
+
+window.closeMetaAdEditor = function() { document.getElementById('meta-ad-editor')?.classList.add('hidden'); };
+
+window.submitMetaAdEditor = async function(event) {
+  event.preventDefault();
+  const adSetId = document.getElementById('meta-ad-editor-adset').value;
+  const adId = document.getElementById('meta-ad-editor-ad').value;
+  const name = document.getElementById('meta-ad-editor-name').value.trim();
+  const creative = {
+    destinationUrl: document.getElementById('meta-ad-editor-url').value.trim(),
+    mediaUrl: document.getElementById('meta-ad-editor-media').value.trim(),
+    headline: document.getElementById('meta-ad-editor-headline').value.trim(),
+    primaryText: document.getElementById('meta-ad-editor-copy').value.trim(),
+    callToAction: document.getElementById('meta-ad-editor-cta').value,
+    assetBaseUrl: window.location.origin,
+  };
+  const submit = document.getElementById('meta-ad-editor-submit');
+  const errorBox = document.getElementById('meta-ad-editor-error');
+  submit.disabled = true;
+  submit.textContent = 'Sending to Meta…';
+  errorBox.classList.add('hidden');
+  try {
+    if (adId) await api(`/api/meta-ads/ads/${encodeURIComponent(adId)}/creative`, { method: 'POST', body: { creative } });
+    else await api(`/api/meta-ads/adsets/${encodeURIComponent(adSetId)}/ads`, { method: 'POST', body: { name, creative } });
+    window.closeMetaAdEditor();
+    toast(adId ? 'Creative replaced in Meta.' : 'Ad created in Meta in paused status.');
+    await window.loadLiveMetaCampaigns();
+  } catch (error) {
+    errorBox.textContent = error.message || 'Meta could not save this ad.';
+    errorBox.classList.remove('hidden');
+  } finally {
+    submit.disabled = false;
+    submit.textContent = adId ? 'Replace creative' : 'Create ad paused';
+  }
+};
+
+window.editLiveMetaAdSet = function(adSetId) {
+  const adSet = window.liveMetaAdSets?.[String(adSetId)];
+  if (!adSet) return toast('Refresh the live campaign details before editing this ad set.', false);
+  const targeting = adSet.targeting || {};
+  document.getElementById('meta-adset-editor-id').value = String(adSetId);
+  document.getElementById('meta-adset-editor-budget').value = adSet.daily_budget ? (Number(adSet.daily_budget) / 100).toFixed(2) : '';
+  document.getElementById('meta-adset-editor-age-min').value = targeting.age_min || 18;
+  document.getElementById('meta-adset-editor-age-max').value = targeting.age_max || 65;
+  document.getElementById('meta-adset-editor-gender').value = targeting.genders?.includes(1) ? 'MEN' : targeting.genders?.includes(2) ? 'WOMEN' : 'ALL';
+  document.getElementById('meta-adset-editor-optimization').value = adSet.optimization_goal || 'LINK_CLICKS';
+  document.getElementById('meta-adset-editor-start').value = adSet.start_time || '';
+  document.getElementById('meta-adset-editor-end').value = adSet.end_time || '';
+  document.getElementById('meta-adset-editor-error').classList.add('hidden');
+  document.getElementById('meta-adset-editor').classList.remove('hidden');
+};
+
+window.closeMetaAdSetEditor = function() { document.getElementById('meta-adset-editor')?.classList.add('hidden'); };
+
+window.submitMetaAdSetEditor = async function(event) {
+  event.preventDefault();
+  const adSetId = document.getElementById('meta-adset-editor-id').value;
+  const original = window.liveMetaAdSets?.[String(adSetId)] || {};
+  const changes = {};
+  const budgetText = document.getElementById('meta-adset-editor-budget').value.trim();
+  if (budgetText) changes.dailyBudget = Number(budgetText);
+  const ageMin = Number(document.getElementById('meta-adset-editor-age-min').value);
+  const ageMax = Number(document.getElementById('meta-adset-editor-age-max').value);
+  if (ageMin !== Number(original.targeting?.age_min || 18) || ageMax !== Number(original.targeting?.age_max || 65)) {
+    if (ageMin < 18 || ageMax > 65 || ageMin > ageMax) return toast('Enter a valid age range from 18 through 65.', false);
+    changes.targeting = { ...(original.targeting || {}), age_min: ageMin, age_max: ageMax };
+  }
+  const gender = document.getElementById('meta-adset-editor-gender').value;
+  const originalGender = original.targeting?.genders?.includes(1) ? 'MEN' : original.targeting?.genders?.includes(2) ? 'WOMEN' : 'ALL';
+  if (gender !== originalGender) {
+    changes.targeting = changes.targeting || { ...(original.targeting || {}) };
+    if (gender === 'ALL') delete changes.targeting.genders;
+    else changes.targeting.genders = [gender === 'MEN' ? 1 : 2];
+  }
+  const optimizationGoal = document.getElementById('meta-adset-editor-optimization').value;
+  if (optimizationGoal !== original.optimization_goal) changes.optimizationGoal = optimizationGoal;
+  const startTime = document.getElementById('meta-adset-editor-start').value.trim();
+  const endTime = document.getElementById('meta-adset-editor-end').value.trim();
+  if (startTime && startTime !== (original.start_time || '')) changes.startTime = startTime;
+  if (endTime && endTime !== (original.end_time || '')) changes.endTime = endTime;
+  if (!Object.keys(changes).length) return window.closeMetaAdSetEditor();
+  const submit = document.getElementById('meta-adset-editor-submit');
+  const errorBox = document.getElementById('meta-adset-editor-error');
+  submit.disabled = true;
+  submit.textContent = 'Saving in Meta…';
+  errorBox.classList.add('hidden');
+  try {
+    await api(`/api/meta-ads/adsets/${encodeURIComponent(adSetId)}`, { method: 'PATCH', body: changes });
+    window.closeMetaAdSetEditor();
+    toast('Ad set settings updated in Meta.');
+    await window.loadLiveMetaCampaigns();
+  } catch (error) {
+    errorBox.textContent = error.message || 'Meta could not update this ad set.';
+    errorBox.classList.remove('hidden');
+  } finally {
+    submit.disabled = false;
+    submit.textContent = 'Save ad set';
+  }
+};
+
+window.toggleLiveMetaAd = async function(adId, status) {
+  try { await api(`/api/meta-ads/ads/${encodeURIComponent(adId)}`, { method: 'PATCH', body: { status } }); toast(`Ad ${status.toLowerCase()}.`); }
+  catch (error) { toast(error.message || 'Could not update the ad.', false); }
+};
+
+if (document.getElementById('meta-live-workspace')) {
+  window.refreshMetaAdsWorkspace();
+}
+
+window.addEventListener('message', async (event) => {
+  if (event.origin !== window.location.origin || event.data?.type !== 'META_OAUTH_RESULT') return;
+  if (event.data.success) {
+    toast('Meta OAuth completed. Discovering authorized assets…');
+    await window.discoverDirectMetaAssets();
+  } else {
+    toast(event.data.message || 'Meta OAuth did not complete.', false);
+    await window.refreshMetaAdsWorkspace({ campaigns: false });
+  }
+});
+
+window.selectDiscoveredMetaAssets = async function() {
+  const accountId = document.getElementById('input-meta-ad-account-id')?.value?.trim();
+  const pageId = document.getElementById('input-meta-page-id')?.value?.trim();
+  const pixelId = document.getElementById('input-meta-pixel-id')?.value?.trim();
+  const businessId = document.getElementById('input-meta-bm-id')?.value?.trim().match(/^\d+/)?.[0] || '';
+  const feedback = document.getElementById('meta-account-update-feedback');
+  try {
+    const data = await api('/api/meta-ads/assets/select', {
+      method: 'POST', body: { adAccountId: accountId, pageId, pixelId: pixelId || undefined, businessId: businessId || undefined }
+    });
+    const selectedPage = Array.from(document.getElementById('meta-page-options')?.options || []).find((option) => option.value === pageId);
+    const pageName = document.getElementById('input-meta-page-name');
+    if (pageName && selectedPage) pageName.value = selectedPage.label;
+    if (feedback) {
+      feedback.className = 'text-xs p-3 rounded-xl bg-emerald-950/80 border border-emerald-800 text-emerald-200 font-mono block';
+      feedback.textContent = `Selected ${data.selectedAdAccountId}, Page ${data.selectedPageId}${data.instagramActorId ? `, Instagram actor ${data.instagramActorId}` : ''}${data.selectedPixelId ? `, Pixel ${data.selectedPixelId}` : ''}.`;
+    }
+    if (typeof toast === 'function') toast('Authorized Meta assets selected.');
+    if (typeof window.renderMetaAccountProfile === 'function') {
+      const tid = (typeof getCurrentTenantId === 'function') ? getCurrentTenantId() : currentTenant;
+      await window.renderMetaAccountProfile(tid);
+    }
+    return true;
+  } catch (err) {
+    if (feedback) {
+      feedback.className = 'text-xs p-3 rounded-xl bg-rose-950/80 border border-rose-800 text-rose-200 font-mono block';
+      feedback.textContent = err.message;
+    }
+    if (typeof toast === 'function') toast(err.message, false);
+    return false;
   }
 };
 
@@ -461,6 +849,11 @@ window.handleSaveAdAccountCredentials = async function(event) {
   const btn = document.getElementById('btn-save-ad-account-credentials');
   const feedback = document.getElementById('meta-account-update-feedback');
 
+  if (!accessToken) {
+    await window.selectDiscoveredMetaAssets();
+    return;
+  }
+
   let origHtml = '';
   if (btn) {
     origHtml = btn.innerHTML;
@@ -469,10 +862,9 @@ window.handleSaveAdAccountCredentials = async function(event) {
   }
 
   try {
-    const res = await fetch('/api/meta/update-ad-account', {
+    const data = await api('/api/meta/update-ad-account', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+      body: {
         tenantId: tid,
         adAccountId,
         businessManagerId,
@@ -480,12 +872,12 @@ window.handleSaveAdAccountCredentials = async function(event) {
         pageName,
         userName,
         accessToken
-      })
+      }
     });
-    const data = await res.json();
+    if (!data.success) throw new Error(data.error || data.message || 'Meta could not verify those credentials and assets.');
     if (feedback) {
       feedback.className = 'text-xs p-3 rounded-xl bg-emerald-950/80 border border-emerald-800 text-emerald-200 font-mono block';
-      feedback.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 mr-1.5"></i> Credentials authenticated & saved! Ad Account: <span class="text-white font-bold">${data.adAccountId || adAccountId}</span>`;
+      feedback.textContent = `Meta token verified. Authorized ad account: ${data.adAccountId || adAccountId || 'not selected'}.`;
       setTimeout(() => feedback.classList.add('hidden'), 5000);
     }
     if (typeof toast === 'function') {
@@ -498,7 +890,7 @@ window.handleSaveAdAccountCredentials = async function(event) {
     console.error('Save ad account error:', err);
     if (feedback) {
       feedback.className = 'text-xs p-3 rounded-xl bg-rose-950/80 border border-rose-800 text-rose-200 font-mono block';
-      feedback.innerHTML = `<i class="fa-solid fa-circle-xmark text-rose-400 mr-1.5"></i> Failed to save credentials: ${err.message}`;
+      feedback.textContent = `Failed to verify Meta credentials: ${err.message}`;
     }
   } finally {
     if (btn) {
@@ -511,6 +903,14 @@ window.handleSaveAdAccountCredentials = async function(event) {
 window.openGmailLoginModal = function(presetEmail = null) {
   const modal = document.getElementById('modal-gmail-login');
   if (!modal) return;
+  const role = (typeof savedRole !== 'undefined' ? savedRole : (localStorage.getItem('userRole') || '')).toLowerCase();
+  const isSuper = (role === 'superadmin');
+  const isDirectClient = Boolean(window.IS_DIRECT_CUSTOMER_MODE) && !isSuper;
+  const cloudDrawer = document.getElementById('google-cloud-setup-drawer');
+  const tokenOverride = document.getElementById('google-token-override-wrap');
+  if (cloudDrawer) cloudDrawer.classList.toggle('hidden', !isSuper);
+  if (tokenOverride) tokenOverride.classList.toggle('hidden', isDirectClient);
+
   const tid = ((typeof getCurrentTenantId === 'function') ? getCurrentTenantId() : (currentTenant || 'smeram')).toLowerCase();
   const currentEmail = document.getElementById('meta-gmail-input')?.value?.trim();
   const emailInput = document.getElementById('gmail-modal-email');
@@ -629,9 +1029,9 @@ window.triggerGoogleOAuthPopup = function() {
   const w = 520, h = 640;
   const y = window.top.outerHeight / 2 + window.top.screenY - (h / 2);
   const x = window.top.outerWidth / 2 + window.top.screenX - (w / 2);
-  const popup = window.open(`/auth/google?tenant=${tid}`, 'GoogleAuth', `toolbar=no, location=no, directories=no, status=no, menubar=no, scrollbars=no, resizable=no, copyhistory=no, width=${w}, height=${h}, top=${y}, left=${x}`);
+  const popup = window.open(`/auth/google?mode=connect&tenant=${tid}`, 'GoogleAuth', `toolbar=no, location=no, directories=no, status=no, menubar=no, scrollbars=no, resizable=no, copyhistory=no, width=${w}, height=${h}, top=${y}, left=${x}`);
   if (!popup) {
-    window.location.href = `/auth/google?tenant=${tid}`;
+    window.location.href = `/auth/google?mode=connect&tenant=${tid}`;
   }
 };
 
@@ -744,8 +1144,8 @@ window.openMetaAuthConnectModal = function() {
   const inAdAcc = document.getElementById('meta-modal-ad-account-id');
   const inPage = document.getElementById('meta-modal-page-id');
   const currentToken = document.getElementById('input-meta-access-token')?.value || '';
-  const currentAdAcc = document.getElementById('input-meta-ad-account-id')?.value || (tid === 'smeram' ? 'act_1188979787029754' : 'act_102938475610293');
-  const currentPage = document.getElementById('input-meta-page-id')?.value || (tid === 'smeram' ? '1439741722551615' : '109283746592019');
+  const currentAdAcc = document.getElementById('input-meta-ad-account-id')?.value || '';
+  const currentPage = document.getElementById('input-meta-page-id')?.value || '';
 
   if (inToken && !inToken.value && currentToken) inToken.value = currentToken;
   if (inAdAcc && !inAdAcc.value) inAdAcc.value = currentAdAcc;
@@ -761,19 +1161,16 @@ window.closeMetaAuthConnectModal = function() {
 };
 
 window.triggerMetaOAuthLogin = function() {
-  const tid = ((typeof getCurrentTenantId === 'function') ? getCurrentTenantId() : (currentTenant || 'smeram')).toLowerCase();
-  const appId = (tid === 'smeram') ? '1439741722551615' : '109283746592019';
-  const redirectUri = encodeURIComponent(`${window.location.origin}/admin.html?meta_auth=success&tenant=${tid}`);
-  const scope = encodeURIComponent('ads_management,pages_manage_posts,pages_manage_engagement,pages_read_engagement,leads_retrieval,business_management,whatsapp_business_management');
-  const authUrl = `https://www.facebook.com/v23.0/dialog/oauth?client_id=${appId}&redirect_uri=${redirectUri}&scope=${scope}&response_type=token`;
-
+  const tenantId = (typeof getCurrentTenantId === 'function') ? getCurrentTenantId() : currentTenant;
+  const basePath = (typeof window.appPath === 'function') ? window.appPath('/auth/facebook') : '/auth/facebook';
+  const oauthUrl = new URL(basePath, window.location.origin);
+  if (tenantId) oauthUrl.searchParams.set('tenant', tenantId);
+  const oauthPath = `${oauthUrl.pathname}${oauthUrl.search}`;
   const w = 600, h = 700;
   const y = window.top.outerHeight / 2 + window.top.screenY - (h / 2);
   const x = window.top.outerWidth / 2 + window.top.screenX - (w / 2);
-  const popup = window.open(authUrl, 'MetaAuth', `toolbar=no, location=no, directories=no, status=no, menubar=no, scrollbars=no, resizable=no, copyhistory=no, width=${w}, height=${h}, top=${y}, left=${x}`);
-  if (!popup) {
-    window.location.href = authUrl;
-  }
+  const popup = window.open(oauthPath, 'MetaAuth', `toolbar=no, location=yes, status=no, menubar=no, scrollbars=yes, resizable=yes, width=${w}, height=${h}, top=${y}, left=${x}`);
+  if (!popup) window.location.href = oauthPath;
 };
 
 window.handleMetaTokenConnectSubmit = async function(event) {
@@ -796,27 +1193,24 @@ window.handleMetaTokenConnectSubmit = async function(event) {
 
   if (btn) btn.disabled = true;
   try {
-    const res = await fetch('/api/meta/update-ad-account', {
+    const d = await api('/api/meta/update-ad-account', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+      body: {
         tenantId: tid,
         accessToken: token,
-        adAccountId: adAcc || undefined,
-        pageId: pageId || undefined,
-        businessManagerId: (tid === 'smeram') ? '1668276348359388 (Smeram Naturals)' : 'BM_4410294101 (RTA Learning Suite)'
-      })
+        userName: undefined
+      }
     });
-    const d = await res.json();
-    if (!res.ok || !d.success) throw new Error(d.message || d.error || 'Failed to authenticate Meta credentials');
+    if (!d.success) throw new Error(d.message || d.error || 'Failed to authenticate Meta credentials');
+    await window.discoverDirectMetaAssets();
 
     if (fb) {
       fb.className = 'text-xs p-2.5 rounded-xl font-mono bg-emerald-950/80 border border-emerald-800 text-emerald-300';
-      fb.textContent = '✓ Meta Business Account & Facebook Profile authenticated successfully!';
+      fb.textContent = 'Meta token verified. Review and select your authorized account and Page.';
       fb.classList.remove('hidden');
     }
 
-    toast('✓ Authorized Meta Business Profile with live permissions!');
+    toast('Meta token verified. Select your live business assets.');
     setTimeout(() => {
       window.closeMetaAuthConnectModal();
     }, 800);
@@ -1024,7 +1418,7 @@ function getCurrentTenantId() {
     const stored = (typeof localStorage !== 'undefined') ? (localStorage.getItem('tenantId') || localStorage.getItem('activeTenant')) : null;
     if (stored) return String(stored).toLowerCase();
   } catch (e) {}
-  return 'smeram';
+  return 'rta';
 }
 function getCurrentTenant() {
   return getCurrentTenantId();
@@ -1034,10 +1428,38 @@ window.getCurrentTenant = getCurrentTenant;
 
 const urlParams = new URLSearchParams(window.location.search);
 const urlTenant = urlParams.get('tenant');
-const storedTenant = localStorage.getItem('tenantId') || localStorage.getItem('activeTenant') || '';
+const isImpersonateMode = urlParams.get('impersonate') === '1';
+const isDirectParam = urlParams.get('direct') === '1';
+const savedRole = (localStorage.getItem('userRole') || '').toLowerCase();
+const savedLoginMode = localStorage.getItem('loginMode') || '';
 
-let currentTenant = urlTenant || storedTenant || 'smeram';
+// /login -> direct single-customer account (locked to their workspace)
+// /client/admin -> Multi-Client Agency Admin console (test/manage any client on their behalf)
+const isDirectCustomerMode = !isImpersonateMode
+  && savedRole !== 'superadmin'
+  && (isDirectParam || (savedLoginMode === 'customer' && Boolean(urlTenant)));
+const isBareClientAdminEntry = !isDirectCustomerMode && !urlTenant;
+
+let agencySessionCleanupPromise = null;
+if (!isDirectCustomerMode && savedRole !== 'superadmin') {
+  try {
+    localStorage.removeItem('loginMode');
+    if (savedLoginMode === 'customer') {
+      localStorage.removeItem('jwtToken');
+      localStorage.removeItem('rtaAdminToken');
+      localStorage.removeItem('adminToken');
+      localStorage.removeItem('userRole');
+    }
+  } catch (e) {}
+  if (typeof fetch === 'function') {
+    agencySessionCleanupPromise = fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+  }
+}
+
+const storedTenant = localStorage.getItem('tenantId') || localStorage.getItem('activeTenant') || '';
+let currentTenant = (urlTenant || (isDirectCustomerMode ? storedTenant : (!isBareClientAdminEntry ? storedTenant : '')) || 'rta').toLowerCase();
 window.currentTenant = currentTenant;
+window.IS_DIRECT_CUSTOMER_MODE = isDirectCustomerMode;
 try {
   localStorage.setItem('tenantId', currentTenant);
   localStorage.setItem('activeTenant', currentTenant);
@@ -1076,11 +1498,89 @@ const TENANT_PROFILES = {
     typeIcon: 'fa-brands fa-whatsapp text-emerald-400',
     logo: '/img/rta-logo.png',
     waStatusText: 'Active',
+  },
+  'muruga-homecare': {
+    id: 'muruga-homecare',
+    name: 'Muruga Homecare Service',
+    subtitle: 'Professional (No Charge)',
+    type: 'META_ADS_WHATSAPP',
+    typeLabel: 'Homecare + WA',
+    typeClass: 'bg-teal-950 text-teal-300 border-teal-800',
+    typeIcon: 'fa-solid fa-house-medical text-teal-400',
+    logo: '/img/rta-logo.png',
+    website: 'https://murugahomecare.com',
+    waStatusText: 'Homecare Intake',
+  },
+  'sai-mangala-homecare': {
+    id: 'sai-mangala-homecare',
+    name: 'Sai Mangala Homecare Service',
+    subtitle: 'Professional (No Charge)',
+    type: 'META_ADS_WHATSAPP',
+    typeLabel: 'Homecare + WA',
+    typeClass: 'bg-teal-950 text-teal-300 border-teal-800',
+    typeIcon: 'fa-solid fa-house-medical text-teal-400',
+    logo: '/img/rta-logo.png',
+    website: 'https://saimangalahomecare.com',
+    waStatusText: 'Homecare Intake',
   }
 };
+window.TENANT_PROFILES = TENANT_PROFILES;
+
+async function loadWorkspacesCatalog() {
+  try {
+    const res = await fetch('/api/workspaces/list');
+    if (!res.ok) return;
+    const rows = await res.json().catch(() => []);
+    if (!Array.isArray(rows)) return;
+    const switcherEl = $('#tenant-switcher');
+    for (const t of rows) {
+      const code = String(t.code || t.id || '').toLowerCase();
+      if (!code) continue;
+      if (!TENANT_PROFILES[code]) {
+        const isMetaOnly = t.client_type === 'META_ADS_ONLY';
+        TENANT_PROFILES[code] = {
+          id: code,
+          name: t.name || code.toUpperCase(),
+          fbPageName: t.facebook_page || t.name || code,
+          igHandle: t.instagram_handle || `@${code.replace(/[^a-z0-9]/g, '_')}`,
+          subtitle: t.brand_tagline || t.plan || 'Isolated Client Workspace',
+          type: t.client_type || 'META_ADS_WHATSAPP',
+          typeLabel: isMetaOnly ? 'Meta Ads Direct (FB+IG)' : 'Client Workspace (Meta + WA)',
+          typeClass: isMetaOnly ? 'bg-sky-950 text-sky-300 border-sky-800' : 'bg-indigo-950 text-indigo-300 border-indigo-800',
+          typeIcon: isMetaOnly ? 'fa-brands fa-meta text-sky-400' : 'fa-solid fa-building text-indigo-400',
+          logo: t.brand_logo_url || '/img/favicon.png',
+          waStatusText: isMetaOnly ? '(Not Required)' : (t.whatsapp_number ? 'Connected' : 'Pending'),
+        };
+      }
+      if (switcherEl && !Array.from(switcherEl.options).some((opt) => opt.value.toLowerCase() === code)) {
+        const opt = document.createElement('option');
+        opt.value = code;
+        opt.textContent = `${t.name || code} (${code})`;
+        switcherEl.appendChild(opt);
+      }
+    }
+    if (switcherEl && currentTenant) {
+      switcherEl.value = String(currentTenant).toLowerCase();
+    }
+  } catch (e) {}
+}
+if (typeof document !== 'undefined') {
+  loadWorkspacesCatalog().then(() => {
+    try { applyTenantProfileToUI(currentTenant); } catch (e) {}
+    if (isBareClientAdminEntry && typeof window.openWorkspaceHubModal === 'function') {
+      window.openWorkspaceHubModal({ entryNotice: true });
+    }
+  });
+}
+
+function isHomecareTenant(tid) {
+  const clean = String(tid || '').toLowerCase();
+  return clean === 'muruga-homecare' || clean === 'sai-mangala-homecare';
+}
 
 function applyTenantProfileToUI(tenantId) {
-  const tid = (tenantId || currentTenant || 'smeram').toLowerCase();
+  const tid = (tenantId || currentTenant || 'rta').toLowerCase();
+  const isHomecare = isHomecareTenant(tid);
   currentTenant = tid;
   window.currentTenant = tid;
   try {
@@ -1088,11 +1588,12 @@ function applyTenantProfileToUI(tenantId) {
     localStorage.setItem('activeTenant', tid);
   } catch (e) {}
 
+  const defaultTenantStream = (tid === 'smeram') ? 'HAIR_OIL_AI_VIDEO' : (isHomecare ? 'HOME_CARE' : (tid === 'rta' ? 'FRESHER' : 'GENERAL'));
   if (typeof ADS !== 'undefined') {
-    ADS.stream = (tid === 'smeram') ? 'HAIR_OIL' : 'FRESHER';
+    ADS.stream = defaultTenantStream;
   }
   if (typeof CREATIVE_STATE !== 'undefined') {
-    CREATIVE_STATE.stream = (tid === 'smeram') ? 'HAIR_OIL' : 'FRESHER';
+    CREATIVE_STATE.stream = defaultTenantStream;
   }
   if (typeof syncTenantPopoverBilling === 'function') {
     syncTenantPopoverBilling(tid);
@@ -1105,14 +1606,14 @@ function applyTenantProfileToUI(tenantId) {
 
   const profile = TENANT_PROFILES[tid] || {
     id: tid,
-    name: tid.toUpperCase(),
-    subtitle: 'Client Workspace',
+    name: tid.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+    subtitle: 'Isolated Client Workspace',
     type: 'META_ADS_WHATSAPP',
-    typeLabel: 'Active Client',
+    typeLabel: 'Client Workspace',
     typeClass: 'bg-slate-800 text-slate-300 border-slate-700',
     typeIcon: 'fa-solid fa-building',
-    logo: '/img/rta-logo.png',
-    waStatusText: '',
+    logo: '/img/favicon.png',
+    waStatusText: 'Pending',
   };
 
   try {
@@ -1125,12 +1626,48 @@ function applyTenantProfileToUI(tenantId) {
   const subEl = $('#sidebar-tenant-subtitle');
   if (subEl) subEl.textContent = profile.subtitle;
 
+  const switcherWrap = $('#workspace-switcher-wrap');
   const switcherEl = $('#tenant-switcher');
-  if (switcherEl) {
-    switcherEl.classList.remove('hidden');
-    if (switcherEl.value !== tid) switcherEl.value = tid;
-    const lockBadge = $('#locked-tenant-display');
-    if (lockBadge) lockBadge.remove();
+  const hubBtn = $('#btn-workspace-hub');
+  const lockedPill = $('#locked-customer-pill');
+  const lockedName = $('#locked-customer-name');
+
+  if (window.IS_DIRECT_CUSTOMER_MODE) {
+    if (switcherWrap) switcherWrap.classList.add('hidden');
+    if (hubBtn) hubBtn.classList.add('hidden');
+    if (lockedPill) {
+      lockedPill.classList.remove('hidden');
+      lockedPill.classList.add('inline-flex');
+    }
+    if (lockedName) lockedName.textContent = `${profile.name} (Customer Account)`;
+  } else {
+    if (switcherWrap) switcherWrap.classList.remove('hidden');
+    if (hubBtn) hubBtn.classList.remove('hidden');
+    if (lockedPill) {
+      lockedPill.classList.add('hidden');
+      lockedPill.classList.remove('inline-flex');
+    }
+    if (switcherEl) {
+      switcherEl.classList.remove('hidden');
+      if (switcherEl.value !== tid) switcherEl.value = tid;
+      const lockBadge = $('#locked-tenant-display');
+      if (lockBadge) lockBadge.remove();
+    }
+  }
+
+  const userAvatarEl = $('#sidebar-user-avatar');
+  const userNameEl = $('#sidebar-user-name');
+  const userRoleEl = $('#sidebar-user-role');
+  if (userAvatarEl && userNameEl && userRoleEl) {
+    if (window.IS_DIRECT_CUSTOMER_MODE) {
+      userAvatarEl.textContent = String(profile.name || tid).split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'CU';
+      userNameEl.textContent = `${profile.name} Admin`;
+      userRoleEl.textContent = 'Direct Customer Account';
+    } else {
+      userAvatarEl.textContent = 'CA';
+      userNameEl.textContent = 'Client Admin';
+      userRoleEl.textContent = `Testing: ${profile.name}`;
+    }
   }
 
   const badgeEl = $('#tenant-type-badge');
@@ -1150,13 +1687,18 @@ function applyTenantProfileToUI(tenantId) {
   }
 
   // Tenant-specific sidebar group isolation
-  const isMetaOnly = (profile.type === 'META_ADS_ONLY' || tenantId === 'smeram');
+  const isMetaOnly = (profile.type === 'META_ADS_ONLY' || tid === 'smeram');
+  const isDirectClient = Boolean(window.IS_DIRECT_CUSTOMER_MODE) && (savedRole !== 'superadmin');
+  if (typeof window.applyClientAdsAndGoogleVisibility === 'function') {
+    window.applyClientAdsAndGoogleVisibility({ tid, profile });
+  }
   const waGroup = $('#sidebar-group-wa');
   const crmGroup = $('#sidebar-group-crm');
   const webGroup = $('#sidebar-group-webinars');
   const autoGroup = $('#sidebar-group-automation');
   const d2cGroup = $('#sidebar-group-smeram-d2c');
   const goLiveBtn = $('#nav-tab-golive');
+  const wfLabel = $('#sidebar-workflows-label');
 
   if (isMetaOnly) {
     if (waGroup) waGroup.classList.add('hidden');
@@ -1165,16 +1707,33 @@ function applyTenantProfileToUI(tenantId) {
     if (autoGroup) autoGroup.classList.add('hidden');
     if (d2cGroup) d2cGroup.classList.remove('hidden');
     if (goLiveBtn) goLiveBtn.classList.add('hidden'); // Go-Live Audit & API Campaign Test is RTA ONLY
-  } else {
+  } else if (isHomecare) {
+    if (waGroup) waGroup.classList.remove('hidden');
+    if (crmGroup) crmGroup.classList.remove('hidden');
+    if (webGroup) webGroup.classList.add('hidden');
+    if (autoGroup) autoGroup.classList.remove('hidden');
+    if (d2cGroup) d2cGroup.classList.add('hidden');
+    if (goLiveBtn) goLiveBtn.classList.add('hidden');
+    if (wfLabel) wfLabel.textContent = 'Homecare Flows (HC01-06)';
+  } else if (tid === 'rta') {
     if (waGroup) waGroup.classList.remove('hidden');
     if (crmGroup) crmGroup.classList.remove('hidden');
     if (webGroup) webGroup.classList.remove('hidden');
     if (autoGroup) autoGroup.classList.remove('hidden');
     if (d2cGroup) d2cGroup.classList.add('hidden');
-    if (goLiveBtn) goLiveBtn.classList.remove('hidden');
+    if (goLiveBtn) goLiveBtn.classList.toggle('hidden', isDirectClient);
+    if (wfLabel) wfLabel.textContent = 'Workflows (WF01-20)';
+  } else {
+    if (waGroup) waGroup.classList.remove('hidden');
+    if (crmGroup) crmGroup.classList.remove('hidden');
+    if (webGroup) webGroup.classList.add('hidden');
+    if (autoGroup) autoGroup.classList.remove('hidden');
+    if (d2cGroup) d2cGroup.classList.add('hidden');
+    if (goLiveBtn) goLiveBtn.classList.toggle('hidden', isDirectClient);
+    if (wfLabel) wfLabel.textContent = 'Workspace Workflows';
   }
 
-  // Toggle Overview Panels (Smeram D2C vs RTA Omnichannel Funnel)
+  // Toggle Overview Panels (Smeram D2C vs RTA / Homecare)
   const rtaFunnel = $('#overview-rta-funnel');
   const smeramD2C = $('#overview-smeram-d2c');
   if (isMetaOnly) {
@@ -1194,22 +1753,33 @@ function applyTenantProfileToUI(tenantId) {
       portalLink.href = 'https://smeram-naturals.in/';
       portalText.textContent = 'Storefront (Web)';
       if (portalIcon) portalIcon.className = 'fa-solid fa-store text-pink-400 text-xs';
-    } else {
+    } else if (isHomecare) {
+      portalLink.href = profile.website || 'https://murugahomecare.com';
+      portalText.textContent = 'Agency Website';
+      if (portalIcon) portalIcon.className = 'fa-solid fa-house-medical text-teal-400 text-xs';
+    } else if (tid === 'rta') {
       portalLink.href = '/client/home';
       portalText.textContent = 'Student Portal';
       if (portalIcon) portalIcon.className = 'fa-solid fa-graduation-cap text-sky-400 text-xs';
+    } else {
+      portalLink.href = `/client/home?tenant=${encodeURIComponent(tid)}`;
+      portalText.textContent = 'Client Portal';
+      if (portalIcon) portalIcon.className = 'fa-solid fa-globe text-indigo-400 text-xs';
     }
   }
 
-  // Update Contacts badge
+  // Update Contacts badge (strictly isolated — only RTA owns the 591 list)
   const contactsBadge = $('#sidebar-contacts-count');
   if (contactsBadge) {
-    if (isMetaOnly) {
-      contactsBadge.textContent = '0';
-      contactsBadge.classList.add('opacity-40');
-    } else {
+    if (tid === 'rta') {
       contactsBadge.textContent = '591';
       contactsBadge.classList.remove('opacity-40');
+    } else if (isHomecare) {
+      contactsBadge.textContent = 'HC';
+      contactsBadge.classList.remove('opacity-40');
+    } else {
+      contactsBadge.textContent = '0';
+      contactsBadge.classList.toggle('opacity-40', isMetaOnly);
     }
   }
 
@@ -1224,6 +1794,9 @@ function applyTenantProfileToUI(tenantId) {
   if (isMetaOnly && typeof activeTab !== 'undefined' && rtaOnlyTabs.includes(activeTab)) {
     if (typeof showTab === 'function') showTab('catalog');
   }
+  if (isHomecare && typeof activeTab !== 'undefined' && ['golive', 'webinars', 'catalog'].includes(activeTab)) {
+    if (typeof showTab === 'function') showTab('overview');
+  }
   // Auto-switch to overview if on catalog while in RTA
   if (!isMetaOnly && typeof activeTab !== 'undefined' && activeTab === 'catalog') {
     if (typeof showTab === 'function') showTab('overview');
@@ -1231,10 +1804,10 @@ function applyTenantProfileToUI(tenantId) {
 
   // Synchronize billing, creatives & campaigns for the active tenant
   if (typeof CREATIVE_STATE !== 'undefined') {
-    CREATIVE_STATE.stream = isMetaOnly ? 'HAIR_OIL_AI_VIDEO' : 'FRESHER';
+    CREATIVE_STATE.stream = defaultTenantStream;
   }
   if (typeof ADS !== 'undefined') {
-    ADS.stream = isMetaOnly ? 'HAIR_OIL_AI_VIDEO' : 'FRESHER';
+    ADS.stream = defaultTenantStream;
   }
   if (typeof syncTenantPopoverBilling === 'function') {
     syncTenantPopoverBilling(tid);
@@ -1247,8 +1820,93 @@ function applyTenantProfileToUI(tenantId) {
   }
 }
 
+window.handleAdminLogout = async function() {
+  try {
+    ['jwtToken', 'rtaAdminToken', 'adminToken', 'userRole', 'loginMode', 'tenantId', 'activeTenant'].forEach((k) => localStorage.removeItem(k));
+    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+  } catch (e) {}
+  window.location.href = window.appPath ? window.appPath('/login') : '/login';
+};
+
+window.openWorkspaceHubModal = async function(opts = {}) {
+  await loadWorkspacesCatalog().catch(() => {});
+  let overlay = document.getElementById('workspace-hub-modal');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'workspace-hub-modal';
+    overlay.className = 'fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4';
+    document.body.appendChild(overlay);
+  }
+  const profiles = Object.values(TENANT_PROFILES || {});
+  overlay.innerHTML = `
+    <div class="bg-[#0d141a] border border-slate-700/80 rounded-2xl max-w-4xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between gap-3 bg-[#090e13]">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="w-8 h-8 rounded-lg bg-indigo-600/20 border border-indigo-500/40 text-indigo-300 flex items-center justify-center">
+              <i class="fa-solid fa-layer-group text-sm"></i>
+            </span>
+            <div>
+              <h2 class="text-base font-bold text-white">Client Admin &mdash; Multi-Client Workspaces</h2>
+              <p class="text-[11px] text-slate-400">Select any client workspace below to inspect &amp; test campaigns on behalf of that client. Direct customers sign in separately at <a href="/login" class="text-emerald-400 underline">/login</a>.</p>
+            </div>
+          </div>
+        </div>
+        <button type="button" id="ws-hub-close" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition">
+          <i class="fa-solid fa-xmark text-base"></i>
+        </button>
+      </div>
+      <div class="p-5 overflow-y-auto grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        ${profiles.map((p) => {
+          const isCurrent = String(p.id).toLowerCase() === String(currentTenant || '').toLowerCase();
+          return `
+            <div class="rounded-xl border ${isCurrent && !opts.entryNotice ? 'border-emerald-500/70 bg-emerald-950/20' : 'border-slate-800 bg-[#111b21] hover:border-indigo-500/60'} p-4 flex flex-col justify-between gap-3 transition">
+              <div class="space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="font-bold text-sm text-white leading-tight">${esc(p.name)}</div>
+                  <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 shrink-0">${esc(p.id)}</span>
+                </div>
+                <div class="text-[11px] text-slate-400">${esc(p.subtitle || 'Isolated Client Workspace')}</div>
+                <div>
+                  <span class="inline-flex items-center gap-1 ${p.typeClass || 'bg-slate-800 text-slate-300 border-slate-700'} border px-2 py-0.5 rounded-full text-[10px] font-semibold font-mono">
+                    <i class="${p.typeIcon || 'fa-solid fa-building'}"></i> ${esc(p.typeLabel || 'Workspace')}
+                  </span>
+                </div>
+              </div>
+              <button type="button" data-hub-select="${esc(p.id)}" class="w-full py-2 px-3 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5 ${isCurrent && !opts.entryNotice ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-indigo-600 hover:bg-indigo-500 text-white'}">
+                <i class="fa-solid fa-arrow-right-to-bracket text-[11px]"></i>
+                <span>${isCurrent && !opts.entryNotice ? 'Active Workspace' : 'Open & Test Workspace'}</span>
+              </button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+      <div class="px-5 py-3 border-t border-slate-800 bg-[#090e13] flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+        <span><i class="fa-solid fa-shield-halved text-emerald-400 mr-1"></i> Each workspace keeps strictly isolated campaigns, templates, audiences &amp; workflows.</span>
+        <div class="flex items-center gap-2">
+          <a href="/login" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium transition">Direct Customer Login (/login)</a>
+          <a href="/superadmin" class="px-3 py-1.5 rounded-lg bg-amber-950/70 hover:bg-amber-900/70 border border-amber-700/60 text-amber-300 font-medium transition">Super Admin</a>
+        </div>
+      </div>
+    </div>
+  `;
+  overlay.classList.remove('hidden');
+  document.getElementById('ws-hub-close').onclick = () => overlay.classList.add('hidden');
+  overlay.onclick = (e) => { if (e.target === overlay) overlay.classList.add('hidden'); };
+  overlay.querySelectorAll('[data-hub-select]').forEach((btn) => {
+    btn.onclick = () => {
+      overlay.classList.add('hidden');
+      window.switchWorkspaceTenant(btn.dataset.hubSelect);
+    };
+  });
+};
+
 window.switchWorkspaceTenant = function(newTenant) {
   if (!newTenant) return;
+  if (window.IS_DIRECT_CUSTOMER_MODE && String(newTenant).toLowerCase() !== String(currentTenant || '').toLowerCase()) {
+    toast('Direct customer login is locked to its own workspace.', false);
+    return;
+  }
   const tid = newTenant.toLowerCase();
   currentTenant = tid;
   window.currentTenant = tid;
@@ -1257,12 +1915,20 @@ window.switchWorkspaceTenant = function(newTenant) {
     localStorage.setItem('activeTenant', tid);
   } catch (e) {}
 
+  const resetStream = (tid === 'smeram') ? 'HAIR_OIL_AI_VIDEO' : (isHomecareTenant(tid) ? 'HOME_CARE' : (tid === 'rta' ? 'FRESHER' : 'GENERAL'));
   if (typeof CREATIVE_STATE !== 'undefined') {
-    CREATIVE_STATE.stream = (tid === 'smeram') ? 'HAIR_OIL_AI_VIDEO' : 'FRESHER';
+    CREATIVE_STATE.stream = resetStream;
   }
   if (typeof ADS !== 'undefined') {
-    ADS.stream = (tid === 'smeram') ? 'HAIR_OIL_AI_VIDEO' : 'FRESHER';
+    ADS.stream = resetStream;
     ADS.plans = null; // force reload plans for the selected tenant
+    ADS.campaigns = null;
+    ADS.metaSync = null;
+    ADS.campFilter = 'ALL';
+  }
+  if (typeof ED !== 'undefined') {
+    ED.data = null;
+    ED.s = null;
   }
 
   applyTenantProfileToUI(tid);
@@ -1282,10 +1948,11 @@ window.switchWorkspaceTenant = function(newTenant) {
 const initGoogleAuthParamsCheck = () => {
   try {
     const _p = new URLSearchParams(window.location.search || '');
+    const isDirectClient = Boolean(window.IS_DIRECT_CUSTOMER_MODE) && (savedRole !== 'superadmin');
     if (_p.get('google_auth') === 'success') {
-      if (typeof showTab === 'function') showTab('meta-login');
-      if (typeof toast === 'function') toast('✓ Google Workspace account authenticated and paired!');
-    } else if (_p.get('open_google_modal') === 'true') {
+      if (typeof showTab === 'function') showTab(isDirectClient ? 'overview' : 'meta-login');
+      if (typeof toast === 'function') toast('✓ Google Workspace account authenticated!');
+    } else if (_p.get('open_google_modal') === 'true' && !isDirectClient) {
       if (typeof showTab === 'function') showTab('meta-login');
       setTimeout(() => { if (typeof openGmailLoginModal === 'function') openGmailLoginModal(); }, 300);
     }
@@ -1317,6 +1984,16 @@ const updateTokenIndicator = () => {
 };
 updateTokenIndicator();
 
+if (token && !window.location.pathname.includes('/client/ads')) {
+  fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+    .then((response) => response.ok ? response.json() : null)
+    .then((session) => {
+      const role = String(session?.user?.role || '').toUpperCase();
+      if (['CLIENT_VIEWER', 'CLIENT_ANALYST'].includes(role)) window.location.replace('/client/ads');
+    })
+    .catch(() => {});
+}
+
 const btnTokenDropdown = $('#btn-token-dropdown');
 const tokenPopover = $('#token-popover');
 if (btnTokenDropdown && tokenPopover) {
@@ -1346,6 +2023,14 @@ if ($('#save-token')) {
 }
 
 async function api(path, options = {}) {
+  if (agencySessionCleanupPromise) {
+    await agencySessionCleanupPromise.catch(() => {});
+    agencySessionCleanupPromise = null;
+  }
+  let targetPath = path;
+  if (String(targetPath).startsWith('/api/admin') && !/[?&]tenant=/.test(targetPath) && currentTenant) {
+    targetPath += (targetPath.includes('?') ? '&' : '?') + 'tenant=' + encodeURIComponent(currentTenant);
+  }
   const headers = {
     'Content-Type': 'application/json',
     'x-admin-token': token,
@@ -1353,7 +2038,7 @@ async function api(path, options = {}) {
     'x-tenant-id': currentTenant,
     ...(options.headers || {})
   };
-  const res = await fetch(path, {
+  const res = await fetch(targetPath, {
     ...options,
     headers,
     body: options.body
@@ -1362,7 +2047,7 @@ async function api(path, options = {}) {
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && !token && !window.location.pathname.includes('/login')) {
-    window.location.href = '/login';
+    window.location.href = window.appPath ? window.appPath('/login') : '/login';
     return;
   }
   if (res.status === 404 && !data.error) {
@@ -1524,15 +2209,52 @@ document.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => showTa
 
 async function loadOverview() {
   const isSmeram = (currentTenant === 'smeram');
+  const isHomecare = isHomecareTenant(currentTenant);
   const rtaFunnel = $('#overview-rta-funnel');
   const smeramD2C = $('#overview-smeram-d2c');
   if (isSmeram) {
     if (rtaFunnel) rtaFunnel.classList.add('hidden');
     if (smeramD2C) smeramD2C.classList.remove('hidden');
-  } else {
-    if (rtaFunnel) rtaFunnel.classList.remove('hidden');
-    if (smeramD2C) smeramD2C.classList.add('hidden');
+    return;
   }
+  if (rtaFunnel) rtaFunnel.classList.remove('hidden');
+  if (smeramD2C) smeramD2C.classList.add('hidden');
+
+  if (isHomecare) {
+    const [r, hc] = await Promise.all([
+      api(`/api/admin/report?tenant=${encodeURIComponent(currentTenant)}`),
+      api(`/api/v1/homecare/leads?tenantId=${encodeURIComponent(currentTenant)}`).catch(() => ({ items: [] })),
+    ]);
+    const items = hc.items || [];
+    const serviceReqs = items.filter((x) => x.kind === 'SERVICE_REQUEST');
+    const jobSeekers = items.filter((x) => x.kind === 'JOB_SEEKER');
+    const pendingVerify = jobSeekers.filter((x) => x.verificationStatus === 'Pending').length;
+    const totalLeads = (r.totals?.leads || 0) + items.length;
+    const tiles = [
+      ['Total Leads', totalLeads],
+      ['Service Enquiries', serviceReqs.length],
+      ['Job Seekers', jobSeekers.length],
+      ['Pending Verification', pendingVerify],
+      ['Active Categories', '6 Services'],
+      ['Billing Plan', 'Pro (No Charge)'],
+    ];
+    $('#kpis').innerHTML = tiles
+      .map(([label, v]) => `<div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4"><div class="text-xs text-slate-400">${label}</div><div class="text-2xl font-bold text-white mt-1">${esc(v)}</div></div>`)
+      .join('');
+    $('#funnel-head').innerHTML = '<th>Homecare Workstream</th><th>Service Scope</th><th>Total Records</th><th>Consent Policy</th>';
+    $('#funnel-body').innerHTML = [
+      ['HOME_CARE', 'Cook, Baby Care, Maid', serviceReqs.filter((x) => !['elderly_care', 'home_nursing', 'physiotherapy'].includes(x.serviceType)).length, 'Service Permission Required'],
+      ['HOME_NURSING', 'Elderly Care, Home Nursing, Physiotherapy (Part-Time)', serviceReqs.filter((x) => ['elderly_care', 'home_nursing', 'physiotherapy'].includes(x.serviceType)).length, 'Clinical Privacy Shield Active'],
+      ['JOB_SEEKER', 'Caregiver & Nurse Hiring', jobSeekers.length, '48h Private Doc Verification'],
+    ]
+      .map(([code, scope, count, policy]) => `<tr><td class="font-mono text-xs text-teal-300 font-bold">${code}</td><td class="text-xs text-slate-200">${scope}</td><td class="font-semibold text-white">${count}</td><td class="text-xs text-emerald-300">${policy}</td></tr>`)
+      .join('');
+    $('#msg-stats').innerHTML = `<span class="text-xs text-slate-400">Homecare workflows (HC-01 to HC-06) active for <strong class="text-white">${esc(TENANT_PROFILES[currentTenant]?.name || currentTenant)}</strong>.</span>`;
+    setHandoffCount(r.totals?.pendingHandoffs || 0);
+    loadAiSensySummary();
+    return;
+  }
+
   const r = await api(`/api/admin/report?tenant=${encodeURIComponent(currentTenant)}`);
   const t = r.totals;
   const conv = t.leads ? ((t.enrollments / t.leads) * 100).toFixed(1) + '%' : '-';
@@ -1561,7 +2283,7 @@ async function loadAiSensySummary() {
   const el = $('#aisensy-summary');
   if (!el) return;
   try {
-    const a = await api('/api/admin/aisensy');
+    const a = await api(`/api/admin/aisensy?tenant=${encodeURIComponent(currentTenant)}`);
     const isAi = a.provider === 'aisensy';
     currentWhatsAppProvider = a.provider || 'aisensy';
     updateNavProviderBadges(currentWhatsAppProvider);
@@ -1613,9 +2335,9 @@ async function loadAiSensySummary() {
       return;
     }
 
-    const total = a.report?.coreTotal || 22;
+    const total = a.report?.coreTotal ?? (currentTenant === 'rta' ? 22 : 0);
     const ready = a.report?.coreReady || 0;
-    const projName = a.project?.name || (isAi ? 'RTA AiSensy' : 'ZKWAConnect Live');
+    const projName = a.project?.name || (currentTenant === 'rta' ? (isAi ? 'RTA AiSensy' : 'ZKWAConnect Live') : (TENANT_PROFILES[currentTenant]?.name || currentTenant));
     const waNumber = a.project?.wa_number || '917795783535';
 
     el.innerHTML = `
@@ -3029,9 +3751,12 @@ async function loadZKWAConnect(fresh = false) {
     }
 
     const p = z.project || {};
+    const fallbackPhone = isHomecareTenant(currentTenant)
+      ? (currentTenant === 'sai-mangala-homecare' ? '917358120119' : '918925677119')
+      : (currentTenant === 'smeram' ? '918072970549' : '917795783535');
     const tiles = [
-      ['Workspace / Project', p.name || 'ZKWAConnect Live'],
-      ['WhatsApp Number', '+' + (p.wa_number || '917795783535')],
+      ['Workspace / Project', p.name || (TENANT_PROFILES[currentTenant]?.name || 'ZKWAConnect Live')],
+      ['WhatsApp Number', '+' + (p.wa_number || fallbackPhone)],
       ['Plan / Tier', p.active_plan || 'Enterprise Direct Meta'],
       ['Account Status', p.status || 'ACTIVE'],
       ['Sending Mode', z.sending || 'LIVE'],
@@ -3044,11 +3769,14 @@ async function loadZKWAConnect(fresh = false) {
     }
 
     if ($('#zkwa-ready')) {
-      const coreR = z.report?.coreReady ?? 22;
-      const coreT = z.report?.coreTotal ?? 22;
-      const totalR = z.report?.ready ?? (z.templates?.length || 31);
-      const totalT = z.report?.rows?.length ?? (z.templates?.length || 31);
-      $('#zkwa-ready').textContent = `Core: ${coreR}/${coreT} ready · All: ${totalR}/${totalT} synchronized with 100% AiSensy parity.`;
+      const tCount = z.templates?.length || 0;
+      const coreR = z.report?.coreReady ?? tCount;
+      const coreT = z.report?.coreTotal ?? tCount;
+      const totalR = z.report?.ready ?? tCount;
+      const totalT = z.report?.rows?.length ?? tCount;
+      $('#zkwa-ready').textContent = isHomecareTenant(currentTenant)
+        ? `Homecare Templates: ${coreR}/${coreT} ready · Isolated workspace templates active.`
+        : `Core: ${coreR}/${coreT} ready · All: ${totalR}/${totalT} synchronized with 100% AiSensy parity.`;
     }
 
     if ($('#zkwa-fetched')) {
@@ -3056,7 +3784,7 @@ async function loadZKWAConnect(fresh = false) {
     }
 
     if ($('#zkwa-display-phone')) {
-      $('#zkwa-display-phone').textContent = '+' + (p.wa_number || '917795783535');
+      $('#zkwa-display-phone').textContent = '+' + (p.wa_number || fallbackPhone);
     }
 
     const zkBadge = $('#zkwa-live-badge');
@@ -5174,11 +5902,35 @@ if ($('#btn-pay-razorpay')) {
   $('#btn-pay-razorpay').addEventListener('click', async () => {
     try {
       const sess = await api('/api/billing/checkout-session', { method: 'POST', body: {} });
-      toast(`Razorpay Auto-Debit Session initialized for ₹${sess.amount.toLocaleString('en-IN')} (${sess.invoiceNumber})`);
-      // Simulate automatic payment clearance in test mode
-      await api('/api/billing/mark-paid', { method: 'POST', body: { invoiceId: sess.invoiceId, method: 'Razorpay Auto-Debit' } });
-      toast(`Invoice ${sess.invoiceNumber} marked PAID via Razorpay!`);
-      loadBilling();
+      if (sess.mode !== 'LIVE_RAZORPAY') throw new Error('Razorpay is in local preview mode. Configure live/test Razorpay API keys before checkout.');
+      if (!window.Razorpay) {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+          script.onload = resolve;
+          script.onerror = () => reject(new Error('Could not load Razorpay Checkout.'));
+          document.head.appendChild(script);
+        });
+      }
+      const checkout = new window.Razorpay({
+        key: sess.razorpay.key,
+        order_id: sess.razorpay.orderId,
+        amount: sess.razorpay.amount,
+        currency: sess.razorpay.currency || 'INR',
+        name: sess.razorpay.name,
+        description: sess.razorpay.description,
+        prefill: sess.razorpay.prefill,
+        handler: async (payment) => {
+          try {
+            const verified = await api('/api/billing/verify-payment', { method: 'POST', body: { invoiceId: sess.invoiceId, orderId: payment.razorpay_order_id, paymentId: payment.razorpay_payment_id, signature: payment.razorpay_signature } });
+            toast(`Payment verified for invoice ${sess.invoiceNumber}.`);
+            if (verified.success) loadBilling();
+          } catch (error) { toast(`Payment received, but server verification failed: ${error.message}`, false); }
+        },
+        modal: { ondismiss: () => toast('Razorpay checkout was closed before payment confirmation.', false) },
+        theme: { color: '#4f46e5' },
+      });
+      checkout.open();
     } catch (err) {
       toast('Checkout failed: ' + err.message, false);
     }

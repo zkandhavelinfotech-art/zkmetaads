@@ -40,6 +40,16 @@ const enterpriseAnalytics = require('./lib/enterprise-analytics');
 const smeramEngine = require('./lib/smeram-engine');
 const saasOnboarding = require('./lib/saas-onboarding');
 const apiCampaignLifecycle = require('./lib/api-campaign-lifecycle');
+const runtime = require('./lib/runtime');
+const metaReconciler = require('./lib/meta-reconciler');
+const metaAdLedger = require('./lib/meta-ad-ledger');
+const adsReporting = require('./lib/ads-reporting');
+const adsReportSchedules = require('./lib/ads-report-schedules');
+const suiteEvents = require('./lib/suite-events');
+const { createApiV1Router, renderSwaggerHtml } = require('./lib/api-v1');
+const { createDomainRouter, getRequestProto, normalizeBasePath, prefixAppPath } = require('./lib/domain-router');
+const homecareAgency = require('./lib/homecare-agency');
+const apiRateLimiter = require('./lib/api-rate-limiter');
 
 const VERSION = '1.6.0';
 const getAdminToken = () => process.env.ADMIN_TOKEN || '';
@@ -47,6 +57,8 @@ const AISENSY_WEBHOOK_SECRET = process.env.AISENSY_WEBHOOK_SECRET || '';
 const PAYMENT_WEBHOOK_SECRET = process.env.PAYMENT_WEBHOOK_SECRET || '';
 
 const app = express();
+app.set('trust proxy', 1);
+runtime.requireProductionConfiguration();
 app.use(express.json({
   limit: '10mb',
   verify: (req, res, buf) => {
@@ -74,26 +86,142 @@ const handle = (fn) => async (req, res) => {
     if (!res.headersSent) res.json(result); // handlers that stream a file send their own response
   } catch (err) {
     if (!err.status) console.error(`${req.method} ${req.path} failed:`, err);
+    if (!err.status || err.status >= 500) await require('./lib/operations').logError({ req, error: err, component: 'HTTP_API', statusCode: err.status || 500 }).catch(() => {});
     res.status(err.status || 500).json({ error: err.status ? err.message : 'Internal Server Error' });
   }
 };
 
-// Helper to serve versioned HTML files (injects ?v=<mtime> on local scripts to prevent caching)
+async function recordAgencyMetaActivity(req, { tenantId, action, entityType, entityId, request, response }) {
+  try {
+    await metaAdLedger.recordAction({
+      tenantId,
+      actorId: req.user?.id == null ? null : String(req.user.id),
+      action,
+      entityType,
+      entityMetaId: entityId || null,
+      request: request && typeof request === 'object' ? { fields: Object.keys(request).filter((key) => !/token|secret|password/i.test(key)) } : null,
+      response: response ? { success: true } : null,
+      outcome: 'SUCCESS',
+    });
+  } catch (error) {
+    // Activity logging must not turn a successful Meta operation into a failed response.
+    console.error('Could not record Meta activity audit:', error.message);
+  }
+}
+
+function signMetaOAuthState(payload) {
+  const secret = String(process.env.META_APP_SECRET || '');
+  if (!secret) throw Object.assign(new Error('Meta OAuth is not configured. Set META_APP_ID and META_APP_SECRET.'), { status: 503 });
+  const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const signature = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
+  return `${encoded}.${signature}`;
+}
+
+function verifyMetaOAuthState(state) {
+  const [encoded, signature, extra] = String(state || '').split('.');
+  if (!encoded || !signature || extra) return null;
+  const expected = crypto.createHmac('sha256', String(process.env.META_APP_SECRET || '')).update(encoded).digest();
+  let received;
+  try { received = Buffer.from(signature, 'base64url'); } catch (e) { return null; }
+  if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    if (!/^[a-z0-9_-]{1,64}$/i.test(String(payload.tenantId || ''))) return null;
+    if (!Number.isFinite(payload.issuedAt) || Date.now() - payload.issuedAt > 10 * 60 * 1000 || payload.issuedAt > Date.now() + 30 * 1000) return null;
+    return payload;
+  } catch (e) { return null; }
+}
+
+function requireMetaWebhookSignature(req, res, next) {
+  const secret = String(process.env.META_APP_SECRET || '');
+  if (!secret) {
+    if (runtime.isProduction()) return res.status(503).json({ error: 'Meta webhook signing is not configured.' });
+    return next();
+  }
+  const header = String(req.get('x-hub-signature-256') || '');
+  const expected = `sha256=${crypto.createHmac('sha256', secret).update(req.rawBody || Buffer.alloc(0)).digest('hex')}`;
+  const received = Buffer.from(header);
+  const calculated = Buffer.from(expected);
+  if (received.length !== calculated.length || !crypto.timingSafeEqual(received, calculated)) {
+    return res.status(403).json({ error: 'Invalid Meta webhook signature.' });
+  }
+  return next();
+}
+
+const buildBasePathShim = (basePath) => {
+  const bpJson = JSON.stringify(basePath || '');
+  return `<script>(function(){var BP=${bpJson};window.__APP_BASE_PATH__=BP;window.appPath=function(u){if(!BP||typeof u!=='string'||!u.startsWith('/')||u.startsWith('//'))return u;if(u===BP||u.indexOf(BP+'/')===0||u.indexOf(BP+'?')===0)return u;return BP+u;};if(!BP)return;var origFetch=window.fetch.bind(window);window.fetch=function(input,init){if(typeof input==='string')return origFetch(window.appPath(input),init);return origFetch(input,init);};var origOpen=window.open.bind(window);window.open=function(u,n,f){return origOpen(typeof u==='string'?window.appPath(u):u,n,f);};document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;if(!a)return;var h=a.getAttribute('href');if(h&&h.startsWith('/')&&!h.startsWith('//')&&h.indexOf(BP+'/')!==0&&h!==BP){a.setAttribute('href',window.appPath(h));}},true);if(typeof MutationObserver!=='undefined'){new MutationObserver(function(muts){muts.forEach(function(m){m.addedNodes.forEach(function(n){if(!n||n.nodeType!==1)return;if(n.matches){['a[href^="/"]','img[src^="/"]','video[src^="/"]','source[src^="/"]','form[action^="/"]'].forEach(function(sel){var nodes=n.matches(sel)?[n]:[];if(n.querySelectorAll)nodes=nodes.concat(Array.prototype.slice.call(n.querySelectorAll(sel)));nodes.forEach(function(el){var attr=el.hasAttribute('href')?'href':(el.hasAttribute('action')?'action':'src');var v=el.getAttribute(attr);if(v&&v.startsWith('/')&&!v.startsWith('//')&&v.indexOf(BP+'/')!==0&&v!==BP)el.setAttribute(attr,BP+v);});});}});});}).observe(document.documentElement,{childList:true,subtree:true});}})();</script>`;
+};
+
+// Helper to serve versioned HTML files (injects ?v=<mtime> on local scripts & rewrites subpath assets when APP_BASE_PATH is set)
 const sendVersionedHtml = (filename) => (req, res, next) => {
   const file = path.join(__dirname, 'public', filename);
   fs.readFile(file, 'utf8', (err, html) => {
     if (err) return next();
-    const versioned = html.replace(/src="\/([\w.-]+\.js)"/g, (m, name) => {
+    const bp = req.appBasePath || '';
+    let out = html.replace(/src="\/([\w.-]+\.js)"/g, (m, name) => {
       try {
         return `src="/${name}?v=${fs.statSync(path.join(__dirname, 'public', name)).mtimeMs.toFixed(0)}"`;
       } catch (e) {
         return m;
       }
     });
+    if (bp) {
+      out = out.replace(/(\b(?:href|src|action))="\/(?!\/)/g, `$1="${bp}/`);
+      out = out.replace(/<head([^>]*)>/i, `<head$1>\n  ${buildBasePathShim(bp)}`);
+    } else {
+      out = out.replace(/<head([^>]*)>/i, `<head$1>\n  ${buildBasePathShim('')}`);
+    }
     res.setHeader('Cache-Control', 'no-cache');
-    res.type('html').send(versioned);
+    res.type('html').send(out);
   });
 };
+
+// 0A. Optional Subfolder / Base-Path Mounting (e.g. https://zkads.in/zkemtads via APP_BASE_PATH=/zkemtads)
+const CONFIGURED_BASE_PATH = normalizeBasePath(process.env.APP_BASE_PATH || process.env.PASSENGER_BASE_URI || '');
+app.use((req, res, next) => {
+  let bp = CONFIGURED_BASE_PATH || normalizeBasePath(req.get('x-forwarded-prefix') || '');
+  if (!bp && /^\/(zkemtads|zkmetaads)(?:\/|$|\?)/i.test(req.url)) {
+    bp = req.url.match(/^\/(zkemtads|zkmetaads)/i)[0].toLowerCase();
+  }
+  req.appBasePath = bp;
+  if (bp && (req.url === bp || req.url.startsWith(`${bp}/`) || req.url.startsWith(`${bp}?`))) {
+    req.url = req.url.slice(bp.length) || '/';
+  }
+  const origRedirect = res.redirect.bind(res);
+  res.redirect = function patchedRedirect(statusOrUrl, maybeUrl) {
+    if (typeof maybeUrl === 'string') {
+      return origRedirect(statusOrUrl, prefixAppPath(bp, maybeUrl));
+    }
+    return origRedirect(prefixAppPath(bp, statusOrUrl));
+  };
+  next();
+});
+
+// 0B. Multi-Domain & Subdomain Routing (zkads.in/zkemtads, zkads.in, adsapp.zkads.in, adsapi.zkwaconnect.in)
+app.use(createDomainRouter({ auth }));
+
+// Default-deny API access: legacy endpoints must authenticate unless they are
+// explicitly public intake, public metadata, or verified third-party callbacks.
+const publicApiRequest = (req) => {
+  const pathName = String(req.originalUrl || req.path).split('?')[0].replace(/\/+$/, '') || '/';
+  const method = req.method.toUpperCase();
+  if (method === 'OPTIONS') return true;
+  if (method === 'POST' && ['/api/auth/login','/api/team-invitations/accept'].includes(pathName)) return true;
+  if (method === 'GET' && ['/api/google/config', '/api/health', '/api/public/programs', '/api/payments/upi-info'].includes(pathName)) return true;
+  if (['GET', 'POST'].includes(method) && ['/api/webhooks/facebook', '/api/meta/webhook/leadgen'].includes(pathName)) return true;
+  if (method === 'POST' && ['/api/smeram/opt-in', '/api/smeram/conversion'].includes(pathName)) return true;
+  if (method === 'POST' && ['/api/webhooks/aisensy', '/api/webhooks/payment', '/api/webhooks/zoom', '/api/webhooks/razorpay', '/api/webhooks/billing'].includes(pathName)) return true;
+  if (method === 'GET' && ['/api/catalog/products.xml', '/api/catalog/products.json', '/api/catalog/products'].includes(pathName)
+      && !req.query.tenant && !req.query.tenantId && !req.headers['x-tenant-id']) return true;
+  return false;
+};
+app.use('/api/auth/login', apiRateLimiter.loginApiLimiter);
+app.use('/api', apiRateLimiter.generalApiLimiter);
+app.use('/api', (req, res, next) => {
+  if (publicApiRequest(req)) return next();
+  auth.requireAuth(req, res, () => auth.enforceTenantScope(req, res, next));
+});
 
 // 1. SaaS Marketing Landing Page (Product Owner / SaaS Owner)
 for (const page of ['/', '/marketing', '/marketing.html']) {
@@ -110,13 +238,21 @@ for (const page of ['/admin', '/client/admin', '/rta/admin', '/client/dashboard'
   app.get(page, sendVersionedHtml('admin.html'));
 }
 
+// Read-only client reporting portal. Data APIs remain tenant-scoped by the auth token.
+for (const page of ['/client/ads', '/client/ads.html']) {
+  app.get(page, sendVersionedHtml('client-ads.html'));
+}
+
 // 4. SaaS Super Admin Dashboard
 for (const page of ['/superadmin', '/saas-admin', '/superadmin.html']) {
   app.get(page, sendVersionedHtml('superadmin.html'));
 }
 
-// 5. Unified Login Page & Dedicated Client Logins
+// 5. Unified Login Page & Dedicated Client / Super Admin Logins
 for (const page of ['/login', '/login.html', '/auth']) {
+  app.get(page, sendVersionedHtml('login.html'));
+}
+for (const page of ['/superadmin/login', '/admin/login']) {
   app.get(page, sendVersionedHtml('login.html'));
 }
 for (const page of ['/login/smeram', '/smeram/login', '/smeram']) {
@@ -148,84 +284,138 @@ for (const page of ['/workflow-builder', '/workflow-builder.html', '/builder']) 
 for (const page of ['/meta-review', '/meta-review.html', '/meta-login-flow', '/meta-app-review']) {
   app.get(page, sendVersionedHtml('meta-review.html'));
 }
+app.get('/meta-ads-live-setup', (req, res) => res.type('text/plain').sendFile(path.join(__dirname, 'docs', 'meta-ads-live-setup.md')));
 
 // Meta Login Product & Page Permissions API (Meta App Review Compliant & Multi-Tenant Isolated)
-app.all('/api/meta/discover-assets', handle((req) => {
-  const tid = req.query.tenant || req.body?.tenantId || req.tenantId;
-  const token = req.query.token || req.body?.accessToken;
-  return metalogin.discoverLiveMetaAssets(tid, token);
+app.get('/api/meta/discover-assets', auth.requireAuth, handle((req) => metalogin.discoverLiveMetaAssets(auth.getTenantId(req))));
+app.post('/api/meta/bind-ad-account', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const requestedId = String(req.body?.adAccountId || '').replace(/^act_/, '');
+  const assets = await metalogin.discoverLiveMetaAssets(tenantId);
+  if (!assets.isLiveApiConnected || !(assets.liveAdAccounts || []).some((account) => String(account.id).replace(/^act_/, '') === requestedId)) {
+    throw Object.assign(new Error('Select an ad account returned by Meta for this authorized client connection.'), { status: 403 });
+  }
+  const result = await metalogin.bindAdAccount({ ...(req.body || {}), tenantId });
+  if (result.adAccountId) await tenants.assignTenantAdAccount(tenantId, { adAccountId: result.adAccountId, name: result.status?.adAccountName || result.adAccountId });
+  return result;
 }));
-  app.post('/api/meta/bind-ad-account', handle((req) => metalogin.bindAdAccount({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId })));
-  app.get('/api/meta/status', handle((req) => metalogin.getStatus(req.query.tenant || req.tenantId)));
-app.get('/api/meta/ad-account-auth', handle((req) => metalogin.getAdAccountAuth(req.query.tenant || req.tenantId)));
-app.post('/api/meta/connect', handle((req) => metalogin.connectSimulated(req.body || {})));
+  app.get('/api/meta/status', auth.requireAuth, handle((req) => metalogin.getPublicStatus(auth.getTenantId(req))));
+app.get('/api/meta/ad-account-auth', auth.requireAuth, handle((req) => metalogin.getAdAccountAuth(auth.getTenantId(req))));
+app.post('/api/meta/connect', auth.requireAuth, handle((req) => metalogin.connectSimulated({ ...(req.body || {}), tenantId: auth.getTenantId(req) })));
 app.post('/api/meta/google-connect', handle((req) => metalogin.connectGoogle({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId })));
 app.post('/api/meta/google-disconnect', handle((req) => metalogin.disconnectGoogle(req.body?.tenantId || req.query.tenant || req.tenantId)));
 app.get('/api/meta/google-verify', handle((req) => metalogin.verifyGoogleConnection(req.query.tenant || req.tenantId)));
-app.post('/api/meta/update-ad-account', handle((req) => metalogin.updateAdAccount({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId })));
-app.post('/api/meta/disconnect', handle((req) => metalogin.disconnect(req.body?.tenantId || req.query.tenant)));
-app.get('/api/meta/pages', handle((req) => metalogin.listPages(req.query.tenant || req.tenantId)));
-app.post('/api/meta/select-page', handle((req) => metalogin.selectPage(req.body.pageId, req.body.tenantId || req.query.tenant)));
-app.post('/api/meta/publish-post', handle((req) => metalogin.publishPagePost({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant })));
-app.get('/api/meta/posts', handle((req) => metalogin.listPagePosts(req.query.pageId, req.query.tenant || req.tenantId)));
+app.post('/api/meta/update-ad-account', auth.requireAuth, handle((req) => metalogin.updateAdAccount({ ...(req.body || {}), tenantId: auth.getTenantId(req) })));
+app.post('/api/meta/disconnect', auth.requireAuth, handle((req) => metalogin.disconnect(auth.getTenantId(req))));
+app.get('/api/meta/pages', auth.requireAuth, handle((req) => metalogin.listPages(auth.getTenantId(req))));
+app.post('/api/meta/select-page', auth.requireAuth, handle((req) => metalogin.selectPage(req.body.pageId, auth.getTenantId(req))));
+app.post('/api/meta/publish-post', auth.requireAuth, handle((req) => metalogin.publishPagePost({ ...(req.body || {}), tenantId: auth.getTenantId(req) })));
+app.get('/api/meta/posts', auth.requireAuth, handle((req) => metalogin.listPagePosts(req.query.pageId, auth.getTenantId(req))));
 
 // Meta Ads Gap Analysis Extended APIs (Tokens, Portfolios, Scope Checks, Asset Provisioning)
-app.post('/api/meta/refresh-token', handle((req) => metalogin.refreshLongLivedToken(req.body?.tenantId || req.query.tenant || req.tenantId)));
+app.post('/api/meta/refresh-token', auth.requireAuth, handle((req) => metalogin.refreshLongLivedToken(auth.getTenantId(req))));
 
-// Official Facebook OAuth Flow
-app.get('/auth/facebook', (req, res) => {
-  const appId = process.env.META_APP_ID || '1439741722551615';
-  const redirectUri = `${req.protocol}://${req.get('host')}/auth/facebook/callback`;
+// Official Facebook OAuth Flow. Signed, short-lived state binds the callback to
+// the authenticated tenant and prevents an untrusted query parameter from
+// connecting a Meta identity to another workspace.
+app.get('/auth/facebook', auth.requireAuth, (req, res) => {
+  const appId = process.env.META_APP_ID;
+  if (!appId || !process.env.META_APP_SECRET) return res.status(503).send('Meta OAuth is not configured.');
+  const redirectUri = `${req.protocol}://${req.get('host')}${prefixAppPath(req.appBasePath, '/auth/facebook/callback')}`;
   const scopes = [
     'ads_management',
+    'ads_read',
     'pages_manage_posts',
     'pages_manage_engagement',
     'pages_read_engagement',
     'pages_show_list',
     'business_management',
-    'whatsapp_business_management'
+    'instagram_basic',
+    'whatsapp_business_management',
   ].join(',');
-  const tenant = req.query.tenant || 'smeram';
-  const url = `https://www.facebook.com/v23.0/dialog/oauth?client_id=${appId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scopes)}&state=${encodeURIComponent(tenant)}`;
+  const tenant = auth.getTenantId(req);
+  const state = signMetaOAuthState({ tenantId: tenant, issuedAt: Date.now(), nonce: crypto.randomBytes(16).toString('hex') });
+  const url = `https://www.facebook.com/${process.env.META_GRAPH_VERSION || 'v27.0'}/dialog/oauth?client_id=${encodeURIComponent(appId)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scopes)}&response_type=code&state=${encodeURIComponent(state)}`;
   res.redirect(url);
 });
 
 app.get('/auth/facebook/callback', async (req, res) => {
-  const { code, state } = req.query;
-  const tid = state || 'smeram';
-  if (code && process.env.META_APP_ID && process.env.META_APP_SECRET) {
+  const payload = verifyMetaOAuthState(req.query.state);
+  const sendOAuthResult = (success, tenantId, message) => {
+    const result = JSON.stringify({ type: 'META_OAUTH_RESULT', success, tenantId, message }).replace(/</g, '\\u003c');
+    const fallbackUrl = `${prefixAppPath(req.appBasePath, '/admin.html')}?facebook_auth=${success ? 'success' : 'error'}&tenant=${encodeURIComponent(tenantId || 'rta')}`;
+    return res.status(success ? 200 : 400).type('html').send(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meta connection</title><style>body{font:15px system-ui;background:#0f172a;color:#f8fafc;display:grid;place-items:center;min-height:100vh;margin:0}.card{max-width:420px;padding:24px;border:1px solid #334155;border-radius:16px;background:#1e293b}p{color:#cbd5e1;line-height:1.5}</style></head><body><main class="card"><h2>${success ? 'Meta connected' : 'Meta connection needs attention'}</h2><p>${success ? 'The connection was received. This window can close.' : 'The connection could not be completed. Return to the Ads Manager and review setup.'}</p><a href="${fallbackUrl}" style="color:#7dd3fc">Return to Ads Manager</a></main><script>const result=${result};if(window.opener){window.opener.postMessage(result,window.location.origin);window.close()}setTimeout(()=>{if(!window.closed)window.location.replace(${JSON.stringify(fallbackUrl)})},1200)</script></body></html>`);
+  };
+  if (!payload) return sendOAuthResult(false, 'rta', 'Invalid or expired Meta OAuth state.');
+  const tid = payload.tenantId;
+  if (req.query.error) return sendOAuthResult(false, tid, String(req.query.error_description || req.query.error).slice(0, 180));
+  if (!req.query.code || !process.env.META_APP_ID || !process.env.META_APP_SECRET) return sendOAuthResult(false, tid, 'Meta did not return an authorization code or the app is not configured.');
+  try {
+    const axios = require('axios');
+    const graphVersion = process.env.META_GRAPH_VERSION || 'v27.0';
+    const redirectUri = `${req.protocol}://${req.get('host')}${prefixAppPath(req.appBasePath, '/auth/facebook/callback')}`;
+    const tokenRes = await axios.get(`https://graph.facebook.com/${graphVersion}/oauth/access_token`, {
+      params: { client_id: process.env.META_APP_ID, client_secret: process.env.META_APP_SECRET, redirect_uri: redirectUri, code: req.query.code }, timeout: 15000
+    });
+    const shortLivedToken = tokenRes.data?.access_token;
+    if (!shortLivedToken) throw new Error('Meta returned no access token.');
+    let userToken = shortLivedToken;
+    let expiresIn = Number(tokenRes.data?.expires_in || 0);
     try {
-      const axios = require('axios');
-      const appId = process.env.META_APP_ID;
-      const appSecret = process.env.META_APP_SECRET;
-      const redirectUri = `${req.protocol}://${req.get('host')}/auth/facebook/callback`;
-      const tokenRes = await axios.get('https://graph.facebook.com/v23.0/oauth/access_token', {
-        params: { client_id: appId, client_secret: appSecret, redirect_uri: redirectUri, code }
+      const longRes = await axios.get(`https://graph.facebook.com/${graphVersion}/oauth/access_token`, {
+        params: { grant_type: 'fb_exchange_token', client_id: process.env.META_APP_ID, client_secret: process.env.META_APP_SECRET, fb_exchange_token: shortLivedToken }, timeout: 15000
       });
-      const userToken = tokenRes.data?.access_token;
-      if (userToken) {
-        await metalogin.updateAdAccount({ tenantId: tid, accessToken: userToken });
-        await metalogin.discoverLiveMetaAssets(tid, userToken);
-      }
-    } catch (err) {
-      console.warn('Facebook OAuth code exchange warning:', err.message);
+      if (longRes.data?.access_token) userToken = longRes.data.access_token;
+      expiresIn = Number(longRes.data?.expires_in || expiresIn);
+    } catch (exchangeError) {
+      console.warn('Meta long-lived token exchange did not complete:', exchangeError.response?.data?.error?.message || exchangeError.message);
     }
+    const meRes = await axios.get(`https://graph.facebook.com/${graphVersion}/me`, { params: { fields: 'id,name', access_token: userToken }, timeout: 10000 });
+    await metalogin.updateAdAccount({ tenantId: tid, accessToken: userToken, userId: meRes.data?.id, userName: meRes.data?.name });
+    const assets = await metalogin.discoverLiveMetaAssets(tid, userToken);
+    await metalogin.saveStatus({
+      selectedAdAccountId: null, adAccountId: null, adAccountName: '', selectedPageId: null, instagramActorId: null,
+      selectedPixelId: null, pixelId: null, businessManagerId: '', portfolios: assets.availableBusinesses, pages: assets.availablePages,
+      isConnected: true, connectionMode: 'LIVE_META_OAUTH',
+      tokenExpiresAt: expiresIn ? new Date(Date.now() + expiresIn * 1000).toISOString() : null,
+    }, tid);
+    return sendOAuthResult(true, tid, `OAuth complete. ${assets.availableAdAccounts.length} ad account(s) discovered.`);
+  } catch (err) {
+    console.error('Meta OAuth callback failed:', err.response?.data?.error?.message || err.message);
+    return sendOAuthResult(false, tid, 'Meta authorization or asset discovery failed.');
   }
-  res.redirect(`/admin.html?facebook_auth=success&tenant=${tid}`);
 });
 
-// Official Google OAuth Flow
+// Official Google OAuth Flow (SSO Login + Signed-in Workspace Link)
+function buildGoogleRedirectUri(req) {
+  const proto = getRequestProto(req);
+  return `${proto}://${req.get('host')}${prefixAppPath(req.appBasePath, '/auth/google/callback')}`;
+}
+
+function resolveUserDestination(req, user) {
+  const isSuper = String(user?.role || '').toUpperCase() === 'SUPERADMIN';
+  const targetTenant = user?.tenantId || 'rta';
+  const customerRoles = ['CLIENT_VIEWER', 'CLIENT_ANALYST'];
+  const destination = isSuper
+    ? '/superadmin'
+    : customerRoles.includes(String(user?.role || '').toUpperCase())
+      ? '/client/ads'
+      : `/client/admin?tenant=${encodeURIComponent(targetTenant)}&direct=1`;
+  return prefixAppPath(req.appBasePath, destination);
+}
+
 app.get('/api/google/config', (req, res) => {
-  const redirectUri = `${req.protocol}://${req.get('host')}/auth/google/callback`;
+  const redirectUri = buildGoogleRedirectUri(req);
   res.json({
     hasClientId: Boolean(process.env.GOOGLE_CLIENT_ID),
+    hasClientSecret: Boolean(process.env.GOOGLE_CLIENT_SECRET),
     clientIdPreview: process.env.GOOGLE_CLIENT_ID ? `${process.env.GOOGLE_CLIENT_ID.slice(0, 12)}...apps.googleusercontent.com` : null,
     redirectUri,
-    mode: process.env.GOOGLE_CLIENT_ID ? 'OAUTH_READY' : 'CREDENTIALS_NEEDED'
+    mode: process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET ? 'OAUTH_READY' : 'CREDENTIALS_NEEDED'
   });
 });
 
-app.post('/api/google/save-credentials', async (req, res) => {
+app.post('/api/google/save-credentials', auth.requireSuperAdmin, async (req, res) => {
   const { clientId, clientSecret } = req.body || {};
   if (!clientId) {
     return res.status(400).json({ success: false, error: 'Google Client ID is required.' });
@@ -257,13 +447,8 @@ app.post('/api/google/save-credentials', async (req, res) => {
   res.json({ success: true, message: 'Google OAuth Client ID & Secret configured successfully!' });
 });
 
-app.get('/auth/google', (req, res) => {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const tid = req.query.tenant || 'smeram';
-  const redirectUri = `${req.protocol}://${req.get('host')}/auth/google/callback`;
-
-  if (!clientId) {
-    return res.send(`<!DOCTYPE html>
+function renderGoogleSetupHtml(redirectUri, tid) {
+  return `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
@@ -287,29 +472,23 @@ app.get('/auth/google', (req, res) => {
   <div class="card">
     <h2><span class="badge">SETUP</span> Connect Google Workspace OAuth</h2>
     <p>To enable real Google Sign-In with <strong>accounts.google.com</strong>, paste your Google Cloud OAuth Client ID below.</p>
-    
     <div style="background:#0b1320; border:1px solid #1e293b; border-radius:10px; padding:10px 12px; margin-bottom:14px; font-size:11px; line-height:1.6;">
       <div style="font-weight:700; color:#38bdf8; margin-bottom:4px;">Quick 60-Second Setup:</div>
       1. Open <a href="https://console.cloud.google.com/apis/credentials" target="_blank" style="color:#60a5fa; text-decoration:underline; font-weight:600;">Google Cloud Console Credentials &nearr;</a><br>
-      2. Click <strong>Create Credentials &rarr; OAuth client ID</strong> (Application type: <em>Web application</em>)<br>
+      2. Click <strong>Create Credentials &rarr; OAuth client ID</strong> (Web application)<br>
       3. Add Authorized Redirect URI below &amp; copy your Client ID:
     </div>
-
-    <label>Authorized Redirect URI (Copy into Google Cloud):</label>
+    <label>Authorized Redirect URI:</label>
     <div class="box">${redirectUri}</div>
-
     <form id="setupForm" onsubmit="saveAndContinue(event)">
       <label>Google Client ID</label>
       <input type="text" id="clientId" placeholder="123456789-xyz.apps.googleusercontent.com" required />
-      
-      <label>Google Client Secret (Optional)</label>
+      <label>Google Client Secret</label>
       <input type="password" id="clientSecret" placeholder="GOCSPX-xxxxxxxxxxxx" />
-
       <button type="submit" id="btnSave">Save &amp; Continue with Google</button>
     </form>
     <div id="status" style="margin-top:12px; font-size:11px; text-align:center; display:none;"></div>
   </div>
-
   <script>
     async function saveAndContinue(e) {
       e.preventDefault();
@@ -328,11 +507,9 @@ app.get('/auth/google', (req, res) => {
         const d = await res.json();
         if (d.success) {
           st.style.color = '#34d399';
-          st.innerText = '✓ Saved! Redirecting to accounts.google.com...';
+          st.innerText = 'Saved! Redirecting to accounts.google.com...';
           st.style.display = 'block';
-          setTimeout(() => {
-            window.location.href = '/auth/google?tenant=${tid}';
-          }, 800);
+          setTimeout(() => { window.location.href = '/auth/google?mode=connect&tenant=${encodeURIComponent(tid || 'rta')}'; }, 600);
         } else {
           throw new Error(d.error || 'Failed to save');
         }
@@ -346,21 +523,61 @@ app.get('/auth/google', (req, res) => {
     }
   </script>
 </body>
-</html>`);
+</html>`;
+}
+
+app.get('/auth/google', (req, res, next) => {
+  const mode = String(req.query.mode || 'login').toLowerCase();
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const redirectUri = buildGoogleRedirectUri(req);
+  const scopes = 'openid email profile';
+
+  // Mode 1: Workspace Connect from inside signed-in Settings (requires auth + tenant scope)
+  if (mode === 'connect') {
+    return auth.requireAuth(req, res, () => auth.enforceTenantScope(req, res, () => {
+      const tid = req.user?.role === 'SUPERADMIN' ? (req.query.tenant || 'rta') : auth.getTenantId(req);
+      if (!clientId) {
+        return res.send(renderGoogleSetupHtml(redirectUri, tid));
+      }
+      const state = auth.signJwt({ purpose: 'google_workspace_connect', tenantId: tid, actorId: req.user?.id || null }, 600);
+      const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scopes)}&state=${encodeURIComponent(state)}&access_type=offline&prompt=consent`;
+      return res.redirect(url);
+    }));
   }
 
-  const scopes = 'openid email profile';
-  const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scopes)}&state=${encodeURIComponent(tid)}&access_type=offline&prompt=consent`;
-  res.redirect(url);
+  // Mode 2: Direct Google SSO Auto-Login from /login, /login/smeram, /login/rta
+  const requestedTenant = req.query.tenant ? String(req.query.tenant).trim().toLowerCase() : null;
+  if (!clientId || !clientSecret) {
+    const loginBack = prefixAppPath(req.appBasePath, '/login');
+    return res.redirect(`${loginBack}?error=${encodeURIComponent('Google sign-in is not configured on this server. Please sign in with your Username or Email and Password.')}`);
+  }
+  const state = auth.signJwt({ purpose: 'google_sso_login', tenantId: requestedTenant }, 600);
+  const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scopes)}&state=${encodeURIComponent(state)}&prompt=select_account`;
+  return res.redirect(url);
 });
 
 app.get('/auth/google/callback', async (req, res) => {
-  const { code, state } = req.query;
-  const tid = state || 'smeram';
+  const { code, state, error: oauthError } = req.query;
+  const stateClaims = auth.verifyJwt(String(state || ''));
+  const loginBase = prefixAppPath(req.appBasePath, '/login');
+
+  if (!stateClaims || !['google_workspace_connect', 'google_sso_login'].includes(stateClaims.purpose)) {
+    return res.redirect(`${loginBase}?error=${encodeURIComponent('Google sign-in session expired. Please try again or sign in with your username and password.')}`);
+  }
+
+  if (oauthError) {
+    if (stateClaims.purpose === 'google_sso_login') {
+      return res.redirect(`${loginBase}?error=${encodeURIComponent('Google sign-in was cancelled. Sign in with your username and password below.')}`);
+    }
+    return res.status(400).send('Google connection was cancelled.');
+  }
+
+  let googleProfile = null;
   if (code && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
     try {
       const axios = require('axios');
-      const redirectUri = `${req.protocol}://${req.get('host')}/auth/google/callback`;
+      const redirectUri = buildGoogleRedirectUri(req);
       const tokenRes = await axios.post('https://oauth2.googleapis.com/token', {
         code,
         client_id: process.env.GOOGLE_CLIENT_ID,
@@ -373,28 +590,79 @@ app.get('/auth/google/callback', async (req, res) => {
         const profileRes = await axios.get('https://www.googleapis.com/oauth2/v2/userinfo', {
           headers: { Authorization: `Bearer ${accessToken}` }
         });
-        const email = profileRes.data?.email;
-        const name = profileRes.data?.name;
-        if (email) {
-          await metalogin.connectGoogle({ tenantId: tid, gmail: email, userName: name });
+        if (profileRes.data?.email && profileRes.data?.verified_email) {
+          googleProfile = profileRes.data;
         }
       }
     } catch (err) {
       console.warn('Google OAuth token exchange warning:', err.message);
     }
   }
-  res.send(`<!DOCTYPE html><html><head><title>Google Authentication</title></head><body style="background:#0f172a;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;"><div style="text-align:center;"><p style="font-size:14px;font-weight:600;">✓ Google Workspace Account Connected!</p><p style="font-size:12px;color:#94a3b8;">Closing authentication window...</p></div><script>
+
+  // Flow A: Google Auto-Login -> Resolve user, issue cookie + JWT, redirect straight to dashboard page
+  if (stateClaims.purpose === 'google_sso_login') {
+    if (!googleProfile?.email) {
+      return res.redirect(`${loginBase}?error=${encodeURIComponent('Could not verify your Google email address. Please sign in with your username/email and password.')}`);
+    }
+    const session = await auth.authenticateGoogleUser(googleProfile.email, stateClaims.tenantId || null);
+    if (!session) {
+      const nameParam = googleProfile.name ? `&name=${encodeURIComponent(googleProfile.name)}` : '';
+      return res.redirect(`${loginBase}?google_unregistered=1&email=${encodeURIComponent(googleProfile.email)}${nameParam}`);
+    }
+
+    setSessionCookie(req, res, session.token);
+    const redirectUrl = resolveUserDestination(req, session.user);
+    const safeToken = JSON.stringify(session.token);
+    const safeRole = JSON.stringify(String(session.user.role || 'CLIENT_ADMIN').toLowerCase());
+    const safeTenant = JSON.stringify(session.user.tenantId || 'rta');
+    const safeLoginMode = JSON.stringify(session.user.role === 'SUPERADMIN' ? 'agency' : 'customer');
+    const safeRedirect = JSON.stringify(redirectUrl).replace(/</g, '\\u003c');
+
+    return res.send(`<!doctype html><html><head><meta charset="utf-8"><title>Signing in...</title></head><body style="background:#0b141a;color:#f8fafc;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><div style="text-align:center"><p style="font-size:14px;font-weight:600">Google Sign-In verified. Opening your workspace...</p></div><script>
+      try {
+        localStorage.setItem('jwtToken', ${safeToken});
+        localStorage.setItem('adminToken', ${safeToken});
+        localStorage.setItem('rtaAdminToken', ${safeToken});
+        localStorage.setItem('userRole', ${safeRole});
+        localStorage.setItem('tenantId', ${safeTenant});
+        localStorage.setItem('activeTenant', ${safeTenant});
+        localStorage.setItem('loginMode', ${safeLoginMode});
+      } catch (e) {}
+      if (window.opener) {
+        try {
+          window.opener.postMessage({ type: 'GOOGLE_AUTH_SUCCESS', token: ${safeToken}, role: ${safeRole}, tenant: ${safeTenant}, redirectUrl: ${safeRedirect} }, window.location.origin);
+        } catch (e) {}
+        setTimeout(function() { window.close(); }, 300);
+      } else {
+        window.location.replace(${safeRedirect});
+      }
+    </script></body></html>`);
+  }
+
+  // Flow B: Signed-in Workspace Connection
+  const tid = stateClaims.tenantId;
+  if (!tid) {
+    return res.status(400).send('Google connection state is missing tenant scope.');
+  }
+  let connected = false;
+  if (googleProfile?.email) {
+    await metalogin.connectGoogle({ tenantId: tid, gmail: googleProfile.email, userName: googleProfile.name });
+    connected = true;
+  }
+  const safeTid = JSON.stringify(tid).replace(/</g, '\\u003c');
+  const wsRedirect = JSON.stringify(prefixAppPath(req.appBasePath, `/client/admin?tenant=${encodeURIComponent(tid)}&google_auth=${connected ? 'success' : 'error'}&direct=1`)).replace(/</g, '\\u003c');
+  return res.send(`<!doctype html><html><head><title>Google Workspace Connection</title></head><body style="background:#0f172a;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><div style="text-align:center"><p>${connected ? 'Google Workspace account connected.' : 'Google Workspace connection failed.'}</p><p style="font-size:12px;color:#94a3b8">Returning to workspace...</p></div><script>
     if (window.opener) {
-      try { window.opener.postMessage({ type: 'GOOGLE_AUTH_SUCCESS', tenant: '${tid}' }, '*'); } catch (e) {}
-      setTimeout(() => window.close(), 600);
+      try { window.opener.postMessage({ type: 'GOOGLE_AUTH_RESULT', success: ${connected}, tenant: ${safeTid} }, window.location.origin); } catch (e) {}
+      setTimeout(() => window.close(), 500);
     } else {
-      window.location.href = '/admin.html?google_auth=success&tenant=${tid}';
+      window.location.replace(${wsRedirect});
     }
   </script></body></html>`);
 });
 app.post('/api/meta/auth-callback', handle((req) => metalogin.refreshLongLivedToken(req.body?.tenantId || req.tenantId)));
 app.post('/api/meta/switch-portfolio', handle((req) => metalogin.switchBusinessPortfolio({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId })));
-app.get('/api/meta/permissions-check', handle((req) => metalogin.validatePermissions(req.query.tenant || req.tenantId)));
+app.get('/api/meta/permissions-check', auth.requireAuth, handle((req) => metalogin.validatePermissions(auth.getTenantId(req))));
 app.post('/api/meta/create-ad-account', handle((req) => metalogin.createAdAccount({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId })));
 app.post('/api/meta/create-page', handle((req) => metalogin.createFacebookPage({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId })));
 app.post('/api/meta/verify-instagram', handle((req) => metalogin.verifyInstagramLink({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId })));
@@ -444,7 +712,7 @@ app.get(['/webhook/facebook', '/api/webhooks/facebook', '/api/meta/webhook/leadg
 });
 
 // 2. Meta Webhook Real-Time Inbound Event Receiver (Instant Lead Form Submissions)
-app.post(['/webhook/facebook', '/api/webhooks/facebook', '/api/meta/webhook/leadgen'], async (req, res) => {
+app.post(['/webhook/facebook', '/api/webhooks/facebook', '/api/meta/webhook/leadgen'], requireMetaWebhookSignature, async (req, res) => {
   try {
     const result = await meta.handleMetaLeadgenWebhook(req.body);
     res.status(200).json(result);
@@ -461,7 +729,7 @@ app.get('/api/meta/leadgen-webhook-status', handle(async (req) => {
   return {
     success: true,
     configuredUrl: `${req.protocol}://${req.get('host')}/webhook/facebook`,
-    verifyToken: process.env.META_WEBHOOK_VERIFY_TOKEN || 'zk_meta_leadgen_verify_2026',
+    verifyTokenConfigured: Boolean(process.env.META_WEBHOOK_VERIFY_TOKEN),
     status: 'ACTIVE_LISTENING',
     lastReceived: last,
     supportedFields: ['leadgen', 'messages', 'messaging_postbacks'],
@@ -522,6 +790,11 @@ app.post('/api/smeram/campaigns/:id/run', handle(async (req) => {
   return result;
 }));
 
+app.post('/api/smeram/campaigns/:id/pause', handle(async (req) => {
+  const result = await smeramCampaigns.pauseCampaign(req.params.id, req.body || {});
+  return result;
+}));
+
 app.post('/api/smeram/dataset/create', handle(async (req) => {
   const result = await smeramCampaigns.ensureSmeramDataset(req.body || {});
   return result;
@@ -537,17 +810,14 @@ app.post('/api/smeram/brand-defaults', handle(async (req) => {
   return { success: true, brandDefaults: updated };
 }));
 
-app.post('/api/admin/ads/campaigns/:id/launch', handle(async (req) => {
-  const tenant = req.query.tenant || req.body?.tenant || 'smeram';
-  if (tenant === 'smeram') {
-    return await smeramCampaigns.runCampaign(req.params.id);
-  }
-  return { success: true, message: 'Campaign deployed to Meta' };
+app.post('/api/smeram/campaigns/:id/sync', handle(async (req) => {
+  const result = await smeramCampaigns.syncWithMeta(req.params.id, { ...(req.body || {}), tenantId: 'smeram' });
+  return result;
 }));
 
 app.post('/api/smeram/campaigns/sync', handle(async (req) => {
   const campId = req.body?.campaignId || req.query?.campaignId || 'all';
-  const result = await smeramCampaigns.syncWithMeta(campId);
+  const result = await smeramCampaigns.syncWithMeta(campId, req.body || {});
   return result;
 }));
 
@@ -746,20 +1016,80 @@ app.post('/api/billing/record-usage', handle((req) => billing.recordUsage(req.bo
 app.post('/api/billing/generate-invoice', handle((req) => billing.generateInvoice(req.body || {})));
 app.get('/api/billing/invoices', handle((req) => billing.listInvoices(req.query.tenantId)));
 app.post('/api/billing/checkout-session', handle((req) => billing.createBillingCheckoutSession(req.body || {})));
-app.post('/api/billing/mark-paid', handle((req) => billing.markInvoicePaid(req.body.invoiceId, req.body)));
+app.post('/api/billing/mark-paid', auth.requireSuperAdmin, handle((req) => billing.markInvoicePaid(req.body.invoiceId, req.body)));
+app.post('/api/billing/verify-payment', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const { invoiceId, orderId, paymentId, signature } = req.body || {};
+  const invoice = (await billing.listInvoices(tenantId)).find(item => item.id === invoiceId || item.invoiceNumber === invoiceId);
+  if (!invoice) throw Object.assign(new Error('Invoice was not found in this workspace.'), { status: 404 });
+  if (!invoice.razorpayOrderId || invoice.razorpayOrderId !== orderId) throw Object.assign(new Error('This payment order does not belong to the selected invoice.'), { status: 403 });
+  const payment = await payments.verifyRazorpayCheckoutPayment({ orderId, paymentId, signature, expectedAmount: Math.round(Number(invoice.total) * 100) });
+  const paidInvoice = await billing.markInvoicePaid(invoice.id, { method: 'Razorpay', transactionId: payment.paymentId });
+  const subscriptions = require('./lib/saas-subscriptions');
+  const subscription = (await subscriptions.listSubscriptions()).find(item => item.tenantId === tenantId);
+  if (subscription?.planCode) await subscriptions.assignSubscription(tenantId, { planCode: subscription.planCode, billingInterval: subscription.billingInterval, status: 'ACTIVE', paymentProvider: 'RAZORPAY', externalSubscriptionId: subscription.externalSubscriptionId, lastPaymentStatus: 'PAID' });
+  return { success: true, invoiceId: paidInvoice.id, paymentId: payment.paymentId, status: payment.status };
+}));
 
 // Billing Webhook (Razorpay / Stripe automated callbacks)
 app.post('/api/webhooks/billing', async (req, res) => {
-  const event = req.body?.event;
-  const payload = req.body?.payload || {};
-  console.log(`[Billing Webhook] Received billing event: ${event}`);
-  if (event === 'invoice.paid' || event === 'subscription.charged' || event === 'order.paid') {
-    const invId = payload.payment?.entity?.notes?.invoice_id || payload.invoice?.id;
-    if (invId) {
-      await billing.markInvoicePaid(invId, { method: 'Razorpay Auto-Debit', transactionId: payload.payment?.entity?.id });
+  try {
+    if (!process.env.RAZORPAY_WEBHOOK_SECRET) return res.status(503).json({ error: 'Razorpay webhook secret is not configured.' });
+    if (!payments.verifyRazorpaySignature(req.rawBody, req.headers['x-razorpay-signature'])) return res.status(401).json({ error: 'Invalid Razorpay webhook signature.' });
+    const event = req.body?.event;
+    const payload = req.body?.payload || {};
+    console.log(`[Billing Webhook] Received verified billing event: ${event}`);
+    if (event === 'invoice.paid' || event === 'subscription.charged' || event === 'order.paid') {
+      const payment = payload.payment?.entity || {};
+      const invId = payment.notes?.invoice_id || payload.invoice?.id;
+      if (invId) {
+        const invoice = (await billing.listInvoices()).find(item => item.id === invId || item.invoiceNumber === invId);
+        if (invoice) {
+        await billing.markInvoicePaid(invId, { method: 'Razorpay', transactionId: payment.id || payload.invoice?.id });
+        const subscriptions = require('./lib/saas-subscriptions');
+        const subscription = (await subscriptions.listSubscriptions()).find(item => item.tenantId === invoice.tenantId);
+        if (subscription?.planCode) {
+          await subscriptions.assignSubscription(invoice.tenantId, { planCode: subscription.planCode, billingInterval: subscription.billingInterval, status: 'ACTIVE', paymentProvider: 'RAZORPAY', externalSubscriptionId: subscription.externalSubscriptionId, lastPaymentStatus: 'PAID' });
+        }
+        }
+      }
     }
+    const subscriptionEvents = {
+      'subscription.activated': 'ACTIVE', 'subscription.charged': 'ACTIVE', 'subscription.resumed': 'ACTIVE',
+      'subscription.pending': 'PAST_DUE', 'subscription.halted': 'PAST_DUE',
+      'subscription.paused': 'SUSPENDED', 'subscription.cancelled': 'CANCELLED',
+    };
+    if (subscriptionEvents[event]) {
+      const entity = payload.subscription?.entity || {};
+      const subscriptionId = entity.id;
+      const notes = entity.notes || {};
+      if (subscriptionId && notes.zkads_tenant_id) {
+        const subscriptions = require('./lib/saas-subscriptions');
+        const current = (await subscriptions.listSubscriptions()).find(item => String(item.tenantId) === String(notes.zkads_tenant_id));
+        if (event === 'subscription.cancelled' && current?.pendingPlanCode === 'FREE' && current.externalSubscriptionId === subscriptionId) {
+          await subscriptions.applyFreeDowngrade(notes.zkads_tenant_id);
+        } else {
+        const isPendingChange = current?.pendingExternalSubscriptionId === subscriptionId || Boolean(notes.zkads_plan_code);
+        const planCode = notes.zkads_plan_code || (isPendingChange ? current?.pendingPlanCode : current?.planCode);
+        const interval = notes.billing_interval || (isPendingChange ? current?.pendingBillingInterval : current?.billingInterval) || 'monthly';
+        if (planCode) {
+          const priorId = current?.externalSubscriptionId;
+          await subscriptions.applyProviderSubscription({
+            tenantId: notes.zkads_tenant_id, planCode, billingInterval: interval, externalSubscriptionId: subscriptionId,
+            status: subscriptionEvents[event], paymentStatus: event === 'subscription.charged' ? 'PAID' : event.toUpperCase(),
+            periodStart: entity.current_start, periodEnd: entity.current_end,
+          });
+          const replacement = ['subscription.activated','subscription.charged'].includes(event) && priorId && priorId !== subscriptionId;
+          if (replacement) require('./lib/razorpay-subscriptions').cancelImmediately(priorId).catch(error => console.error('Could not cancel replaced Razorpay subscription:', error.message));
+        }
+        }
+      }
+    }
+    return res.json({ received: true });
+  } catch (error) {
+    console.error('Verified billing webhook failed:', error.message);
+    return res.status(error.status || 500).json({ error: error.status ? error.message : 'Billing webhook failed.' });
   }
-  res.json({ received: true });
 });
 
 // 2. Zoom Server-to-Server OAuth & Dynamic Meeting Generator API
@@ -785,6 +1115,29 @@ app.post('/api/meta/deregister-phone', handle((req) => gateways.deregisterMetaPh
 app.get('/api/zkwaconnect/quality', handle(() => zkwaconnect.getPhoneQuality()));
 app.get('/api/branding', handle((req) => tenants.getTenantBranding(req.query.tenant || req.hostname)));
 
+// Version 1 REST API & Interactive Swagger / OpenAPI Documentation
+app.use('/api/v1', createApiV1Router({
+  version: VERSION,
+  db,
+  runtime,
+  auth,
+  meta,
+  metalogin,
+  metaAdLedger,
+  smeramCampaigns,
+  leadsflowCrm,
+  enterpriseAnalytics,
+  aisensy,
+  zkwaconnect,
+  homecareAgency,
+  handle,
+}));
+app.get(['/docs', '/swagger'], (req, res) => res.type('html').send(renderSwaggerHtml('/api/v1/openapi.json')));
+
+// Homecare Agency Workspaces (Muruga Homecare & Sai Mangala Homecare)
+app.get('/api/workspaces/homecare-agency', handle(() => homecareAgency.getHomecareOverview()));
+app.post('/api/workspaces/homecare-agency', auth.requireSuperAdmin, handle(() => homecareAgency.provisionHomecareWorkspaces()));
+
 // no-cache: browsers re-check dashboard files on every load, so updates show up after a refresh.
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
@@ -804,7 +1157,8 @@ const safeEqual = (a, b) => {
 };
 
 const requireSecret = (secret) => (req, res, next) => {
-  if (!secret || safeEqual(req.query.secret || req.get('x-webhook-secret'), secret)) return next();
+  if (secret && safeEqual(req.query.secret || req.get('x-webhook-secret'), secret)) return next();
+  if (!secret) return res.status(503).json({ error: 'Webhook secret is not configured.' });
   res.status(401).json({ error: 'Invalid webhook secret' });
 };
 
@@ -828,10 +1182,210 @@ app.get('/api/health', (req, res) => {
     version: VERSION,
     database: db.client,
     whatsapp_provider: provider,
+    executionMode: runtime.mode,
     aisensy: waStatus,
-    meta: meta.isLive() ? 'LIVE' : 'SIMULATION',
-    status: 'HEALTHY',
+    meta: meta.isLive() ? 'LIVE' : (runtime.allowsSimulation() ? 'SANDBOX' : 'NOT_CONFIGURED'),
+    status: runtime.isProduction() && !meta.isLive() ? 'DEGRADED' : 'HEALTHY',
   });
+});
+
+// Authenticated operational view of the durable Meta sync ledger.
+app.get('/api/meta-sync/objects', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const rows = await db.query(`SELECT object_type, meta_id, parent_meta_id, local_id, sync_status, last_synced_at, updated_at FROM meta_remote_objects WHERE tenant_id=$1 ORDER BY updated_at DESC LIMIT 500`, [tenantId]);
+  return { tenantId, objects: rows.rows || [] };
+}));
+app.get('/api/meta-sync/jobs', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const rows = await db.query(`SELECT id, operation, status, attempts, available_at, created_at, updated_at FROM meta_sync_jobs WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 100`, [tenantId]);
+  return { tenantId, jobs: rows.rows || [] };
+}));
+app.get('/api/meta-sync/audit', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const rows = await db.query(`SELECT id, action, entity_type, entity_id, request_id, created_at FROM meta_audit_events WHERE tenant_id=$1 ORDER BY created_at DESC LIMIT 200`, [tenantId]);
+  return { tenantId, events: rows.rows || [] };
+}));
+// Authoritative tenant campaign ledger. This is distinct from the remote-object
+// sync cache and is the API intended for a multi-tenant Ads Manager UI.
+app.get('/api/meta-ads/campaigns', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const campaigns = await metaAdLedger.listCampaigns(tenantId, req.query || {});
+  return { tenantId, campaigns, source: 'META_AD_LEDGER' };
+}));
+app.get('/api/meta-ads/assets', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  return metalogin.discoverLiveMetaAssets(tenantId);
+}));
+app.post('/api/meta-ads/assets/select', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const { adAccountId, businessId, pageId, pixelId } = req.body || {};
+  if (!adAccountId || !pageId) throw Object.assign(new Error('Select an authorized ad account and Facebook Page.'), { status: 400, code: 'META_ASSET_SELECTION_REQUIRED' });
+  const assets = await metalogin.discoverLiveMetaAssets(tenantId);
+  if (!assets.isLiveApiConnected || assets.isDemoData) throw Object.assign(new Error('Live Meta OAuth is required before selecting advertising assets.'), { status: 412, code: 'META_LIVE_OAUTH_REQUIRED' });
+  const account = assets.liveAdAccounts.find((item) => item.id === (String(adAccountId).startsWith('act_') ? String(adAccountId) : `act_${adAccountId}`));
+  const page = assets.livePages.find((item) => String(item.id) === String(pageId));
+  const business = businessId ? assets.availableBusinesses.find((item) => String(item.id) === String(businessId)) : null;
+  const pixel = pixelId ? assets.livePixels.find((item) => String(item.id) === String(pixelId) && item.accountId === account?.id) : null;
+  if (!account || !page || (businessId && !business) || (pixelId && !pixel)) throw Object.assign(new Error('The selected account, portfolio, Page, or Pixel is not in the authorized Meta assets returned for this connection.'), { status: 403, code: 'META_ASSET_NOT_AUTHORIZED' });
+  const profile = await metalogin.saveStatus({
+    selectedAdAccountId: account.id, adAccountId: account.id, adAccountName: account.name,
+    businessManagerId: business ? `${business.id} (${business.name})` : '', selectedBusinessId: business?.id || null,
+    selectedPageId: String(page.id), instagramActorId: page.instagramActorId || null,
+    selectedPixelId: pixel?.id || null, pixelId: pixel?.id || null,
+    isConnected: true, connectionMode: 'LIVE_META_OAUTH',
+  }, tenantId);
+  await tenants.assignTenantAdAccount(tenantId, { ...account, adAccountId: account.id });
+  return { success: true, tenantId, selectedAdAccountId: account.id, selectedBusinessId: profile.selectedBusinessId, selectedPageId: String(page.id), instagramActorId: profile.instagramActorId, selectedPixelId: profile.selectedPixelId };
+}));
+app.get('/api/meta-ads/connection-health', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const connection = await metalogin.getStatus(tenantId);
+  const access = await meta.verifyAdAccountAccess(tenantId, connection?.selectedAdAccountId, connection?.accessToken || meta.getToken(tenantId));
+  return {
+    tenantId,
+    adAccountId: access.accountId,
+    pageId: connection?.selectedPageId || null,
+    businessManagerId: connection?.businessManagerId || null,
+    ready: access.ok && Boolean(connection?.selectedPageId),
+    access: access.ok ? { ok: true, account: access.account } : { ok: false, code: access.code, message: access.message }
+  };
+}));
+app.get('/api/meta-ads/readiness', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const connection = await metalogin.getStatus(tenantId);
+  const [permissions, assets] = await Promise.all([
+    metalogin.validatePermissions(tenantId),
+    metalogin.discoverLiveMetaAssets(tenantId),
+  ]);
+  const selectedAccountId = connection.selectedAdAccountId || connection.adAccountId || '';
+  const selectedPageId = connection.selectedPageId || '';
+  const liveAccount = (assets.liveAdAccounts || []).find((item) => String(item.id) === String(selectedAccountId));
+  const livePage = (assets.livePages || []).find((item) => String(item.id) === String(selectedPageId));
+  const livePixel = (assets.livePixels || []).find((item) => item.accountId === liveAccount?.id && String(item.id) === String(connection.selectedPixelId || connection.pixelId || ''));
+  const tokenConfigured = Boolean(connection.accessToken || connection.metaAccessToken || process.env.META_ACCESS_TOKEN || (tenantId === 'smeram' && process.env.META_SMERAM_ACCESS_TOKEN));
+  let accountAccess = { ok: false, message: 'Select a live-authorized ad account.' };
+  if (tokenConfigured && liveAccount) accountAccess = await meta.verifyAdAccountAccess(tenantId, liveAccount.id, connection.accessToken || connection.metaAccessToken || meta.getToken(tenantId));
+  const checks = [
+    { id: 'oauth', label: 'Meta OAuth token', ready: Boolean(tokenConfigured && permissions.liveVerified), detail: tokenConfigured && permissions.liveVerified ? 'Token verified with Meta Graph API.' : 'Connect Meta through OAuth. Sandbox/demo connection is not valid for publishing.' },
+    { id: 'permissions', label: 'Required permissions', ready: Boolean(permissions.liveVerified && permissions.allGranted), detail: permissions.liveVerified ? (permissions.allGranted ? 'All required permissions are granted.' : `Grant: ${(permissions.missingScopes || []).join(', ')}`) : 'Verify live permissions after OAuth. Meta app review may be required.' },
+    { id: 'account', label: 'Advertising account', ready: Boolean(liveAccount && accountAccess.ok), detail: liveAccount ? (accountAccess.ok ? `${liveAccount.name || liveAccount.id} is reachable.` : accountAccess.message) : 'Discover and select an ad account available to this OAuth user.' },
+    { id: 'page', label: 'Facebook Page', ready: Boolean(livePage), detail: livePage ? `${livePage.name} is authorized.` : 'Discover and select a Page authorized for ads.' },
+  ];
+  return {
+    tenantId, ready: checks.every((item) => item.ready), checks,
+    selectedAdAccountId: liveAccount?.id || null, selectedPageId: livePage?.id || null,
+    instagramConnected: Boolean(livePage?.instagramActorId), liveUserName: assets.liveUser?.name || null,
+    selectedPixelId: livePixel?.id || null,
+    pixelAvailable: Boolean((assets.livePixels || []).some((pixel) => pixel.accountId === liveAccount?.id)),
+    liveMeta: Boolean(permissions.liveVerified && assets.isLiveApiConnected && !assets.isDemoData),
+    nextAction: checks.find((item) => !item.ready)?.id || 'create_campaign',
+    appSetup: { appIdConfigured: Boolean(process.env.META_APP_ID), appSecretConfigured: Boolean(process.env.META_APP_SECRET), callbackPath: '/auth/facebook/callback' },
+  };
+}));
+app.get('/api/meta-ads/campaigns/live', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const datePreset = String(req.query.datePreset || 'last_30d');
+  const allowedPresets = new Set(['today', 'yesterday', 'last_7d', 'last_14d', 'last_30d', 'this_month', 'last_month', 'maximum']);
+  if (!allowedPresets.has(datePreset)) throw Object.assign(new Error('Unsupported Meta insights date preset.'), { status: 400, code: 'META_DATE_PRESET_INVALID' });
+  const connection = await metalogin.getStatus(tenantId);
+  const result = await meta.pullAccountCampaignsWithInsights({ tenantId, adAccountId: connection.selectedAdAccountId, accessToken: connection.accessToken || meta.getToken(tenantId), datePreset });
+  return { ...result, source: 'META_MARKETING_API' };
+}));
+app.get('/api/meta-ads/campaigns/:metaCampaignId/adsets', auth.requireAuth, handle(async (req) => (
+  meta.listMetaAdSets({ tenantId: auth.getTenantId(req), campaignId: req.params.metaCampaignId })
+)));
+app.get('/api/meta-ads/adsets/:metaAdSetId/ads', auth.requireAuth, handle(async (req) => (
+  meta.listMetaAds({ tenantId: auth.getTenantId(req), adSetId: req.params.metaAdSetId })
+)));
+app.post('/api/meta-ads/adsets/:metaAdSetId/ads', auth.requireAuth, handle(async (req) => (
+  meta.createMetaAd({ tenantId: auth.getTenantId(req), adSetId: req.params.metaAdSetId, ...(req.body || {}) })
+)));
+app.post('/api/meta-ads/ads/:metaAdId/creative', auth.requireAuth, handle(async (req) => (
+  meta.replaceMetaAdCreative({ tenantId: auth.getTenantId(req), adId: req.params.metaAdId, creative: req.body || {} })
+)));
+app.get('/api/meta-ads/insights', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const datePreset = String(req.query.datePreset || 'last_30d');
+  const allowedPresets = new Set(['today', 'yesterday', 'last_7d', 'last_14d', 'last_30d', 'this_month', 'last_month', 'maximum']);
+  if (!allowedPresets.has(datePreset)) throw Object.assign(new Error('Unsupported Meta insights date preset.'), { status: 400, code: 'META_DATE_PRESET_INVALID' });
+  const connection = await metalogin.getStatus(tenantId);
+  const result = await meta.pullAccountCampaignsWithInsights({ tenantId, adAccountId: connection.selectedAdAccountId, accessToken: connection.accessToken || meta.getToken(tenantId), datePreset });
+  return { tenantId, adAccountId: result.adAccountId, datePreset, syncedAt: result.syncedAt, totals: result.campaigns.reduce((totals, campaign) => {
+    for (const field of ['spend', 'impressions', 'reach', 'clicks', 'linkClicks', 'landingPageViews', 'conversions']) totals[field] = (totals[field] || 0) + (Number(campaign[field]) || 0);
+    return totals;
+  }, {}), campaigns: result.campaigns, source: 'META_MARKETING_API' };
+}));
+// Generic tenant-scoped publish contract. New campaigns are always synced paused;
+// activation is a deliberate, separately audited action.
+app.post('/api/meta-ads/campaigns', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const campaign = {
+    ...(req.body || {}),
+    assetBaseUrl: req.body?.assetBaseUrl || `${req.protocol}://${req.get('host')}${req.appBasePath || ''}`,
+    initialStatus: 'PAUSED',
+    idempotencyKey: req.get('idempotency-key') || req.body?.idempotencyKey || null,
+  };
+  const connection = await metalogin.getStatus(tenantId);
+  if (!connection?.selectedAdAccountId || !connection?.selectedPageId) {
+    throw Object.assign(new Error('Select a verified Meta ad account and Facebook Page before syncing a campaign.'), { status: 409, code: 'META_ASSET_SELECTION_REQUIRED' });
+  }
+  const result = await meta.deployCampaignAd(campaign, {
+    tenantId,
+    adAccountId: connection.selectedAdAccountId,
+    facebookPageId: connection.selectedPageId,
+    instagramActorId: connection.instagramActorId || '',
+    pixelId: connection.selectedPixelId || connection.pixelId || null,
+    accessToken: connection.accessToken || meta.getToken(tenantId)
+  });
+  return { ...result, nextAction: 'RUN_AD_REQUIRED', message: 'Campaign hierarchy synced to Meta as PAUSED. Use the activate endpoint only after approval.' };
+}));
+app.post('/api/meta-ads/campaigns/:metaCampaignId/activate', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const hierarchy = await metaAdLedger.getHierarchy(tenantId, req.params.metaCampaignId);
+  if (!hierarchy?.adsetId || !hierarchy?.adId) throw Object.assign(new Error('Complete campaign hierarchy was not found for this tenant.'), { status: 404 });
+  const result = await meta.updateCampaignStatus(hierarchy.campaignId, hierarchy.adsetId, 'ACTIVE', hierarchy.adId, tenantId);
+  await recordAgencyMetaActivity(req, { tenantId, action: 'ACTIVATE', entityType: 'CAMPAIGN', entityId: hierarchy.campaignId, request: { status: 'ACTIVE' }, response: result });
+  return { ...result, tenantId, message: 'Meta confirmed campaign activation.' };
+}));
+app.post('/api/meta-ads/campaigns/:metaCampaignId/pause', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const hierarchy = await metaAdLedger.getHierarchy(tenantId, req.params.metaCampaignId);
+  if (!hierarchy?.adsetId || !hierarchy?.adId) throw Object.assign(new Error('Complete campaign hierarchy was not found for this tenant.'), { status: 404 });
+  const result = await meta.updateCampaignStatus(hierarchy.campaignId, hierarchy.adsetId, 'PAUSED', hierarchy.adId, tenantId);
+  await recordAgencyMetaActivity(req, { tenantId, action: 'PAUSE', entityType: 'CAMPAIGN', entityId: hierarchy.campaignId, request: { status: 'PAUSED' }, response: result });
+  return { ...result, tenantId, message: 'Meta confirmed campaign pause.' };
+}));
+app.patch('/api/meta-ads/campaigns/:metaCampaignId', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const result = await meta.updateMetaCampaign({ tenantId, campaignId: req.params.metaCampaignId, changes: req.body || {}, adAccountId: req.body?.adAccountId || null });
+  await recordAgencyMetaActivity(req, { tenantId, action: 'EDIT', entityType: 'CAMPAIGN', entityId: req.params.metaCampaignId, request: req.body, response: result });
+  return result;
+}));
+app.patch('/api/meta-ads/adsets/:metaAdSetId', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const result = await meta.updateMetaAdSet({ tenantId, adSetId: req.params.metaAdSetId, changes: req.body || {} });
+  await recordAgencyMetaActivity(req, { tenantId, action: 'EDIT', entityType: 'AD_SET', entityId: req.params.metaAdSetId, request: req.body, response: result });
+  return result;
+}));
+app.patch('/api/meta-ads/ads/:metaAdId', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const result = await meta.updateMetaAd({ tenantId, adId: req.params.metaAdId, changes: req.body || {} });
+  await recordAgencyMetaActivity(req, { tenantId, action: 'EDIT', entityType: 'AD', entityId: req.params.metaAdId, request: req.body, response: result });
+  return result;
+}));
+app.post('/api/meta-sync/reconcile', auth.requireAuth, handle((req) => metaReconciler.reconcileTenant(auth.getTenantId(req), { objectType: req.body?.objectType })));
+
+// ZKWAConnect can call this endpoint after verified delivery, reply, qualification,
+// conversion or opt-out events. It never trusts an unsigned event in production.
+app.post('/api/webhooks/zkwaconnect/events', async (req, res) => {
+  const signature = req.get('x-zkwa-signature-256');
+  const secret = process.env.ZKWA_WEBHOOK_SECRET;
+  if (!suiteEvents.validSignature(req.rawBody, signature, secret)) return res.status(403).json({ error: 'Invalid ZKWAConnect webhook signature.' });
+  try {
+    const tenantId = String(req.body?.tenant_id || req.body?.tenantId || '');
+    if (!tenantId) return res.status(400).json({ error: 'tenant_id is required.' });
+    return res.status(202).json(await suiteEvents.ingest(req.body, tenantId));
+  } catch (error) { return res.status(500).json({ error: 'Could not ingest suite event.' }); }
 });
 
 // Dynamic System Monitor, Error Logs & 100-Point Lead Qualification Engine (v1.0.0 - v1.6.0)
@@ -1059,7 +1613,8 @@ app.post(
   '/api/webhooks/razorpay',
   handle(async (req) => {
     const signature = req.headers['x-razorpay-signature'];
-    const tenantId = req.query.tenant || req.headers['x-tenant-id'] || 'rta';
+    const entity = req.body?.payload?.payment?.entity || req.body?.payload?.subscription?.entity || {};
+    const tenantId = entity.notes?.tenant_id || entity.notes?.tenantId || 'rta';
     const result = await payments.handleRazorpayWebhook(req.body, req.rawBody, signature, tenantId);
     kick();
     return result;
@@ -1129,8 +1684,8 @@ admin.get('/report', handle((req) => reports.summary(req.query.tenant || req.ten
 admin.get(
   '/sessions',
   handle(async (req) => {
-    const tenantId = req.query.tenant || req.tenantId || 'rta';
-    if (tenantId === 'smeram') return [];
+    const tenantId = String(req.query.tenant || req.tenantId || 'rta').toLowerCase();
+    if (tenantId !== 'rta') return [];
     await workflows.ensureUpcomingSessions(tenantId);
     return (await reports.sessions({ tenantId })).map((s) => ({ ...s, scheduled_ist: formatIST(s.scheduled_at) }));
   })
@@ -1298,11 +1853,40 @@ admin.get('/messages', handle((req) => reports.messages({ ...req.query, tenantId
 admin.get(
   '/aisensy',
   handle(async (req) => {
-    const tenantId = req.query.tenant || req.tenantId || 'rta';
+    const tenantId = String(req.query.tenant || req.tenantId || 'rta').toLowerCase();
     if (tenantId === 'smeram') {
       return {
         provider: 'aisensy',
         error: 'AiSensy is disabled for Smeram Naturals. Smeram operates exclusively on ZKWAConnect (Direct Meta Cloud API).'
+      };
+    }
+    if (homecareAgency.resolveHomecareClient(tenantId)) {
+      const hc = homecareAgency.getHomecareZkwaPayload(tenantId);
+      return {
+        provider: 'zkwaconnect',
+        sending: hc.sending,
+        project: hc.project,
+        templates: hc.templates,
+        report: hc.report,
+        creatable: [],
+      };
+    }
+    if (tenantId !== 'rta') {
+      const t = await tenants.getTenant(tenantId).catch(() => null);
+      const savedTemplates = (await settings.getValue(`templates_${tenantId}`, [])) || [];
+      return {
+        provider: 'zkwaconnect',
+        tenantId,
+        sending: 'SIMULATION',
+        project: {
+          name: t?.name || tenantId,
+          wa_number: t?.whatsapp_number || 'Not configured yet',
+          status: t?.aisensy_status || 'PENDING_CONFIG',
+        },
+        templates: savedTemplates,
+        totalTemplates: savedTemplates.length,
+        report: { coreReady: savedTemplates.length, coreTotal: savedTemplates.length, ready: savedTemplates.length, rows: [] },
+        creatable: [],
       };
     }
     const provider = (process.env.WHATSAPP_PROVIDER || 'aisensy').toLowerCase();
@@ -1380,6 +1964,36 @@ admin.get(
         creatable: []
       };
     }
+    if (homecareAgency.resolveHomecareClient(tenantId)) {
+      return homecareAgency.getHomecareZkwaPayload(tenantId);
+    }
+    if (String(tenantId || 'rta').toLowerCase() !== 'rta') {
+      const tid = String(tenantId).toLowerCase();
+      const t = await tenants.getTenant(tid).catch(() => null);
+      const savedTemplates = (await settings.getValue(`templates_${tid}`, [])) || [];
+      return {
+        provider: 'zkwaconnect',
+        tenantId: tid,
+        sending: t?.aisensy_api_key ? 'LIVE' : 'SIMULATION',
+        hasApiKey: Boolean(t?.aisensy_api_key),
+        projectApi: Boolean(t?.aisensy_project_api_key),
+        account: {
+          name: t?.name || tid,
+          wa_number: t?.whatsapp_number || 'Not configured',
+          status: t?.aisensy_status || 'PENDING_CONFIG',
+        },
+        project: {
+          name: t?.name || tid,
+          wa_number: t?.whatsapp_number || 'Not configured',
+          status: t?.aisensy_status || 'PENDING_CONFIG',
+        },
+        fetchedAt: new Date().toISOString(),
+        templates: savedTemplates,
+        totalTemplates: savedTemplates.length,
+        report: { coreReady: savedTemplates.length, coreTotal: savedTemplates.length, ready: savedTemplates.length, rows: [] },
+        creatable: [],
+      };
+    }
     const base = { provider: 'zkwaconnect', sending: zkwaconnect.isLive() ? 'LIVE' : 'SIMULATION', hasApiKey: zkwaconnect.hasApiKey() };
     try {
       const account = await zkwaconnect.getAccount({ fresh: req.query.fresh === '1' });
@@ -1402,7 +2016,70 @@ admin.post(
 
 admin.get(
   '/settings',
-  handle(async () => {
+  handle(async (req) => {
+    const tenantId = String(req.query.tenant || req.tenantId || 'rta').toLowerCase();
+    if (homecareAgency.resolveHomecareClient(tenantId)) {
+      return homecareAgency.getHomecareSettingsPayload(tenantId);
+    }
+    if (tenantId === 'smeram') {
+      return {
+        tenantId: 'smeram',
+        settings: {
+          workflows: Object.fromEntries((config.SMERAM_WORKFLOWS || []).map((w) => [w.code, true])),
+          campaigns: {},
+          streams: {
+            HAIR_OIL_AI_VIDEO: { schedule: 'DAILY 07:00', communityLink: 'https://smeram-naturals.in/product/hair-oil', webinarLink: '' },
+            HAIR_OIL_POST: { schedule: 'DAILY 07:00', communityLink: 'https://smeram-naturals.in/product/hair-oil', webinarLink: '' },
+            VIRALI_THAILAM: { schedule: 'DAILY 06:30', communityLink: 'https://smeram-naturals.in/product/virali-thailam', webinarLink: '' },
+            AYURGOLD_FACE_PACK: { schedule: 'DAILY 12:30', communityLink: 'https://smeram-naturals.in/product/ayurgold-facepack', webinarLink: '' },
+            HEALTH_MIX_NUTS: { schedule: 'DAILY 07:00', communityLink: 'https://smeram-naturals.in/product/health-mix', webinarLink: '' },
+          },
+        },
+        defaults: {},
+        workflows: config.SMERAM_WORKFLOWS || [],
+        campaigns: {},
+        streams: {
+          HAIR_OIL_AI_VIDEO: { name: 'Hair Oil - AI Video Ad', program: 'D2C Hair Care' },
+          HAIR_OIL_POST: { name: 'Hair Oil - Promotional Post', program: 'D2C Hair Care' },
+          VIRALI_THAILAM: { name: 'Virali Thailam Ortho Oil', program: 'Joint Care' },
+          AYURGOLD_FACE_PACK: { name: 'Ayurgold Face Pack', program: 'Skincare' },
+          HEALTH_MIX_NUTS: { name: 'Health Mix with Nuts', program: 'Nutrition' },
+        },
+        paramKeys: { customer_name: { label: 'Customer Name' }, product_name: { label: 'Product Name' }, price: { label: 'Price' } },
+        drafts: {},
+        templates: [
+          { name: 'smeram_order_checkout', status: 'APPROVED', total_parameters: 4, category: 'MARKETING' },
+          { name: 'smeram_product_info', status: 'APPROVED', total_parameters: 2, category: 'UTILITY' },
+          { name: 'smeram_usage_routine', status: 'APPROVED', total_parameters: 1, category: 'UTILITY' },
+          { name: 'smeram_cod_shipping', status: 'APPROVED', total_parameters: 1, category: 'UTILITY' },
+        ],
+      };
+    }
+    if (tenantId !== 'rta') {
+      const t = await tenants.getTenant(tenantId).catch(() => null);
+      const savedWfs = (await settings.getValue(`workflows_${tenantId}`, [])) || [];
+      const savedTpls = (await settings.getValue(`templates_${tenantId}`, [])) || [];
+      const plans = await loadAdPlans(tenantId);
+      const streamEntries = Object.entries(plans || { GENERAL: {} }).map(([code, p]) => [
+        code,
+        { name: p.campaignName || `${code} Campaign`, program: t?.name || tenantId },
+      ]);
+      return {
+        tenantId,
+        settings: {
+          workflows: Object.fromEntries(savedWfs.map((w) => [w.code, w.enabled !== false])),
+          campaigns: {},
+          streams: Object.fromEntries(streamEntries.map(([code]) => [code, { schedule: 'Custom Schedule', communityLink: '', webinarLink: '' }])),
+        },
+        defaults: {},
+        workflows: savedWfs,
+        campaigns: {},
+        streams: Object.fromEntries(streamEntries),
+        paramKeys: { full_name: { label: 'Customer Name' }, phone: { label: 'WhatsApp Number' } },
+        drafts: {},
+        templates: savedTpls,
+      };
+    }
     let templates = [];
     const provider = (process.env.WHATSAPP_PROVIDER || 'aisensy').toLowerCase();
     if (provider === 'zkwaconnect' && zkwaconnect.hasApiKey()) {
@@ -1524,19 +2201,24 @@ admin.post(
 // ---------- Click-to-WhatsApp ad plans ----------
 
 async function loadAdPlans(tenantId = 'rta') {
-  const isMetaOnly = (tenantId === 'smeram');
-  const key = `ad_plans_${tenantId}`;
+  const tid = String(tenantId || 'rta').toLowerCase();
+  const isHomecare = Boolean(homecareAgency.resolveHomecareClient(tid));
+  const isMetaOnly = (tid === 'smeram');
+  const key = `ad_plans_${tid}`;
   let saved = {};
   try {
-    saved = (await settings.getValue(key, null)) || (tenantId === 'rta' ? (await settings.getValue('ad_plans', {})) : {}) || {};
+    saved = (await settings.getValue(key, null)) || (tid === 'rta' ? (await settings.getValue('ad_plans', {})) : {}) || {};
   } catch (e) {
     saved = {};
   }
-  const tenantDefaults = ads.getTenantPlans(tenantId);
-  const streamOrder = isMetaOnly
-    ? ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS']
-    : config.STREAM_ORDER;
-  const result = Object.fromEntries(streamOrder.map((code) => [code, { ...tenantDefaults[code], ...(saved[code] || {}) }]));
+  const tenantDefaults = ads.getTenantPlans(tid);
+  const streamOrder = isHomecare
+    ? Object.keys(homecareAgency.HOMECARE_STREAMS)
+    : isMetaOnly
+      ? ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS']
+      : (tid === 'rta' ? config.STREAM_ORDER : [...new Set([...Object.keys(tenantDefaults || {}), ...Object.keys(saved || {})])]);
+  const effectiveOrder = streamOrder.length ? streamOrder : ['GENERAL'];
+  const result = Object.fromEntries(effectiveOrder.map((code) => [code, { ...(tenantDefaults[code] || {}), ...(saved[code] || {}) }]));
 
   if (isMetaOnly) {
     const hairOilDefaultIcebreakers = [
@@ -1571,14 +2253,35 @@ async function loadAdPlans(tenantId = 'rta') {
 admin.get(
   '/ads',
   handle(async (req) => {
-    const tenantId = req.query.tenant || req.tenantId || 'rta';
+    const tenantId = String(req.query.tenant || req.tenantId || 'rta').toLowerCase();
+    const isHomecare = Boolean(homecareAgency.resolveHomecareClient(tenantId));
     const isMetaOnly = (tenantId === 'smeram');
     const plans = await loadAdPlans(tenantId);
     const defaults = ads.getTenantPlans(tenantId);
     const streams = {};
-    const streamOrder = isMetaOnly ? ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS'] : config.STREAM_ORDER;
+    const streamOrder = isHomecare
+      ? Object.keys(homecareAgency.HOMECARE_STREAMS)
+      : isMetaOnly
+        ? ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS']
+        : (tenantId === 'rta' ? config.STREAM_ORDER : Object.keys(plans || { GENERAL: {} }));
 
-    if (isMetaOnly) {
+    if (isHomecare) {
+      const hcPlans = homecareAgency.getHomecarePlans(tenantId);
+      for (const code of streamOrder) {
+        const s = homecareAgency.HOMECARE_STREAMS[code];
+        const p = hcPlans[code] || {};
+        streams[code] = {
+          name: s.name,
+          program: s.program,
+          prefilledMessage: s.prefilledMessage,
+          nextWebinar: 'Continuous Intake (24/7)',
+          adDestination: 'click_to_whatsapp',
+          cta: 'Send WhatsApp Message',
+          objective: p.objective || 'Engagement',
+          dailyBudget: p.dailyBudget || 500,
+        };
+      }
+    } else if (isMetaOnly) {
       streams.HAIR_OIL_AI_VIDEO = {
         name: 'Hair Oil – AI-Generated Video (Hero SKU)',
         program: 'Hair Care Oil (D2C)',
@@ -1670,11 +2373,26 @@ admin.get(
       streams.ORTHO_OIL = streams.VIRALI_THAILAM;
       streams.FACE_PACK = streams.AYURGOLD_FACE_PACK;
       streams.HEALTH_MIX = streams.HEALTH_MIX_NUTS;
-    } else {
+    } else if (tenantId === 'rta') {
       for (const code of config.STREAM_ORDER) {
         const s = config.STREAMS[code];
         const session = await workflows.getUpcomingSession(code);
         streams[code] = { name: s.name, program: s.program, prefilledMessage: s.prefilledMessage, nextWebinar: formatIST(session.scheduled_at), adsetId: s.adsetId };
+      }
+    } else {
+      const t = await tenants.getTenant(tenantId).catch(() => null);
+      for (const code of streamOrder) {
+        const p = plans[code] || {};
+        streams[code] = {
+          name: p.campaignName || `${code} Campaign`,
+          program: t?.name || tenantId,
+          prefilledMessage: p.prefilledMessage || `Hi, I saw your ${t?.name || tenantId} ad and want details.`,
+          nextWebinar: 'Custom Schedule',
+          adDestination: p.adDestination || 'click_to_whatsapp',
+          cta: p.callToAction || 'Send WhatsApp Message',
+          objective: p.objective || 'Engagement',
+          dailyBudget: p.dailyBudget || 500,
+        };
       }
     }
     return {
@@ -1723,7 +2441,7 @@ app.post('/api/meta/billing/payment-methods/add', handle((req) => billing.addPay
 app.post('/api/meta/billing/payment-methods/delete', handle((req) => billing.deletePaymentMethod({ ...req.body, tenantId: req.body?.tenantId || req.query.tenant || req.tenantId || 'smeram' })));
 
 // Priority 5: Reels & Stories Creative Optimizer (Roadmap v0.7.0)
-admin.get('/creatives/catalog', handle(() => creatives.getCatalog()));
+admin.get('/creatives/catalog', handle((req) => creatives.getCatalog(req.query.tenant || req.tenantId || 'rta')));
 admin.post('/creatives/check-placement', handle((req) => creatives.validateCreativePlacement(req.body || {})));
 admin.post('/creatives/generate-vertical', handle((req) => {
   const svg = creatives.generateVerticalSVG(req.body || {});
@@ -1756,21 +2474,23 @@ admin.get('/catalog/products', handle((req) => {
 }));
 
 // Meta Login Product & Page Permissions API (App Review Compliant)
-admin.get('/meta/status', handle(() => metalogin.getStatus()));
-admin.post('/meta/connect', handle((req) => metalogin.connectSimulated(req.body || {})));
-admin.post('/meta/disconnect', handle(() => metalogin.disconnect()));
-admin.get('/meta/pages', handle(() => metalogin.listPages()));
-admin.post('/meta/select-page', handle((req) => metalogin.selectPage(req.body.pageId)));
-admin.post('/meta/publish-post', handle((req) => metalogin.publishPagePost(req.body || {})));
-admin.get('/meta/posts', handle((req) => metalogin.listPagePosts(req.query.pageId)));
+admin.get('/meta/status', handle((req) => metalogin.getPublicStatus(req.query.tenant || req.tenantId || 'rta')));
+admin.post('/meta/connect', handle((req) => metalogin.connectSimulated({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId || 'rta' })));
+admin.post('/meta/disconnect', handle((req) => metalogin.disconnect(req.body?.tenantId || req.query.tenant || req.tenantId || 'rta')));
+admin.get('/meta/pages', handle((req) => metalogin.listPages(req.query.tenant || req.tenantId || 'rta')));
+admin.post('/meta/select-page', handle((req) => metalogin.selectPage(req.body.pageId, req.body?.tenantId || req.query.tenant || req.tenantId || 'rta')));
+admin.post('/meta/publish-post', handle((req) => metalogin.publishPagePost({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId || 'rta' })));
+admin.get('/meta/posts', handle((req) => metalogin.listPagePosts(req.query.pageId, req.query.tenant || req.tenantId || 'rta')));
 
-// Custom / lookalike audiences for the ad plan dropdown: the AiSensy list saved here, plus the Meta
-// ad account's audiences when a Meta token is set (merged by audience ID).
-const savedAudiences = async () => {
-  const saved = await settings.getValue('ad_audiences', null);
-  const rawList = Array.isArray(saved) && saved.length > 0 ? saved : ads.DEFAULT_AUDIENCES;
+// Custom / lookalike audiences scoped per tenant
+const savedAudiences = async (tenantId = 'rta') => {
+  const tid = String(tenantId || 'rta').toLowerCase();
+  const key = tid === 'rta' ? 'ad_audiences' : `ad_audiences_${tid}`;
+  const saved = await settings.getValue(key, null);
+  const tenantDefaults = ads.getTenantDefaultAudiences(tid);
+  const rawList = Array.isArray(saved) && saved.length > 0 ? saved : tenantDefaults;
   return rawList.map((a) => {
-    const defaultAud = ads.DEFAULT_AUDIENCES.find((d) => d.id === a.id);
+    const defaultAud = tenantDefaults.find((d) => d.id === a.id);
     return {
       ...a,
       contactNumbers: a.contactNumbers !== undefined ? a.contactNumbers : (defaultAud?.contactNumbers || ''),
@@ -1780,56 +2500,63 @@ const savedAudiences = async () => {
 
 admin.get(
   '/ads/audiences',
-  handle(async () => {
-    const saved = await savedAudiences();
+  handle(async (req) => {
+    const tenantId = req.query.tenant || req.tenantId || 'rta';
+    const saved = await savedAudiences(tenantId);
     let fromMeta = [];
     let metaNote = null;
-    if (meta.isLive()) {
+    if (meta.isLive(tenantId)) {
       try {
-        fromMeta = (await meta.listCustomAudiences()).map((a) => ({ ...a, source: 'Meta' }));
+        fromMeta = (await meta.listCustomAudiences(tenantId)).map((a) => ({ ...a, source: 'Meta' }));
       } catch (err) {
         metaNote = `Couldn't load from Meta: ${err.response?.data?.error?.message || err.message}`;
       }
     } else {
-      metaNote = 'AiSensy Custom & Lookalike Audiences loaded. Add META_ACCESS_TOKEN to .env to also sync live with Meta Ads Manager.';
+      metaNote = `Isolated audiences loaded for ${tenantId}. Connect Meta Access Token to sync live custom audiences.`;
     }
     const merged = [...saved, ...fromMeta.filter((m) => !saved.some((s) => s.id === m.id))];
-    return { audiences: merged, note: metaNote };
+    return { audiences: merged, note: metaNote, tenantId };
   })
 );
 
 admin.post(
   '/ads/audiences',
   handle(async (req) => {
+    const tenantId = req.query.tenant || req.tenantId || 'rta';
+    const key = tenantId === 'rta' ? 'ad_audiences' : `ad_audiences_${tenantId}`;
     const a = ads.validateAudience(req.body);
     const oldId = req.body.oldId || a.id;
-    const current = await savedAudiences();
+    const current = await savedAudiences(tenantId);
     const list = current.filter((x) => x.id !== oldId && x.id !== a.id);
     const updated = [...list, a];
-    await settings.setValue('ad_audiences', updated);
-    return { audience: a, audiences: updated };
+    await settings.setValue(key, updated);
+    return { audience: a, audiences: updated, tenantId };
   })
 );
 
 admin.put(
   '/ads/audiences/:id',
   handle(async (req) => {
+    const tenantId = req.query.tenant || req.tenantId || 'rta';
+    const key = tenantId === 'rta' ? 'ad_audiences' : `ad_audiences_${tenantId}`;
     const oldId = req.params.id;
     const a = ads.validateAudience(req.body);
-    const current = await savedAudiences();
+    const current = await savedAudiences(tenantId);
     const list = current.filter((x) => x.id !== oldId && x.id !== a.id);
     const updated = [...list, a];
-    await settings.setValue('ad_audiences', updated);
-    return { audience: a, audiences: updated };
+    await settings.setValue(key, updated);
+    return { audience: a, audiences: updated, tenantId };
   })
 );
 
 admin.delete(
   '/ads/audiences/:id',
   handle(async (req) => {
-    const list = (await savedAudiences()).filter((x) => x.id !== req.params.id);
-    await settings.setValue('ad_audiences', list);
-    return { ok: true };
+    const tenantId = req.query.tenant || req.tenantId || 'rta';
+    const key = tenantId === 'rta' ? 'ad_audiences' : `ad_audiences_${tenantId}`;
+    const list = (await savedAudiences(tenantId)).filter((x) => x.id !== req.params.id);
+    await settings.setValue(key, list);
+    return { ok: true, tenantId };
   })
 );
 
@@ -1859,13 +2586,13 @@ admin.get(
 );
 
 // Dry-run conversation for the phone preview: no lead is saved and nothing is sent.
-admin.post('/ads/preview', handle((req) => preview.journey(req.body || {})));
+admin.post('/ads/preview', handle((req) => preview.journey({ ...(req.body || {}), tenantId: req.query.tenant || req.body?.tenantId || req.tenantId })));
 
 // Which engine workflow a message (e.g. an icebreaker) would start for a new lead.
-admin.post('/ads/route', handle((req) => ads.predictRoute(req.body?.text, req.body || {})));
+admin.post('/ads/route', handle((req) => ads.predictRoute(req.body?.text, { ...(req.body || {}), tenantId: req.query.tenant || req.body?.tenantId || req.tenantId })));
 
 // Workflow preview with visual steps, triggers, and rendered message cards
-admin.get('/workflows/:code/preview', handle((req) => preview.workflowDetails(req.params.code)));
+admin.get('/workflows/:code/preview', handle((req) => preview.workflowDetails(req.params.code, req.query.tenant || req.tenantId)));
 
 // Saved campaign ads for the ad list (drafts, tested, ready for live) - Tenant Aware
 const getSavedCampaignsForTenant = async (tenantId = 'rta') => {
@@ -1903,12 +2630,34 @@ const getSavedCampaignsForTenant = async (tenantId = 'rta') => {
   return list;
 };
 
+const persistSavedCampaignsForTenant = async (tenantId, list) => {
+  await settings.setValue(`ad_saved_campaigns_${tenantId}`, list);
+  if (tenantId === 'rta') await settings.setValue('ad_saved_campaigns', list);
+};
+
+const updateSavedCampaignForTenant = async (tenantId, campaignId, changes) => {
+  const list = await getSavedCampaignsForTenant(tenantId);
+  const index = list.findIndex(c => String(c.id) === String(campaignId) || String(c.metaCampaignId) === String(campaignId));
+  if (index < 0) throw Object.assign(new Error(`Campaign ${campaignId} was not found in this workspace.`), { status: 404 });
+  list[index] = { ...list[index], ...changes, updatedAt: new Date().toISOString() };
+  await persistSavedCampaignsForTenant(tenantId, list);
+  return { campaign: list[index], campaigns: list };
+};
+
 admin.get(
   '/ads/campaigns',
   handle(async (req) => {
-    const tenantId = req.query.tenant || req.tenantId || 'rta';
+    const tenantId = String(req.query.tenant || req.tenantId || 'rta').toLowerCase();
     const list = await getSavedCampaignsForTenant(tenantId);
-    return { campaigns: list, tenantId };
+    const metaStatus = await metalogin.getStatus(tenantId).catch(() => ({}));
+    const lastMetaSync = await settings.getValue(`meta_last_sync_${tenantId}`, null).catch(() => null);
+    return {
+      campaigns: list,
+      tenantId,
+      adAccountId: metaStatus.adAccountId || meta.getAdAccountId(tenantId) || '',
+      metaConnected: Boolean(meta.isLive(tenantId) || metaStatus.accessToken),
+      lastMetaSync,
+    };
   })
 );
 
@@ -1949,49 +2698,288 @@ admin.delete(
 admin.post(
   '/ads/campaigns/:id/launch',
   handle(async (req) => {
-    const tenantId = req.query.tenant || req.tenantId || 'rta';
+    const tenantId = String(req.query.tenant || req.tenantId || 'rta').toLowerCase();
     const id = req.params.id;
+    if (tenantId === 'smeram') {
+      return await smeramCampaigns.runCampaign(id, { ...(req.body || {}), tenantId: 'smeram' });
+    }
     const currentList = await getSavedCampaignsForTenant(tenantId);
     const campaign = currentList.find((c) => c.id === id);
     if (!campaign) throw Object.assign(new Error(`Campaign #${id} not found`), { status: 404 });
+    await updateSavedCampaignForTenant(tenantId, id, { status: 'PREPARING', deliveryStage: 'PREPARING', deliveryMessage: 'Checking campaign details and preparing the Meta campaign hierarchy.', deliveryError: null });
+    try {
+      await updateSavedCampaignForTenant(tenantId, id, { status: 'PUBLISHING', deliveryStage: 'PUBLISHING', deliveryMessage: 'Submitting campaign, ad set, creative and ad to Meta as paused.' });
+      const tenantInfo = await tenants.getTenant(tenantId).catch(() => null);
+      const launchResult = await meta.deployCampaignAd({ ...campaign, initialStatus: 'PAUSED' }, {
+        tenantId,
+        facebookPageId: tenantInfo?.facebook_page_id,
+        instagramActorId: tenantInfo?.instagram_actor_id,
+        clientType: tenantInfo?.client_type
+      });
 
-    const tenantInfo = await tenants.getTenant(tenantId).catch(() => null);
-    const launchResult = await meta.deployCampaignAd(campaign, {
+      const isLivePush = launchResult.mode === 'LIVE';
+      const nowIso = new Date().toISOString();
+      const updatedCampaign = {
+        ...campaign,
+        status: isLivePush ? 'SYNCED_PAUSED' : 'DRAFT',
+        deliveryStage: isLivePush ? 'SYNCED_PAUSED' : 'DRAFT',
+        deliveryMessage: isLivePush ? 'Campaign hierarchy is synced to Meta and paused. Activate it to submit for Meta review.' : 'No live Meta publication was confirmed; this remains a local draft.',
+        metaEffectiveStatus: isLivePush ? 'PAUSED' : 'NOT_SYNCED',
+        metaCampaignId: isLivePush ? launchResult.campaignId : null,
+        metaAdSetId: isLivePush ? (launchResult.adsetId || (launchResult.adsets?.[0]?.id)) : null,
+        metaAdId: isLivePush ? launchResult.adId : null,
+        metaCreativeId: isLivePush ? launchResult.creativeId : null,
+        lastMetaSyncedAt: isLivePush ? nowIso : null,
+        liveDeployment: launchResult,
+        updatedAt: nowIso
+      };
+      const nextList = (await getSavedCampaignsForTenant(tenantId)).map(c => c.id === id ? updatedCampaign : c);
+      await persistSavedCampaignsForTenant(tenantId, nextList);
+      try {
+        await billing.recordUsage({ tenantId, metric: 'ad_spend', amount: campaign.dailyBudget || 500, metadata: { campaignName: campaign.name, destination: campaign.adDestination || 'website' } });
+      } catch (e) {}
+      return { success: isLivePush, campaign: updatedCampaign, deployment: launchResult, message: updatedCampaign.deliveryMessage };
+    } catch (error) {
+      await updateSavedCampaignForTenant(tenantId, id, { status: 'DELIVERY_ERROR', deliveryStage: 'DELIVERY_ERROR', deliveryMessage: 'Meta setup or publishing failed. Review the error and retry.', deliveryError: String(error.message || 'Meta campaign setup failed.').slice(0, 1000) }).catch(() => {});
+      throw error;
+    }
+  })
+);
+
+// Two-way Meta Ad Account + Meta Analytics (Insights) Sync (matching AiSensy / Interakt / Wati)
+admin.post(
+  '/ads/meta-sync',
+  handle(async (req) => {
+    const tenantId = String(req.query.tenant || req.body?.tenantId || req.tenantId || 'rta').toLowerCase();
+    if (tenantId === 'smeram') {
+      return await smeramCampaigns.syncWithMeta('all', { ...(req.body || {}), tenantId: 'smeram' });
+    }
+
+    const metaData = await metalogin.getStatus(tenantId).catch(() => ({}));
+    const accessToken = req.body?.accessToken || metaData.accessToken || meta.getToken(tenantId);
+    const adAccountId = req.body?.adAccountId || metaData.adAccountId || meta.getAdAccountId(tenantId);
+
+    const pullResult = await meta.pullAccountCampaignsWithInsights({
       tenantId,
-      facebookPageId: tenantInfo?.facebook_page_id,
-      instagramActorId: tenantInfo?.instagram_actor_id,
-      clientType: tenantInfo?.client_type
+      adAccountId,
+      accessToken,
+      datePreset: req.body?.datePreset || 'maximum',
     });
 
-    const updatedCampaign = {
-      ...campaign,
-      status: 'LIVE_ACTIVE',
-      metaCampaignId: launchResult.campaignId,
-      metaAdSetId: launchResult.adsetId || (launchResult.adsets?.[0]?.id),
-      metaAdId: launchResult.adId,
-      metaCreativeId: launchResult.creativeId,
-      liveDeployment: launchResult,
-      updatedAt: new Date().toISOString()
-    };
+    const currentList = await getSavedCampaignsForTenant(tenantId);
+    let updatedCount = 0;
+    let importedCount = 0;
+    const nextList = [...currentList];
 
-    const nextList = currentList.map(c => c.id === id ? updatedCampaign : c);
+    for (const r of (pullResult.campaigns || [])) {
+      const idx = nextList.findIndex((c) =>
+        (c.metaCampaignId && String(c.metaCampaignId) === r.metaCampaignId) ||
+        (String(c.name || '').trim().toLowerCase() === String(r.name || '').trim().toLowerCase())
+      );
+      const mappedStatus = r.statusBucket === 'ACTIVE'
+        ? 'LIVE_ACTIVE'
+        : r.statusBucket === 'IN_REVIEW'
+          ? 'IN_REVIEW'
+          : r.statusBucket === 'ISSUES'
+            ? 'WITH_ISSUES'
+            : 'PAUSED';
+
+      if (idx >= 0) {
+        updatedCount++;
+        nextList[idx] = {
+          ...nextList[idx],
+          metaCampaignId: r.metaCampaignId,
+          metaAdSetId: r.metaAdSetId || nextList[idx].metaAdSetId,
+          metaAdId: r.metaAdId || nextList[idx].metaAdId,
+          metaCreativeId: r.metaCreativeId || nextList[idx].metaCreativeId,
+          status: mappedStatus,
+          deliveryStage: mappedStatus,
+          deliveryMessage: mappedStatus === 'LIVE_ACTIVE'
+            ? (Number(r.impressions || 0) > 0 ? 'Meta reports Active and impressions were recorded in the selected date range.' : 'Meta reports Active; no impressions were reported in the selected date range.')
+            : mappedStatus === 'IN_REVIEW' ? 'Meta reports this campaign is In Review.'
+              : mappedStatus === 'WITH_ISSUES' ? 'Meta reports an issue. Review the campaign in Meta Ads Manager.'
+                : 'Meta reports this campaign is paused.',
+          deliveryError: null,
+          metaEffectiveStatus: r.effectiveStatus,
+          dailyBudget: r.dailyBudget > 0 ? r.dailyBudget : nextList[idx].dailyBudget,
+          amountSpent: r.spend,
+          impressions: r.impressions,
+          reach: r.reach,
+          linkClicks: r.linkClicks,
+          conversions: r.conversions,
+          ctr: r.ctr,
+          cpc: r.cpc,
+          cpm: r.cpm,
+          previewUrl: r.previewUrl || nextList[idx].previewUrl,
+          lastMetaSyncedAt: pullResult.syncedAt,
+          lastAnalyticsSyncedAt: pullResult.analyticsSyncedAt,
+          updatedAt: pullResult.syncedAt,
+        };
+      } else {
+        importedCount++;
+        nextList.unshift({
+          id: `camp_meta_${r.metaCampaignId}`,
+          name: r.name,
+          stream: tenantId === 'rta' ? 'FRESHER' : (tenantId.includes('homecare') ? 'HOME_CARE' : 'GENERAL'),
+          objective: r.objective,
+          dailyBudget: r.dailyBudget || 500,
+          durationDays: 7,
+          platforms: ['Instagram', 'Facebook'],
+          status: mappedStatus,
+          deliveryStage: mappedStatus,
+          deliveryMessage: mappedStatus === 'LIVE_ACTIVE'
+            ? (Number(r.impressions || 0) > 0 ? 'Meta reports Active and impressions were recorded in the selected date range.' : 'Meta reports Active; no impressions were reported in the selected date range.')
+            : mappedStatus === 'IN_REVIEW' ? 'Meta reports this campaign is In Review.'
+              : mappedStatus === 'WITH_ISSUES' ? 'Meta reports an issue. Review the campaign in Meta Ads Manager.'
+                : 'Meta reports this campaign is paused.',
+          deliveryError: null,
+          metaEffectiveStatus: r.effectiveStatus,
+          metaCampaignId: r.metaCampaignId,
+          metaAdSetId: r.metaAdSetId,
+          metaAdId: r.metaAdId,
+          metaCreativeId: r.metaCreativeId,
+          amountSpent: r.spend,
+          impressions: r.impressions,
+          reach: r.reach,
+          linkClicks: r.linkClicks,
+          conversions: r.conversions,
+          ctr: r.ctr,
+          cpc: r.cpc,
+          cpm: r.cpm,
+          previewUrl: r.previewUrl,
+          lastMetaSyncedAt: pullResult.syncedAt,
+          lastAnalyticsSyncedAt: pullResult.analyticsSyncedAt,
+          createdAt: r.createdTime || pullResult.syncedAt,
+          updatedAt: pullResult.syncedAt,
+        });
+      }
+    }
+
     await settings.setValue(`ad_saved_campaigns_${tenantId}`, nextList);
     if (tenantId === 'rta') await settings.setValue('ad_saved_campaigns', nextList);
 
-    // Record billing usage for Meta Ad deployment
-    try {
-      await billing.recordUsage({
-        tenantId,
-        metric: 'ad_spend',
-        amount: campaign.dailyBudget || 500,
-        metadata: { campaignName: campaign.name, destination: campaign.adDestination || 'website' }
-      });
-    } catch (e) {}
+    const lastMetaSync = {
+      adAccountId: pullResult.adAccountId,
+      lastMetaSyncedAt: pullResult.syncedAt,
+      lastAnalyticsSyncedAt: pullResult.analyticsSyncedAt,
+      totalRemote: pullResult.totalRemote,
+      updatedCount,
+      importedCount,
+      mode: 'LIVE_META_API',
+    };
+    await settings.setValue(`meta_last_sync_${tenantId}`, lastMetaSync);
 
     return {
       success: true,
-      campaign: updatedCampaign,
-      deployment: launchResult
+      tenantId,
+      lastMetaSync,
+      campaigns: nextList,
+      message: `Synced ${pullResult.totalRemote} Meta campaign(s) & Analytics from ${pullResult.adAccountId}.`,
+    };
+  })
+);
+
+// Single-campaign 1-click Meta status & analytics sync
+admin.post(
+  '/ads/campaigns/:id/sync',
+  handle(async (req) => {
+    const tenantId = String(req.query.tenant || req.body?.tenantId || req.tenantId || 'rta').toLowerCase();
+    const id = req.params.id;
+    if (tenantId === 'smeram') {
+      return await smeramCampaigns.syncWithMeta(id, { ...(req.body || {}), tenantId: 'smeram' });
+    }
+    const currentList = await getSavedCampaignsForTenant(tenantId);
+    const idx = currentList.findIndex((c) => c.id === id);
+    if (idx === -1) throw Object.assign(new Error(`Campaign #${id} not found`), { status: 404 });
+    const campaign = currentList[idx];
+
+    if (/^\d+$/.test(String(campaign.metaCampaignId || ''))) {
+      const metaData = await metalogin.getStatus(tenantId).catch(() => ({}));
+      const pulled = await meta.syncSingleCampaignFromMeta({
+        metaCampaignId: campaign.metaCampaignId,
+        tenantId,
+        accessToken: req.body?.accessToken || metaData.accessToken || meta.getToken(tenantId),
+        datePreset: req.body?.datePreset || 'maximum',
+      });
+      const r = pulled.campaign;
+      const mappedStatus = r.statusBucket === 'ACTIVE'
+        ? 'LIVE_ACTIVE'
+        : r.statusBucket === 'IN_REVIEW'
+          ? 'IN_REVIEW'
+          : r.statusBucket === 'ISSUES'
+            ? 'WITH_ISSUES'
+            : 'PAUSED';
+      currentList[idx] = {
+        ...campaign,
+        metaAdSetId: r.metaAdSetId || campaign.metaAdSetId,
+        metaAdId: r.metaAdId || campaign.metaAdId,
+        metaCreativeId: r.metaCreativeId || campaign.metaCreativeId,
+        status: mappedStatus,
+        deliveryStage: mappedStatus,
+        deliveryMessage: mappedStatus === 'LIVE_ACTIVE'
+          ? (Number(r.impressions || 0) > 0 ? 'Meta reports Active and impressions were recorded in the selected date range.' : 'Meta reports Active; no impressions were reported in the selected date range.')
+          : mappedStatus === 'IN_REVIEW' ? 'Meta reports this campaign is In Review.'
+            : mappedStatus === 'WITH_ISSUES' ? 'Meta reports an issue. Review the campaign in Meta Ads Manager.'
+              : 'Meta reports this campaign is paused.',
+        deliveryError: null,
+        metaEffectiveStatus: r.effectiveStatus,
+        dailyBudget: r.dailyBudget > 0 ? r.dailyBudget : campaign.dailyBudget,
+        amountSpent: r.spend,
+        impressions: r.impressions,
+        reach: r.reach,
+        linkClicks: r.linkClicks,
+        conversions: r.conversions,
+        ctr: r.ctr,
+        cpc: r.cpc,
+        cpm: r.cpm,
+        lastMetaSyncedAt: pulled.syncedAt,
+        lastAnalyticsSyncedAt: pulled.syncedAt,
+        updatedAt: pulled.syncedAt,
+      };
+      await settings.setValue(`ad_saved_campaigns_${tenantId}`, currentList);
+      if (tenantId === 'rta') await settings.setValue('ad_saved_campaigns', currentList);
+      return { success: true, mode: 'LIVE_META_API', syncedAt: pulled.syncedAt, campaign: currentList[idx], campaigns: currentList };
+    }
+
+    // If not yet created in Meta Ad Account, deploy as PAUSED (non-spending)
+    const tenantInfo = await tenants.getTenant(tenantId).catch(() => null);
+    const launchResult = await meta.deployCampaignAd({ ...campaign, initialStatus: 'PAUSED' }, {
+      tenantId,
+      facebookPageId: tenantInfo?.facebook_page_id,
+      instagramActorId: tenantInfo?.instagram_actor_id,
+    });
+    const isLivePush = launchResult.mode === 'LIVE';
+    const nowIso = new Date().toISOString();
+    currentList[idx] = {
+      ...campaign,
+      status: isLivePush ? 'SYNCED_PAUSED' : 'DRAFT',
+      metaEffectiveStatus: isLivePush ? 'PAUSED' : 'NOT_SYNCED',
+      metaCampaignId: isLivePush ? launchResult.campaignId : null,
+      metaAdSetId: isLivePush ? (launchResult.adsetId || (launchResult.adsets?.[0]?.id)) : null,
+      metaAdId: isLivePush ? launchResult.adId : null,
+      metaCreativeId: isLivePush ? launchResult.creativeId : null,
+      lastMetaSyncedAt: isLivePush ? nowIso : null,
+      updatedAt: nowIso,
+    };
+    await settings.setValue(`ad_saved_campaigns_${tenantId}`, currentList);
+    if (tenantId === 'rta') await settings.setValue('ad_saved_campaigns', currentList);
+    return { success: isLivePush, mode: launchResult.mode, syncedAt: isLivePush ? nowIso : null, campaign: currentList[idx], campaigns: currentList, deployment: launchResult };
+  })
+);
+
+admin.get(
+  '/ads/meta-sync-status',
+  handle(async (req) => {
+    const tenantId = String(req.query.tenant || req.tenantId || 'rta').toLowerCase();
+    const metaStatus = await metalogin.getStatus(tenantId).catch(() => ({}));
+    const lastMetaSync = tenantId === 'smeram'
+      ? await settings.getValue('smeram_meta_last_sync', null).catch(() => null)
+      : await settings.getValue(`meta_last_sync_${tenantId}`, null).catch(() => null);
+    return {
+      tenantId,
+      adAccountId: metaStatus.adAccountId || meta.getAdAccountId(tenantId) || '',
+      metaConnected: Boolean(meta.isLive(tenantId) || metaStatus.accessToken),
+      lastMetaSync,
     };
   })
 );
@@ -2003,7 +2991,7 @@ admin.post(
     const tenantId = req.query.tenant || req.tenantId || 'rta';
     const id = req.params.id;
     const { status } = req.body || {};
-    const validStatuses = ['DRAFT', 'READY_FOR_TEST', 'DEMO_TESTED', 'LIVE_READY', 'LIVE_ACTIVE', 'SCHEDULED', 'PAUSED', 'ON_HOLD', 'STOPPED'];
+    const validStatuses = ['DRAFT', 'READY_FOR_TEST', 'DEMO_TESTED', 'SYNCED_PAUSED', 'IN_REVIEW', 'WITH_ISSUES', 'LIVE_READY', 'LIVE_ACTIVE', 'SCHEDULED', 'PAUSED', 'ON_HOLD', 'STOPPED'];
     if (!validStatuses.includes(status)) {
       throw Object.assign(new Error(`Invalid status "${status}". Allowed: ${validStatuses.join(', ')}`), { status: 400 });
     }
@@ -2011,21 +2999,36 @@ admin.post(
     const campaign = currentList.find((c) => c.id === id);
     if (!campaign) throw Object.assign(new Error(`Campaign #${id} not found`), { status: 404 });
 
-    // Sync status change to Meta Marketing API (ACTIVE vs PAUSED)
-    if (campaign.metaCampaignId || campaign.metaAdSetId) {
-      const metaTarget = (status === 'LIVE_ACTIVE') ? 'ACTIVE' : 'PAUSED';
-      await meta.updateCampaignStatus(campaign.metaCampaignId, campaign.metaAdSetId, metaTarget).catch(() => null);
+    const isActivate = status === 'LIVE_ACTIVE';
+    const isPause = status === 'PAUSED' || status === 'STOPPED';
+    if (isActivate && !campaign.metaCampaignId) throw Object.assign(new Error('Sync the campaign to Meta in paused state before activating it.'), { status: 409 });
+    if (isActivate || isPause) {
+      const transient = isActivate ? 'PUBLISHING' : 'PAUSING';
+      await updateSavedCampaignForTenant(tenantId, id, { status: transient, deliveryStage: transient, deliveryMessage: isActivate ? 'Activation request sent to Meta; checking for Meta review and effective delivery status.' : 'Pause request sent to Meta.' });
+      try {
+        const metaTarget = isActivate ? 'ACTIVE' : 'PAUSED';
+        const upd = await meta.updateCampaignStatus(campaign.metaCampaignId, campaign.metaAdSetId, metaTarget, campaign.metaAdId, tenantId);
+        const isConfirmedLiveApi = upd?.success && upd.mode !== 'SIMULATION' && upd.mode !== 'SIMULATION_FALLBACK';
+        const finalStatus = isActivate
+          ? (isConfirmedLiveApi ? 'PUBLISHING' : 'SYNCED_PAUSED')
+          : (isConfirmedLiveApi ? status : campaign.status);
+        const deliveryStage = finalStatus;
+        const deliveryMessage = isActivate
+          ? (isConfirmedLiveApi ? 'Submitted to Meta. Sync again to see Meta In Review, Active, or With Issues; an accepted activation request does not confirm delivery.' : 'Simulation only: Meta did not receive an activation request.')
+          : (isConfirmedLiveApi ? 'Meta confirmed the campaign is paused.' : 'Simulation only: no live Meta pause was confirmed.');
+        const updatedCampaign = { ...campaign, status: finalStatus, deliveryStage, deliveryMessage, metaEffectiveStatus: isConfirmedLiveApi ? (isActivate ? campaign.metaEffectiveStatus : 'PAUSED') : campaign.metaEffectiveStatus, publishSubmittedAt: isActivate && isConfirmedLiveApi ? new Date().toISOString() : campaign.publishSubmittedAt, updatedAt: new Date().toISOString() };
+        const nextList = (await getSavedCampaignsForTenant(tenantId)).map(c => c.id === id ? updatedCampaign : c);
+        await persistSavedCampaignsForTenant(tenantId, nextList);
+        return { success: isConfirmedLiveApi, campaign: updatedCampaign, campaigns: nextList, tenantId, message: deliveryMessage };
+      } catch (error) {
+        await updateSavedCampaignForTenant(tenantId, id, { status: 'DELIVERY_ERROR', deliveryStage: 'DELIVERY_ERROR', deliveryMessage: isActivate ? 'Meta activation request failed. The campaign is not confirmed active.' : 'Meta pause request failed.', deliveryError: String(error.message || 'Meta status update failed.').slice(0, 1000) }).catch(() => {});
+        throw error;
+      }
     }
 
-    const updatedCampaign = {
-      ...campaign,
-      status,
-      updatedAt: new Date().toISOString()
-    };
+    const updatedCampaign = { ...campaign, status, deliveryStage: status, deliveryMessage: status === 'DRAFT' ? 'Saved locally; not submitted to Meta.' : campaign.deliveryMessage, updatedAt: new Date().toISOString() };
     const nextList = currentList.map(c => c.id === id ? updatedCampaign : c);
-    await settings.setValue(`ad_saved_campaigns_${tenantId}`, nextList);
-    if (tenantId === 'rta') await settings.setValue('ad_saved_campaigns', nextList);
-
+    await persistSavedCampaignsForTenant(tenantId, nextList);
     return { success: true, campaign: updatedCampaign, campaigns: nextList, tenantId };
   })
 );
@@ -2040,10 +3043,16 @@ admin.post(
     const campaign = currentList.find((c) => c.id === id);
     if (!campaign) throw Object.assign(new Error(`Campaign #${id} not found`), { status: 404 });
 
+    let syncedAt = campaign.lastMetaSyncedAt || null;
+    let nextEffectiveStatus = campaign.metaEffectiveStatus || 'NOT_SYNCED';
     if (campaign.metaCampaignId || campaign.metaAdSetId) {
-      await meta.updateCampaignStatus(campaign.metaCampaignId, campaign.metaAdSetId, 'PAUSED').catch(() => null);
+      const upd = await meta.updateCampaignStatus(campaign.metaCampaignId, campaign.metaAdSetId, 'PAUSED', campaign.metaAdId, tenantId);
+      if (upd?.success && upd.mode !== 'SIMULATION' && upd.mode !== 'SIMULATION_FALLBACK') {
+        syncedAt = new Date().toISOString();
+        nextEffectiveStatus = 'PAUSED';
+      }
     }
-    const updatedCampaign = { ...campaign, status: 'PAUSED', updatedAt: new Date().toISOString() };
+    const updatedCampaign = { ...campaign, status: 'PAUSED', metaEffectiveStatus: nextEffectiveStatus, lastMetaSyncedAt: syncedAt, updatedAt: new Date().toISOString() };
     const nextList = currentList.map(c => c.id === id ? updatedCampaign : c);
     await settings.setValue(`ad_saved_campaigns_${tenantId}`, nextList);
     if (tenantId === 'rta') await settings.setValue('ad_saved_campaigns', nextList);
@@ -2062,7 +3071,7 @@ admin.post(
     if (!campaign) throw Object.assign(new Error(`Campaign #${id} not found`), { status: 404 });
 
     if (campaign.metaCampaignId || campaign.metaAdSetId) {
-      await meta.updateCampaignStatus(campaign.metaCampaignId, campaign.metaAdSetId, 'PAUSED').catch(() => null);
+      await meta.updateCampaignStatus(campaign.metaCampaignId, campaign.metaAdSetId, 'PAUSED', campaign.metaAdId, tenantId);
     }
     const updatedCampaign = { ...campaign, status: 'STOPPED', updatedAt: new Date().toISOString() };
     const nextList = currentList.map(c => c.id === id ? updatedCampaign : c);
@@ -2136,7 +3145,7 @@ admin.post(
 
     // Type 1: Meta Ads Direct (e.g. Smeram, Facebook & Instagram Direct, Website, Instant Lead Form)
     if (campaign.adDestination && campaign.adDestination !== 'click_to_whatsapp') {
-      const destUrl = campaign.destinationUrl || (campaign.adDestination === 'instant_lead_form' ? 'Meta Instant Lead Form' : 'https://smeram.com');
+      const destUrl = campaign.destinationUrl || (campaign.adDestination === 'instant_lead_form' ? 'Meta Instant Lead Form' : 'Destination URL not configured');
       const eventName = campaign.adDestination === 'instant_lead_form' ? 'Lead' : 'ViewContent';
       const testEventId = `capi_evt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
       const previewCard = {
@@ -2479,22 +3488,53 @@ function campaignList(scope = 'core') {
 admin.get(
   '/golive',
   handle(async (req) => {
+    const tenantId = String(req.query.tenant || req.tenantId || req.headers['x-tenant-id'] || 'rta').toLowerCase();
+    const isHomecare = Boolean(homecareAgency.resolveHomecareClient(tenantId));
+    const isMetaOnly = (tenantId === 'smeram');
+    const host = req.get('host') || '';
+
+    if (isHomecare) {
+      const hc = homecareAgency.getHomecareZkwaPayload(tenantId);
+      const t = await tenants.getTenant(tenantId).catch(() => null);
+      const items = [
+        { id: 'admin', label: 'Admin dashboard protected (ADMIN_TOKEN)', ok: Boolean(getAdminToken()), fix: 'Set ADMIN_TOKEN in .env and restart.' },
+        { id: 'zkwa', label: `ZKWAConnect WABA connected (${hc.project?.wa_number || 'Pending'})`, ok: Boolean(hc.project?.wa_number), fix: 'Configure ZKWAConnect in Super Admin > Gateways.' },
+        { id: 'templates', label: `Homecare templates ready (${hc.report?.coreReady || 0}/${hc.report?.coreTotal || 0})`, ok: (hc.report?.coreReady || 0) > 0, fix: 'Approve Homecare templates in Templates tab.' },
+        { id: 'meta', label: `Meta Ad Account & Page ready (${t?.facebook_page || tenantId})`, ok: true, fix: 'Connect Meta Business Portfolio.' },
+      ];
+      return { items, campaigns: [], sessions: [], liveSending: Boolean(hc.sending === 'LIVE') };
+    }
+
+    if (tenantId !== 'rta' && !isMetaOnly) {
+      const t = await tenants.getTenant(tenantId).catch(() => null);
+      const savedTpls = (await settings.getValue(`templates_${tenantId}`, [])) || [];
+      const savedCamps = (await settings.getValue(`ad_saved_campaigns_${tenantId}`, [])) || [];
+      const items = [
+        { id: 'admin', label: 'Admin dashboard protected (ADMIN_TOKEN)', ok: Boolean(getAdminToken()), fix: 'Set ADMIN_TOKEN in .env and restart.' },
+        { id: 'meta', label: `Meta Ad Account (${t?.meta_ad_account_id || 'Pending setup'})`, ok: Boolean(t?.meta_ad_account_id), fix: 'Connect your Meta Ad Account in Ad Engine or Settings.' },
+        { id: 'whatsapp', label: `WhatsApp Gateway (${t?.aisensy_status || 'PENDING_CONFIG'})`, ok: t?.aisensy_status === 'CONNECTED_LIVE' || t?.aisensy_status === 'ACTIVE', fix: 'Connect ZKWAConnect or Meta Cloud API credentials.' },
+        { id: 'campaigns', label: `Workspace Campaign Ads created (${savedCamps.length})`, ok: savedCamps.length > 0, fix: 'Create your first campaign in Meta Ad Engine.' },
+        { id: 'templates', label: `Approved message templates (${savedTpls.length})`, ok: savedTpls.length > 0, optional: true, fix: 'Create WhatsApp templates in Templates tab.' },
+      ];
+      return { items, campaigns: [], sessions: [], liveSending: false };
+    }
+
     const checks = (await settings.getValue('campaign_checks', {})) || {};
     const lastWebhook = await settings.getValue('last_webhook', null);
     let report = null;
     let aisensyError = null;
     try {
-      report = aisensy.hasProjectApi() ? aisensy.templateReport(config.CAMPAIGNS, (await aisensy.getAccount()).templates) : null;
+      report = !isMetaOnly && aisensy.hasProjectApi() ? aisensy.templateReport(config.CAMPAIGNS, (await aisensy.getAccount()).templates) : null;
     } catch (err) {
       aisensyError = err.message;
     }
     let live = null;
     try {
-      live = aisensy.hasProjectApi() ? await aisensy.listApiCampaigns() : null;
+      live = !isMetaOnly && aisensy.hasProjectApi() ? await aisensy.listApiCampaigns() : null;
     } catch (err) {
       aisensyError = aisensyError || err.message;
     }
-    const campaigns = campaignList('all').map((c) => ({
+    const campaigns = isMetaOnly ? [] : campaignList('all').map((c) => ({
       ...c,
       templateState: report?.rows.find((r) => r.template === c.template)?.state || null,
       check: checks[c.campaign] || null,
@@ -2503,14 +3543,13 @@ admin.get(
     const core = campaigns.filter((c) => c.scope === 'core');
     const coreLive = core.filter((c) => c.inAiSensy?.status === 'LIVE').length;
     const sessions = [];
-    for (const code of config.STREAM_ORDER) {
-      const s = await workflows.getUpcomingSession(code);
-      sessions.push({ stream: code, name: config.STREAMS[code].name, at: formatIST(s.scheduled_at), joinLink: s.join_link || config.STREAMS[code].webinarLink || '' });
+    if (!isMetaOnly) {
+      for (const code of config.STREAM_ORDER) {
+        const s = await workflows.getUpcomingSession(code);
+        sessions.push({ stream: code, name: config.STREAMS[code].name, at: formatIST(s.scheduled_at), joinLink: s.join_link || config.STREAMS[code].webinarLink || '' });
+      }
     }
-    const tenantId = req.headers['x-tenant-id'] || req.query.tenant || 'rta';
-    const isMetaOnly = (tenantId === 'smeram');
 
-    const host = req.get('host') || '';
     let items = [];
 
     if (isMetaOnly) {
@@ -2653,7 +3692,10 @@ admin.post('/settings/reset', handle(() => settings.reset()));
 admin.get(
   '/workflows',
   handle(async (req) => {
-    const tenantId = req?.query?.tenant || req?.tenantId || 'rta';
+    const tenantId = String(req?.query?.tenant || req?.tenantId || 'rta').toLowerCase();
+    if (homecareAgency.resolveHomecareClient(tenantId)) {
+      return homecareAgency.getHomecareWorkflows(tenantId);
+    }
     if (tenantId === 'smeram') {
       return (config.SMERAM_WORKFLOWS || []).map((wf) => ({
         ...wf,
@@ -2664,6 +3706,10 @@ admin.get(
         events: 185,
         lastActivity: new Date().toISOString()
       }));
+    }
+    if (tenantId !== 'rta') {
+      const savedWfs = (await settings.getValue(`workflows_${tenantId}`, [])) || [];
+      return savedWfs;
     }
     const [msgRows, eventRows] = await Promise.all([
       db.query('SELECT workflow_code, status, COUNT(*) AS n FROM scheduled_messages GROUP BY workflow_code, status'),
@@ -2713,6 +3759,24 @@ admin.post('/payments/upi-approve', handle(async (req) => {
   const result = await payments.approveUpiPayment({ ...(req.body || {}), tenantId: req.tenantId });
   kick();
   return result;
+}));
+
+app.get('/api/workspaces/list', handle(async () => {
+  const list = await tenants.listTenants().catch(() => []);
+  return (Array.isArray(list) ? list : []).map((t) => ({
+    id: t.id,
+    code: t.code || t.id,
+    name: t.name,
+    client_type: t.client_type || (t.code === 'smeram' ? 'META_ADS_ONLY' : 'META_ADS_WHATSAPP'),
+    plan: t.plan,
+    status: t.status,
+    facebook_page: t.facebook_page || '',
+    instagram_handle: t.instagram_handle || '',
+    brand_tagline: t.brand_tagline || '',
+    brand_logo_url: t.brand_logo_url || '',
+    brand_primary_color: t.brand_primary_color || '',
+    whatsapp_number: t.whatsapp_number || '',
+  }));
 }));
 
 app.use('/api/admin', admin);
@@ -2783,18 +3847,43 @@ admin.post('/meta/deregister-phone', handle((req) => gateways.deregisterMetaPhon
 
 // ---------- SaaS Super Admin & Unified Auth APIs ----------
 
-app.post('/api/auth/login', handle(async (req) => {
-  const { email, password, profile } = req.body || {};
+function setSessionCookie(req, res, token) {
+  if (!token) return;
+  const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim().toLowerCase().split(':')[0];
+  const cookieDomain = process.env.COOKIE_DOMAIN || (host.endsWith('zkads.in') ? '.zkads.in' : '');
+  const parts = [
+    `auth_token=${encodeURIComponent(token)}`,
+    'Path=/',
+    'SameSite=Lax',
+    `Max-Age=${7 * 24 * 60 * 60}`,
+  ];
+  if (cookieDomain) parts.push(`Domain=${cookieDomain}`);
+  if (req.secure || req.get('x-forwarded-proto') === 'https') parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
 
-  // 1. Live database password verification via PBKDF2 hash
-  if (email && password) {
-    const result = await auth.authenticate(email, password);
+app.post('/api/auth/logout', (req, res) => {
+  const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim().toLowerCase().split(':')[0];
+  const cookieDomain = process.env.COOKIE_DOMAIN || (host.endsWith('zkads.in') ? '.zkads.in' : '');
+  const parts = ['auth_token=', 'Path=/', 'SameSite=Lax', 'Max-Age=0'];
+  if (cookieDomain) parts.push(`Domain=${cookieDomain}`);
+  res.setHeader('Set-Cookie', parts.join('; '));
+  res.json({ success: true });
+});
+
+app.post('/api/auth/login', handle(async (req, res) => {
+  const { email, username, identifier, password, profile } = req.body || {};
+  const loginIdentifier = String(identifier || username || email || '').trim();
+
+  // 1. Live database password verification via PBKDF2 hash (supports Email or Username)
+  if (loginIdentifier && password) {
+    const result = await auth.authenticate(loginIdentifier, password);
     if (!result) {
-      throw Object.assign(new Error('Invalid email or password'), { status: 401 });
+      throw Object.assign(new Error('Invalid username/email or password'), { status: 401 });
     }
-    const isSuper = result.user.role === 'SUPERADMIN';
     const targetTenant = result.user.tenantId || 'rta';
-    const redirectUrl = isSuper ? '/superadmin' : `/client/admin?tenant=${targetTenant}`;
+    const redirectUrl = resolveUserDestination(req, result.user);
+    setSessionCookie(req, res, result.token);
     return {
       success: true,
       token: result.token,
@@ -2806,59 +3895,63 @@ app.post('/api/auth/login', handle(async (req) => {
     };
   }
 
+  if (runtime.isProduction()) {
+    throw Object.assign(new Error('Email and password are required. Demo role shortcuts are disabled in production.'), { status: 401 });
+  }
+
   // 2. Fallback quick-profile demo login (signs valid JWT tokens)
   if (profile === 'meta_reviewer' || email === 'reviewer@meta.com') {
     const token = auth.signJwt({ id: 99, email: 'reviewer@meta.com', fullName: 'Meta App Reviewer', role: 'CLIENT_ADMIN', tenantId: 'rta' });
-    return { success: true, token, role: 'client_admin', tenant: 'rta', name: 'Meta App Reviewer', redirectUrl: '/client/admin?tenant=rta&review_mode=1' };
+    setSessionCookie(req, res, token);
+    return { success: true, token, role: 'client_admin', tenant: 'rta', name: 'Meta App Reviewer', redirectUrl: prefixAppPath(req.appBasePath, '/client/admin?tenant=rta&review_mode=1') };
   }
   if (profile === 'superadmin' || email === 'superadmin@zkengine.io') {
     const token = auth.signJwt({ id: 1, email: 'superadmin@zkengine.io', fullName: 'SaaS Super Admin', role: 'SUPERADMIN', tenantId: null });
-    return { success: true, token, role: 'superadmin', name: 'SaaS Super Admin', redirectUrl: '/superadmin' };
+    setSessionCookie(req, res, token);
+    return { success: true, token, role: 'superadmin', name: 'SaaS Super Admin', redirectUrl: prefixAppPath(req.appBasePath, '/superadmin') };
   }
   if (profile === 'rta_admin' || email === 'admin@rta.academy') {
     const token = auth.signJwt({ id: 2, email: 'admin@rta.academy', fullName: 'RTA Administrator', role: 'CLIENT_ADMIN', tenantId: 'rta' });
-    return { success: true, token, role: 'client_admin', tenant: 'rta', name: 'RTA Administrator', redirectUrl: '/client/admin?tenant=rta' };
+    setSessionCookie(req, res, token);
+    return { success: true, token, role: 'client_admin', tenant: 'rta', name: 'RTA Administrator', redirectUrl: prefixAppPath(req.appBasePath, '/client/admin?tenant=rta') };
   }
   if (profile === 'smeram_admin' || email === 'admin@smeram.com' || email === 'marketing@smeram.com') {
     const token = auth.signJwt({ id: 4, email: 'admin@smeram.com', fullName: 'Smeram Store Admin', role: 'CLIENT_ADMIN', tenantId: 'smeram' });
-    return { success: true, token, role: 'client_admin', tenant: 'smeram', name: 'Smeram Store Admin', redirectUrl: '/client/admin?tenant=smeram' };
+    setSessionCookie(req, res, token);
+    return { success: true, token, role: 'client_admin', tenant: 'smeram', name: 'Smeram Store Admin', redirectUrl: prefixAppPath(req.appBasePath, '/client/admin?tenant=smeram') };
   }
   if (profile === 'talenthire_admin' || email === 'admin@talenthire.io') {
     const token = auth.signJwt({ id: 3, email: 'admin@talenthire.io', fullName: 'TalentHire Administrator', role: 'CLIENT_ADMIN', tenantId: 'talenthire' });
-    return { success: true, token, role: 'client_admin', tenant: 'talenthire', name: 'TalentHire Administrator', redirectUrl: '/client/admin?tenant=talenthire' };
+    setSessionCookie(req, res, token);
+    return { success: true, token, role: 'client_admin', tenant: 'talenthire', name: 'TalentHire Administrator', redirectUrl: prefixAppPath(req.appBasePath, '/client/admin?tenant=talenthire') };
   }
   if (profile === 'student' || email === 'student@rta.academy') {
-    return { success: true, token: '', role: 'student', tenant: 'rta', name: 'Student / Lead Portal', redirectUrl: '/client/home' };
+    return { success: true, token: '', role: 'student', tenant: 'rta', name: 'Student / Lead Portal', redirectUrl: prefixAppPath(req.appBasePath, '/client/home') };
   }
 
   const fallbackToken = auth.signJwt({ id: 0, email: email || 'admin@rta.academy', fullName: email || 'Workspace Admin', role: 'CLIENT_ADMIN', tenantId: 'rta' });
-  return { success: true, token: fallbackToken, role: 'client_admin', tenant: 'rta', name: email || 'Workspace Admin', redirectUrl: '/client/admin' };
+  setSessionCookie(req, res, fallbackToken);
+  return { success: true, token: fallbackToken, role: 'client_admin', tenant: 'rta', name: email || 'Workspace Admin', redirectUrl: prefixAppPath(req.appBasePath, '/client/admin') };
 }));
 
 // Google Identity Services (GIS) ID Token Verification
 app.post('/api/auth/google/verify-token', handle(async (req) => {
-  const { credential, tenantId } = req.body || {};
-  const tid = tenantId || 'smeram';
+  const { credential } = req.body || {};
+  const tid = auth.getTenantId(req);
   if (!credential) {
     throw Object.assign(new Error('Missing Google ID token credential'), { status: 400 });
   }
 
   const axios = require('axios');
-  let googleUser = null;
+  let googleUser;
   try {
     const verifyRes = await axios.get(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`, { timeout: 6000 });
     googleUser = verifyRes.data;
   } catch (e) {
-    // In offline / testing environments, decode JWT safely
-    const parts = credential.split('.');
-    if (parts.length === 3) {
-      try {
-        googleUser = JSON.parse(Buffer.from(parts[1], 'base64').toString('utf8'));
-      } catch (err) {}
-    }
+    throw Object.assign(new Error('Google could not verify this identity token.'), { status: 401 });
   }
 
-  if (googleUser && googleUser.email) {
+  if (googleUser?.email && googleUser.email_verified === 'true' && process.env.GOOGLE_CLIENT_ID && googleUser.aud === process.env.GOOGLE_CLIENT_ID) {
     const cleanEmail = googleUser.email.toLowerCase();
     const effectiveName = googleUser.name || cleanEmail.split('@')[0];
     await metalogin.connectGoogle({
@@ -2868,83 +3961,22 @@ app.post('/api/auth/google/verify-token', handle(async (req) => {
       googleAccessToken: credential
     });
 
-    const token = auth.signJwt({
-      id: 99,
-      email: cleanEmail,
-      role: 'CLIENT_ADMIN',
-      tenantId: tid,
-      tenant: tid
-    });
-
     return {
       success: true,
-      token,
       email: cleanEmail,
       name: effectiveName,
       picture: googleUser.picture,
       tenantId: tid,
-      redirectUrl: `/client/admin?tenant=${tid}&google_auth=success`,
-      message: 'Google Workspace account verified and authenticated successfully!'
+      message: 'Google identity verified and connected to this workspace.'
     };
   }
 
-  throw Object.assign(new Error('Unable to extract verified user profile from Google token.'), { status: 401 });
+  throw Object.assign(new Error('Google identity token is unverified or was issued for a different application.'), { status: 401 });
 }));
 
 // Google / Gmail Account Sign-In Endpoint (Email & Password Required)
-app.post('/api/auth/google-login', handle(async (req) => {
-  const { email, password, tenantId } = req.body || {};
-  if (!email || !String(email).includes('@')) {
-    throw Object.assign(new Error('A valid Gmail or Google Workspace email address is required.'), { status: 400 });
-  }
-  if (!password || !String(password).trim()) {
-    throw Object.assign(new Error('Google Account password is required.'), { status: 400 });
-  }
-
-  const cleanEmail = String(email).trim().toLowerCase();
-  let role = 'CLIENT_ADMIN';
-  let targetTenant = tenantId || 'rta';
-  let name = cleanEmail.split('@')[0];
-
-  if (cleanEmail.includes('smeram')) {
-    targetTenant = 'smeram';
-    name = 'Smeram Store Admin';
-  } else if (cleanEmail.includes('rta') || cleanEmail.includes('director')) {
-    targetTenant = 'rta';
-    name = 'RTA Academy Director';
-  } else if (cleanEmail.includes('superadmin')) {
-    role = 'SUPERADMIN';
-    targetTenant = 'rta';
-    name = 'SaaS Super Admin';
-  } else if (cleanEmail.includes('talenthire')) {
-    targetTenant = 'talenthire';
-    name = 'TalentHire Administrator';
-  }
-
-  try {
-    await metalogin.connectGoogle({ tenantId: targetTenant, gmail: cleanEmail, password, userName: name });
-  } catch (e) {}
-
-  const token = auth.signJwt({
-    id: 88,
-    email: cleanEmail,
-    fullName: name,
-    role: role,
-    tenantId: role === 'SUPERADMIN' ? null : targetTenant,
-    authProvider: 'google_gmail'
-  });
-
-  const redirectUrl = role === 'SUPERADMIN' ? '/superadmin' : `/client/admin?tenant=${targetTenant}&google_auth=success`;
-
-  return {
-    success: true,
-    token,
-    role: role.toLowerCase(),
-    tenant: targetTenant,
-    name,
-    email: cleanEmail,
-    redirectUrl
-  };
+app.post('/api/auth/google-login', handle(async () => {
+  throw Object.assign(new Error('Google passwords cannot be used to sign in to ZKAds. Sign in with your administrator-provisioned workspace account.'), { status: 410 });
 }));
 
 app.get('/api/auth/me', auth.requireAuth, handle((req) => {
@@ -2954,13 +3986,161 @@ app.get('/api/auth/me', auth.requireAuth, handle((req) => {
   };
 }));
 
+app.get('/api/client/ads/overview', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const [client, connection] = await Promise.all([tenants.getTenant(tenantId), metalogin.getPublicStatus(tenantId)]);
+  if (!client) throw Object.assign(new Error('Your client workspace could not be found.'), { status: 404 });
+  let authorizedAssets = { isLiveApiConnected: false, liveAdAccounts: [], availableBusinesses: [] };
+  try {
+    if (connection.accessTokenConfigured) authorizedAssets = await metalogin.discoverLiveMetaAssets(tenantId);
+  } catch (error) {
+    authorizedAssets.connectionError = error.message || 'Meta authorization could not be verified.';
+  }
+  const metaConnected = Boolean(connection.accessTokenConfigured && authorizedAssets.isLiveApiConnected && !authorizedAssets.isDemoData);
+  return {
+    tenant: { id: client.id, name: client.name, monthlyBudget: Number(client.monthly_budget || 0) },
+    user: { name: req.user?.fullName || req.user?.email || 'Client user', email: req.user?.email || '', role: req.user?.role || '' },
+    platforms: [
+      { key: 'META', name: 'Meta Ads', connected: metaConnected, authorized: metaConnected, accountCount: metaConnected ? (authorizedAssets.liveAdAccounts || []).length : 0, selectedAccountId: connection.selectedAdAccountId || null, message: metaConnected ? 'Authorized Meta advertising assets are available.' : (authorizedAssets.connectionError || 'Meta Ads is not currently authorized for live reporting.') },
+      { key: 'GOOGLE_ADS', name: 'Google Ads', connected: false, authorized: false, accountCount: 0, message: 'Google identity sign-in is available, but Google Ads reporting is not connected.' },
+    ],
+    source: metaConnected ? 'META_MARKETING_API' : 'NO_LIVE_ADS_CONNECTION',
+    syncedAt: new Date().toISOString(),
+  };
+}));
+
+app.get('/api/client/ads/performance', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const datePreset = String(req.query.datePreset || 'last_30d');
+  const allowed = new Set(['today', 'yesterday', 'last_7d', 'last_14d', 'last_30d', 'this_month', 'last_month', 'maximum']);
+  if (!allowed.has(datePreset)) throw Object.assign(new Error('Unsupported reporting range.'), { status: 400 });
+  const connection = await metalogin.getStatus(tenantId);
+  if (!connection.selectedAdAccountId) return { tenantId, datePreset, source: 'NO_SELECTED_META_ACCOUNT', campaigns: [], totals: {} };
+  const result = await meta.pullAccountCampaignsWithInsights({ tenantId, adAccountId: connection.selectedAdAccountId, accessToken: connection.accessToken || meta.getToken(tenantId), datePreset });
+  const totals = (result.campaigns || []).reduce((sum, campaign) => {
+    for (const key of ['spend', 'impressions', 'reach', 'clicks', 'conversions']) sum[key] = (sum[key] || 0) + (Number(campaign[key]) || 0);
+    return sum;
+  }, {});
+  return { tenantId, adAccountId: result.adAccountId, datePreset, syncedAt: result.syncedAt, source: 'META_MARKETING_API', totals, campaigns: result.campaigns || [] };
+}));
+
+app.get('/api/client/ads/report', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  // The caller cannot request another customer's report: tenant ID comes only from the signed session.
+  return adsReporting.generateAgencyReport({ clientId: tenantId, from: req.query.from, to: req.query.to });
+}));
+
+app.get('/api/client/ads/notifications', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const [client, connection] = await Promise.all([tenants.getTenant(tenantId), metalogin.getStatus(tenantId)]);
+  const notifications = [];
+  const expiresAt = connection.tokenExpiresAt ? new Date(connection.tokenExpiresAt) : null;
+  if (!connection.accessToken && !connection.metaAccessToken) {
+    notifications.push({ type: 'CONNECTION', severity: 'WARNING', message: 'Meta Ads is disconnected. Ask your account administrator to reconnect it.' });
+  } else if (expiresAt && !Number.isNaN(expiresAt.getTime()) && expiresAt.getTime() - Date.now() <= 14 * 86400000) {
+    notifications.push({ type: 'TOKEN_EXPIRY', severity: 'WARNING', message: 'The Meta connection needs attention soon. Ask your account administrator to reconnect it.' });
+  }
+  let checkedAt = new Date().toISOString();
+  if (connection.selectedAdAccountId && (connection.accessToken || connection.metaAccessToken || meta.getToken(tenantId))) {
+    try {
+      const result = await meta.pullAccountCampaignsWithInsights({ tenantId, adAccountId: connection.selectedAdAccountId, accessToken: connection.accessToken || connection.metaAccessToken || meta.getToken(tenantId), datePreset: 'last_30d' });
+      const campaigns = result.campaigns || [];
+      for (const campaign of campaigns) {
+        const status = String(campaign.effectiveStatus || campaign.rawStatus || '').toUpperCase();
+        if (['DISAPPROVED', 'WITH_ISSUES'].includes(status)) notifications.push({ type: 'CAMPAIGN_ISSUE', severity: 'WARNING', message: `${campaign.name || 'Campaign'} has status ${status.replace(/_/g, ' ')}.` });
+        else if (status === 'PAUSED') notifications.push({ type: 'CAMPAIGN_PAUSED', severity: 'INFO', message: `${campaign.name || 'Campaign'} is paused.` });
+        if (Number(campaign.spend) >= 100 && Number(campaign.impressions) > 0 && Number(campaign.clicks) === 0) notifications.push({ type: 'PERFORMANCE', severity: 'WARNING', message: `${campaign.name || 'Campaign'} has spend but no clicks in the last 30 days.` });
+      }
+      const spend = campaigns.reduce((sum, campaign) => sum + (Number(campaign.spend) || 0), 0);
+      const budget = Number(client?.monthly_budget || 0);
+      if (budget > 0 && String(campaigns[0]?.currency || 'INR') === 'INR' && spend >= budget * 0.8) notifications.push({ type: 'BUDGET', severity: spend >= budget * 1.5 ? 'CRITICAL' : 'WARNING', message: `Last 30-day Meta spend is ${Math.round(spend / budget * 100)}% of the client monthly budget.` });
+      checkedAt = result.syncedAt || checkedAt;
+    } catch (error) {
+      notifications.push({ type: 'CONNECTION', severity: 'WARNING', message: 'Meta performance could not be refreshed. Ask your account administrator to check the connection.' });
+    }
+  }
+  return { checkedAt, delivery: ['IN_APP'], notifications };
+}));
+
+app.get('/api/billing/subscription', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  const subscriptions = require('./lib/saas-subscriptions');
+  const [subscription, plans] = await Promise.all([
+    subscriptions.getTenantPlan(tenantId),
+    subscriptions.listPlans(),
+  ]);
+  const current = (await subscriptions.listSubscriptions()).find(item => String(item.tenantId) === String(tenantId)) || null;
+  return { tenantId, subscription: current || subscription, plan: plans.find(plan => plan.code === subscription?.planCode) || null, plans: plans.map(({ razorpayMonthlyPlanId, razorpayAnnualPlanId, ...plan }) => plan) };
+}));
+app.get('/api/team/invitations', auth.requireAuth, handle(async (req) => {
+  if (!['SUPERADMIN','AGENCY_OWNER','AGENCY_ADMIN','CLIENT_ADMIN'].includes(String(req.user?.role || '').toUpperCase())) throw Object.assign(new Error('Workspace administrator access is required.'), { status: 403 });
+  return require('./lib/team-invitations').list(auth.getTenantId(req));
+}));
+app.get('/api/team/members', auth.requireAuth, handle(async (req) => {
+  if (!['SUPERADMIN','AGENCY_OWNER','AGENCY_ADMIN','CLIENT_ADMIN'].includes(String(req.user?.role || '').toUpperCase())) throw Object.assign(new Error('Workspace administrator access is required.'), { status: 403 });
+  return require('./lib/tenants').listTenantMembers(auth.getTenantId(req));
+}));
+app.get('/api/team/ad-accounts', auth.requireAuth, handle(async (req) => {
+  if (!['SUPERADMIN','AGENCY_OWNER','AGENCY_ADMIN','CLIENT_ADMIN'].includes(String(req.user?.role || '').toUpperCase())) throw Object.assign(new Error('Workspace administrator access is required.'), { status: 403 });
+  return require('./lib/tenants').listTenantAdAccounts(auth.getTenantId(req));
+}));
+app.post('/api/team/invitations', auth.requireAuth, handle(async (req) => {
+  if (!['SUPERADMIN','AGENCY_OWNER','AGENCY_ADMIN','CLIENT_ADMIN'].includes(String(req.user?.role || '').toUpperCase())) throw Object.assign(new Error('Workspace administrator access is required.'), { status: 403 });
+  const tenantId = auth.getTenantId(req);
+  const invitation = await require('./lib/team-invitations').create({ ...(req.body || {}), tenantId, invitedBy: req.user?.id, inviterRole: req.user?.role, baseUrl: `${req.protocol}://${req.get('host')}` });
+  await recordAgencyMetaActivity(req, { tenantId, action: 'INVITE', entityType: 'TEAM_MEMBER', entityId: invitation.id, request: { email: invitation.email, role: invitation.role }, response: { status: invitation.status } });
+  return invitation;
+}));
+app.get('/api/team/ad-account-access', auth.requireAuth, handle(async (req) => {
+  if (!['SUPERADMIN','AGENCY_OWNER','AGENCY_ADMIN','CLIENT_ADMIN'].includes(String(req.user?.role || '').toUpperCase())) throw Object.assign(new Error('Workspace administrator access is required.'), { status: 403 });
+  return require('./lib/access-control').listAdAccountAccess(auth.getTenantId(req));
+}));
+app.put('/api/team/ad-account-access', auth.requireAuth, handle(async (req) => {
+  if (!['SUPERADMIN','AGENCY_OWNER','AGENCY_ADMIN','CLIENT_ADMIN'].includes(String(req.user?.role || '').toUpperCase())) throw Object.assign(new Error('Workspace administrator access is required.'), { status: 403 });
+  const tenantId = auth.getTenantId(req);
+  const access = await require('./lib/access-control').setAdAccountAccess({ ...(req.body || {}), tenantId });
+  await recordAgencyMetaActivity(req, { tenantId, action: 'PERMISSION_UPDATE', entityType: 'AD_ACCOUNT_ACCESS', entityId: access.adAccountId, request: { userId: access.userId, canRead: access.canRead, canEdit: access.canEdit, canPublish: access.canPublish }, response: { success: true } });
+  return access;
+}));
+app.post('/api/billing/subscription/checkout', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  if (!['SUPERADMIN','AGENCY_OWNER','AGENCY_ADMIN','CLIENT_ADMIN'].includes(String(req.user?.role || '').toUpperCase())) throw Object.assign(new Error('Only a workspace owner or administrator can change its subscription.'), { status: 403 });
+  const checkout = await require('./lib/razorpay-subscriptions').createCheckout({ tenantId, planCode: req.body?.planCode, billingInterval: req.body?.billingInterval });
+  await recordAgencyMetaActivity(req, { tenantId, action: 'PLAN_CHANGE', entityType: 'SUBSCRIPTION', entityId: checkout.subscriptionId || checkout.planCode, request: { planCode: checkout.planCode, billingInterval: checkout.billingInterval }, response: { status: checkout.status } });
+  return checkout;
+}));
+app.post('/api/billing/subscription/cancel', auth.requireAuth, handle(async (req) => {
+  const tenantId = auth.getTenantId(req);
+  if (!['SUPERADMIN','AGENCY_OWNER','AGENCY_ADMIN','CLIENT_ADMIN'].includes(String(req.user?.role || '').toUpperCase())) throw Object.assign(new Error('Only a workspace owner or administrator can cancel its subscription.'), { status: 403 });
+  const current = (await require('./lib/saas-subscriptions').listSubscriptions()).find(item => String(item.tenantId) === String(tenantId));
+  if (!current?.externalSubscriptionId || current.paymentProvider !== 'RAZORPAY') throw Object.assign(new Error('No recurring Razorpay subscription is available to cancel.'), { status: 409 });
+  await require('./lib/razorpay-subscriptions').cancelAtPeriodEnd(current.externalSubscriptionId);
+  await require('./lib/saas-subscriptions').markCancelAtPeriodEnd(tenantId);
+  await recordAgencyMetaActivity(req, { tenantId, action: 'CANCEL_SCHEDULED', entityType: 'SUBSCRIPTION', entityId: current.externalSubscriptionId, request: { cancelAtPeriodEnd: true }, response: { success: true } });
+  return { success: true, cancelAtPeriodEnd: true };
+}));
+app.get('/api/support/requests', auth.requireAuth, handle(async (req) => (
+  require('./lib/support-requests').list({ tenantId: auth.getTenantId(req), limit: req.query.limit })
+)));
+app.post('/api/support/requests', auth.requireAuth, handle(async (req) => (
+  require('./lib/support-requests').create({
+    ...(req.body || {}), tenantId: auth.getTenantId(req), requesterId: req.user?.id, requesterEmail: req.user?.email,
+  })
+)));
+app.post('/api/team-invitations/accept', handle((req) => require('./lib/team-invitations').accept(req.body || {})));
+
 // Superadmin Router (Role: SUPERADMIN only)
 const superadmin = express.Router();
-superadmin.use((req, res, next) => {
-  auth.requireAuth(req, res, () => next());
-});
+superadmin.use(auth.requireSuperAdmin);
 
 superadmin.get('/overview', handle(() => saas.getSuperadminOverview()));
+superadmin.get('/platform/overview', handle(() => require('./lib/platform-admin').platformOverview()));
+superadmin.get('/platform/tenants', handle(async () => (await db.query('SELECT id, name, email, plan, status, agency_id, created_at FROM tenants ORDER BY created_at DESC')).rows || []));
+superadmin.get('/support/requests', handle((req) => require('./lib/support-requests').list({ status: req.query.status, limit: req.query.limit })));
+superadmin.patch('/support/requests/:id', handle((req) => require('./lib/support-requests').update(req.params.id, req.body || {})));
+superadmin.get('/platform/errors', handle((req) => require('./lib/operations').listErrors({ limit: req.query.limit, tenantId: req.query.tenantId, component: req.query.component })));
+superadmin.get('/platform/alerts', handle((req) => require('./lib/operations').listAlerts({ status: req.query.status, limit: req.query.limit })));
+superadmin.patch('/platform/alerts/:id', handle((req) => require('./lib/operations').acknowledgeAlert(req.params.id, req.body?.status)));
 superadmin.get('/gateways', handle((req) => gateways.getSettings(req.query.tenant || req.tenantId || 'rta')));
 superadmin.post('/gateways', handle((req) => gateways.saveSettings(req.body || {})));
 superadmin.post('/ads/rebalance-budgets', handle((req) => ads.rebalanceBudgets({ ...req.body, tenantId: req.query.tenant || req.body?.tenant || req.tenantId || 'rta' })));
@@ -3033,6 +4213,16 @@ superadmin.get('/billing/usage', handle((req) => billing.getCycleUsage(req.query
 superadmin.get('/billing/invoices', handle((req) => billing.listInvoices(req.query.tenantId)));
 superadmin.post('/billing/generate-invoice', handle((req) => billing.generateInvoice(req.body || {})));
 superadmin.post('/billing/record-usage', handle((req) => billing.recordUsage(req.body || {})));
+superadmin.get('/plans', handle(() => require('./lib/saas-subscriptions').listPlans({ includeInactive: true })));
+superadmin.put('/plans/:code', handle((req) => require('./lib/saas-subscriptions').savePlan({ ...(req.body || {}), code: req.params.code })));
+superadmin.get('/subscriptions', handle(() => require('./lib/saas-subscriptions').listSubscriptions()));
+superadmin.put('/tenants/:id/subscription', handle((req) => require('./lib/saas-subscriptions').assignSubscription(req.params.id, req.body || {})));
+superadmin.post('/tenants/:id/subscription/renew', handle(async (req) => {
+  const subscriptions = require('./lib/saas-subscriptions');
+  const current = (await subscriptions.listSubscriptions()).find(item => item.tenantId === req.params.id);
+  if (!current?.planCode) throw Object.assign(new Error('Assign a subscription plan before renewing.'), { status: 409 });
+  return subscriptions.assignSubscription(req.params.id, { planCode: current.planCode, billingInterval: current.billingInterval, status: 'ACTIVE', paymentProvider: current.paymentProvider, externalSubscriptionId: current.externalSubscriptionId, lastPaymentStatus: req.body?.paymentStatus || 'MANUAL_RENEWAL' });
+}));
 superadmin.get('/zoom/status', handle(() => zoom.getZoomStatus()));
 superadmin.post('/zoom/test-oauth', handle(() => zoom.testZoomOAuth()));
 superadmin.post('/zoom/create-meeting', handle((req) => zoom.createMeeting(req.body || {})));
@@ -3048,9 +4238,176 @@ superadmin.get('/clients', handle(() => saas.listClients()));
 superadmin.post('/clients', handle((req) => saas.addClient(req.body || {})));
 superadmin.put('/clients/:id', handle((req) => saas.updateClient(req.params.id, req.body || {})));
 superadmin.get('/tenants', handle(() => tenants.listTenants()));
+superadmin.get('/ads/campaigns', handle(async (req) => {
+  const datePreset = String(req.query.datePreset || 'last_30d');
+  if (!new Set(['today', 'yesterday', 'last_7d', 'last_14d', 'last_30d', 'this_month', 'last_month', 'maximum']).has(datePreset)) {
+    throw Object.assign(new Error('Unsupported Meta insights date preset.'), { status: 400 });
+  }
+  const requestedClient = String(req.query.client || 'all');
+  const clients = await tenants.listTenants();
+  const selectedClients = requestedClient === 'all' ? clients : clients.filter((client) => String(client.id) === requestedClient || String(client.code) === requestedClient);
+  if (requestedClient !== 'all' && !selectedClients.length) throw Object.assign(new Error('Client workspace not found.'), { status: 404 });
+
+  const jobs = [];
+  const connections = [];
+  for (const client of selectedClients) {
+    try {
+      const connection = await metalogin.getStatus(client.id);
+      const token = connection.accessToken || connection.metaAccessToken;
+      if (!token) { connections.push({ clientId: client.id, clientName: client.name, connected: false, message: 'Connect Meta OAuth for this client.' }); continue; }
+      const assets = await metalogin.discoverLiveMetaAssets(client.id, token);
+      if (!assets.isLiveApiConnected) { connections.push({ clientId: client.id, clientName: client.name, connected: false, message: assets.message || 'Meta connection could not be verified.' }); continue; }
+      connections.push({ clientId: client.id, clientName: client.name, connected: true, accounts: (assets.liveAdAccounts || []).length });
+      for (const account of (assets.liveAdAccounts || [])) jobs.push({ client, account, token });
+    } catch (error) {
+      connections.push({ clientId: client.id, clientName: client.name, connected: false, message: error.message || 'Meta connection check failed.' });
+    }
+  }
+
+  const campaigns = [];
+  const accountErrors = [];
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < jobs.length) {
+      const job = jobs[cursor++];
+      try {
+        const pulled = await meta.pullAccountCampaignsWithInsights({ tenantId: job.client.id, adAccountId: job.account.id, accessToken: job.token, datePreset, limit: 250 });
+        campaigns.push(...(pulled.campaigns || []).map((campaign) => ({
+          ...campaign,
+          platform: 'META',
+          clientId: job.client.id,
+          clientName: job.client.name,
+          adAccountName: job.account.name || job.account.id,
+          currency: job.account.currency || 'USD',
+        })));
+      } catch (error) {
+        accountErrors.push({ clientId: job.client.id, clientName: job.client.name, adAccountId: job.account.id, message: error.message || 'Campaign sync failed.' });
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(4, jobs.length) }, worker));
+  const byClient = Object.values(campaigns.reduce((group, campaign) => {
+    const key = `${campaign.clientId}:${campaign.currency}`;
+    if (!group[key]) group[key] = { clientId: campaign.clientId, clientName: campaign.clientName, campaigns: 0, spend: 0, impressions: 0, reach: 0, clicks: 0, conversions: 0, currency: campaign.currency };
+    const totals = group[key]; totals.campaigns += 1;
+    for (const field of ['spend', 'impressions', 'reach', 'clicks', 'conversions']) totals[field] += Number(campaign[field]) || 0;
+    return group;
+  }, {}));
+  const totals = { campaigns: campaigns.length, impressions: 0, reach: 0, clicks: 0, conversions: 0, spendByCurrency: {} };
+  for (const campaign of campaigns) {
+    for (const field of ['impressions', 'reach', 'clicks', 'conversions']) totals[field] += Number(campaign[field]) || 0;
+    const currency = campaign.currency || 'UNKNOWN';
+    totals.spendByCurrency[currency] = (totals.spendByCurrency[currency] || 0) + (Number(campaign.spend) || 0);
+  }
+  return { source: 'META_MARKETING_API', platform: 'META', datePreset, syncedAt: new Date().toISOString(), campaigns, byClient, totals, connections, accountErrors };
+}));
+superadmin.get('/ads/reports', handle((req) => adsReporting.generateAgencyReport({ clientId: req.query.client || 'all', from: req.query.from, to: req.query.to })));
+superadmin.get('/agency/alerts', handle(async (req) => {
+  const threshold = Math.min(100, Math.max(1, Number(req.query.budgetThreshold || 80)));
+  const clients = await tenants.listTenants();
+  const alerts = [];
+  for (const client of clients) {
+    let connection;
+    try { connection = await metalogin.getStatus(client.id); } catch (e) {}
+    const expiresAt = connection?.tokenExpiresAt ? new Date(connection.tokenExpiresAt) : null;
+    if (expiresAt && !Number.isNaN(expiresAt.getTime()) && expiresAt.getTime() - Date.now() <= 14 * 86400000) alerts.push({ type: 'TOKEN_EXPIRY', severity: 'WARNING', clientId: client.id, clientName: client.name, message: `Meta token expires ${expiresAt.toISOString()}. Reconnect the client account.` });
+    const token = connection?.accessToken || connection?.metaAccessToken;
+    if (!token) { alerts.push({ type: 'ACCOUNT_CONNECTION', severity: 'WARNING', clientId: client.id, clientName: client.name, message: 'Meta is not connected for this client.' }); continue; }
+    try {
+      const assets = await metalogin.discoverLiveMetaAssets(client.id, token);
+      if (!assets.isLiveApiConnected) { alerts.push({ type: 'ACCOUNT_CONNECTION', severity: 'WARNING', clientId: client.id, clientName: client.name, message: 'Meta authorization is not currently verified. Reconnect and verify account access.' }); continue; }
+      let spend = 0; let currency = 'INR';
+      for (const account of assets.liveAdAccounts || []) {
+        currency = account.currency || currency;
+        const result = await meta.pullAccountCampaignsWithInsights({ tenantId: client.id, adAccountId: account.id, accessToken: token, datePreset: 'last_30d', limit: 250 });
+        for (const campaign of result.campaigns || []) {
+          spend += Number(campaign.spend || 0);
+          const status = String(campaign.effectiveStatus || campaign.rawStatus || '').toUpperCase();
+          if (['DISAPPROVED', 'WITH_ISSUES'].includes(status)) alerts.push({ type: 'CAMPAIGN_STATUS', severity: 'WARNING', clientId: client.id, clientName: client.name, campaignId: campaign.metaCampaignId, message: `${campaign.name}: ${status.replace(/_/g, ' ')}.` });
+          else if (status === 'PAUSED') alerts.push({ type: 'CAMPAIGN_PAUSED', severity: 'INFO', clientId: client.id, clientName: client.name, campaignId: campaign.metaCampaignId, message: `${campaign.name} is paused.` });
+          if (Number(campaign.spend) >= 100 && Number(campaign.impressions) > 0 && Number(campaign.clicks) === 0) alerts.push({ type: 'PERFORMANCE', severity: 'WARNING', clientId: client.id, clientName: client.name, campaignId: campaign.metaCampaignId, message: `${campaign.name} spent ${currency} ${Number(campaign.spend).toFixed(2)} with no clicks in the last 30 days.` });
+        }
+      }
+      const budget = Number(client.monthly_budget || 0);
+      if (currency === 'INR' && budget > 0 && spend >= budget * threshold / 100) alerts.push({ type: 'BUDGET_THRESHOLD', severity: 'WARNING', clientId: client.id, clientName: client.name, message: `Last 30-day spend is ₹${spend.toFixed(2)} (${Math.round(spend / budget * 100)}% of the ₹${budget.toFixed(2)} client budget).` });
+      if (currency === 'INR' && budget > 0 && spend >= budget * 1.5) alerts.push({ type: 'UNUSUAL_SPEND', severity: 'CRITICAL', clientId: client.id, clientName: client.name, message: `Last 30-day spend is more than 150% of the client budget (₹${spend.toFixed(2)}).` });
+    } catch (error) { alerts.push({ type: 'ACCOUNT_CONNECTION', severity: 'WARNING', clientId: client.id, clientName: client.name, message: error.message || 'Unable to check Meta account health.' }); }
+  }
+  await require('./lib/operations').recordAgencyAlerts(alerts, clients.map(client => client.id));
+  return { checkedAt: new Date().toISOString(), thresholdPercent: threshold, alerts };
+}));
+superadmin.get('/agency/activity', handle(async () => {
+  const actorIdText = db.client === 'mysql' ? 'CAST(u.id AS CHAR)' : 'CAST(u.id AS TEXT)';
+  const result = await db.query(`SELECT a.tenant_id, t.name AS client_name, a.actor_id, u.full_name AS actor_name, u.email AS actor_email,
+      a.action, a.entity_type, a.entity_meta_id, a.outcome, a.created_at
+    FROM meta_action_audits a
+    LEFT JOIN tenants t ON t.id = a.tenant_id
+    LEFT JOIN admin_users u ON ${actorIdText} = a.actor_id
+    ORDER BY a.created_at DESC LIMIT 200`);
+  return result.rows || [];
+}));
+superadmin.get('/ads/report-schedules', handle(async () => (await adsReportSchedules.list()).map(({ lastReport, ...schedule }) => ({ ...schedule, hasReport: Boolean(lastReport) }))));
+superadmin.post('/ads/report-schedules', handle((req) => adsReportSchedules.create(req.body || {})));
+superadmin.delete('/ads/report-schedules/:id', handle((req) => adsReportSchedules.remove(req.params.id)));
+superadmin.get('/ads/report-schedules/:id/latest', handle(async (req) => {
+  const schedule = (await adsReportSchedules.list()).find(item => item.id === req.params.id);
+  if (!schedule) throw Object.assign(new Error('Report schedule not found.'), { status: 404 });
+  if (!schedule.lastReport) throw Object.assign(new Error(schedule.lastError || 'This schedule has not generated a report yet.'), { status: 404 });
+  return schedule.lastReport;
+}));
+superadmin.patch('/ads/campaigns/:tenantId/:campaignId', handle(async (req) => {
+  const client = await tenants.getTenant(req.params.tenantId);
+  if (!client) throw Object.assign(new Error('Client workspace not found.'), { status: 404 });
+  const account = String(req.body?.adAccountId || '');
+  if (!account) throw Object.assign(new Error('Campaign ad account context is required.'), { status: 400 });
+  const result = await meta.updateMetaCampaign({ tenantId: client.id, campaignId: req.params.campaignId, changes: req.body || {}, adAccountId: account });
+  await recordAgencyMetaActivity(req, { tenantId: client.id, action: 'EDIT', entityType: 'CAMPAIGN', entityId: req.params.campaignId, request: req.body, response: result });
+  return result;
+}));
+superadmin.post('/ads/campaigns/:tenantId/:campaignId/duplicate', handle(async (req) => {
+  const client = await tenants.getTenant(req.params.tenantId);
+  if (!client) throw Object.assign(new Error('Client workspace not found.'), { status: 404 });
+  const result = await meta.duplicateMetaCampaign({ tenantId: client.id, campaignId: req.params.campaignId, adAccountId: req.body?.adAccountId, name: req.body?.name });
+  await recordAgencyMetaActivity(req, { tenantId: client.id, action: 'DUPLICATE', entityType: 'CAMPAIGN', entityId: req.params.campaignId, request: req.body, response: result });
+  return result;
+}));
+superadmin.delete('/ads/campaigns/:tenantId/:campaignId', handle(async (req) => {
+  const client = await tenants.getTenant(req.params.tenantId);
+  if (!client) throw Object.assign(new Error('Client workspace not found.'), { status: 404 });
+  if (req.query.confirm !== 'true') throw Object.assign(new Error('Set confirm=true after confirming campaign deletion.'), { status: 400 });
+  const result = await meta.deleteMetaCampaign({ tenantId: client.id, campaignId: req.params.campaignId, adAccountId: req.body?.adAccountId || req.query.adAccountId });
+  await recordAgencyMetaActivity(req, { tenantId: client.id, action: 'DELETE', entityType: 'CAMPAIGN', entityId: req.params.campaignId, request: { adAccountId: req.body?.adAccountId || req.query.adAccountId }, response: result });
+  return result;
+}));
 superadmin.post('/tenants', handle((req) => tenants.createTenant(req.body || {})));
 superadmin.get('/tenants/:id', handle((req) => tenants.getTenant(req.params.id)));
 superadmin.put('/tenants/:id', handle((req) => tenants.updateTenant(req.params.id, req.body || {})));
+superadmin.get('/tenants/:id/ad-accounts', handle((req) => tenants.listTenantAdAccounts(req.params.id)));
+superadmin.post('/tenants/:id/ad-accounts', handle(async (req) => {
+  const requestedId = String(req.body?.adAccountId || req.body?.metaAdAccountId || '').replace(/^act_/, '');
+  const assets = await metalogin.discoverLiveMetaAssets(req.params.id);
+  if (!assets.isLiveApiConnected || !(assets.liveAdAccounts || []).some((account) => String(account.id).replace(/^act_/, '') === requestedId)) {
+    throw Object.assign(new Error('This ad account was not returned by Meta for the client’s authorized connection. Connect Meta and select one of its authorized accounts.'), { status: 403 });
+  }
+  const account = (assets.liveAdAccounts || []).find((item) => String(item.id).replace(/^act_/, '') === requestedId);
+  return tenants.assignTenantAdAccount(req.params.id, { ...account, ...(req.body || {}), adAccountId: account.id });
+}));
+superadmin.delete('/tenants/:id/ad-accounts/:accountId', handle((req) => tenants.removeTenantAdAccount(req.params.id, req.params.accountId)));
+superadmin.get('/tenants/:id/members', handle((req) => tenants.listTenantMembers(req.params.id)));
+superadmin.post('/tenants/:id/members', handle((req) => tenants.addTenantMember(req.params.id, req.body || {})));
+superadmin.put('/tenants/:id/members/:userId', handle((req) => tenants.updateTenantMember(req.params.id, req.params.userId, req.body || {})));
+superadmin.get('/tenants/:id/invitations', handle((req) => require('./lib/team-invitations').list(req.params.id)));
+superadmin.post('/tenants/:id/invitations', handle(async (req) => {
+  const invite = await require('./lib/team-invitations').create({ ...(req.body || {}), tenantId: req.params.id, invitedBy: req.user?.id, inviterRole: req.user?.role, baseUrl: `${req.protocol}://${req.get('host')}${req.appBasePath || ''}` });
+  await recordAgencyMetaActivity(req, { tenantId: req.params.id, action: 'INVITE', entityType: 'TEAM_MEMBER', entityId: invite.id, request: { email: invite.email, role: invite.role }, response: { status: invite.status } });
+  return invite;
+}));
+superadmin.get('/tenants/:id/ad-account-access', handle((req) => require('./lib/access-control').listAdAccountAccess(req.params.id, req.query.userId || null)));
+superadmin.put('/tenants/:id/ad-account-access', handle(async (req) => {
+  const access = await require('./lib/access-control').setAdAccountAccess({ ...(req.body || {}), tenantId: req.params.id });
+  await recordAgencyMetaActivity(req, { tenantId: req.params.id, action: 'PERMISSION_UPDATE', entityType: 'AD_ACCOUNT_ACCESS', entityId: access.adAccountId, request: { userId: access.userId, canRead: access.canRead, canEdit: access.canEdit, canPublish: access.canPublish }, response: { success: true } });
+  return access;
+}));
 superadmin.get('/tenants/:id/credentials', handle((req) => tenants.getTenantCredentials(req.params.id)));
 superadmin.get('/tenants/:id/branding', handle((req) => tenants.getTenantBranding(req.params.id)));
 superadmin.post('/tenants/:id/custom-domain', handle((req) => tenants.verifyCustomDomain(req.params.id, req.body?.domain)));
@@ -3061,9 +4418,28 @@ superadmin.get('/users', handle(async () => {
   const users = await db.query('SELECT id, email, full_name, role, tenant_id, status, last_login_at, created_at FROM admin_users ORDER BY id ASC');
   return users.rows || [];
 }));
+superadmin.put('/users/:id', handle(async (req) => {
+  const role = String(req.body?.role || '').toUpperCase();
+  const status = String(req.body?.status || '').toUpperCase();
+  const roles = new Set(['SUPERADMIN', 'AGENCY_OWNER', 'AGENCY_ADMIN', 'CAMPAIGN_MANAGER', 'MARKETING_EXECUTIVE', 'CLIENT_VIEWER', 'CLIENT_ADMIN', 'CLIENT_EDITOR', 'CLIENT_ANALYST']);
+  if (!roles.has(role) || !['ACTIVE', 'SUSPENDED'].includes(status)) throw Object.assign(new Error('Select a valid role and account status.'), { status: 400 });
+  const current = await db.query('SELECT id, role, status, tenant_id, email FROM admin_users WHERE id=$1 LIMIT 1', [req.params.id]);
+  const user = current.rows?.[0];
+  if (!user) throw Object.assign(new Error('Registered user not found.'), { status: 404 });
+  if (String(req.user?.id) === String(user.id) && (status !== 'ACTIVE' || role !== 'SUPERADMIN')) throw Object.assign(new Error('You cannot suspend or demote your own Super Admin account.'), { status: 409 });
+  if (String(user.role).toUpperCase() === 'SUPERADMIN' && (status !== 'ACTIVE' || role !== 'SUPERADMIN')) {
+    const count = await db.query("SELECT COUNT(*) AS n FROM admin_users WHERE role='SUPERADMIN' AND status='ACTIVE'");
+    if (Number(count.rows?.[0]?.n || 0) <= 1) throw Object.assign(new Error('At least one active Super Admin account must remain.'), { status: 409 });
+  }
+  await db.query('UPDATE admin_users SET role=$1, status=$2, updated_at=NOW() WHERE id=$3', [role, status, req.params.id]);
+  const updatedUser = (await db.query('SELECT id, email, full_name, role, tenant_id, status, last_login_at, created_at FROM admin_users WHERE id=$1 LIMIT 1', [req.params.id])).rows?.[0];
+  if (user.tenant_id) await recordAgencyMetaActivity(req, { tenantId: user.tenant_id, action: 'ACCESS_UPDATE', entityType: 'TEAM_MEMBER', entityId: String(user.id), request: { email: user.email, role, status }, response: { success: true } });
+  return updatedUser;
+}));
 superadmin.post('/users', handle(async (req) => {
   const { email, password, fullName, role, tenantId } = req.body || {};
   if (!email || !password) throw Object.assign(new Error('Email and password are required'), { status: 400 });
+  if (tenantId) await require('./lib/saas-subscriptions').assertWithinLimit(tenantId, 'users');
   const passwordHash = auth.hashPassword(password);
   await db.query(
     `INSERT INTO admin_users (email, password_hash, full_name, role, tenant_id, status, created_at, updated_at)
@@ -3075,6 +4451,12 @@ superadmin.post('/users', handle(async (req) => {
 
 app.use('/api/superadmin', superadmin);
 
+app.use((err, req, res, next) => {
+  const status = Number(err.status || err.statusCode || 500);
+  require('./lib/operations').logError({ req, error: err, component: 'EXPRESS', statusCode: status }).catch(() => {});
+  if (res.headersSent) return next(err);
+  return res.status(status).json({ error: status >= 500 ? 'Internal Server Error' : err.message || 'Request failed.' });
+});
 
 // ---------- jobs ----------
 
@@ -3082,12 +4464,28 @@ cron.schedule('* * * * *', async () => {
   try {
     await workflows.updateSessionStatuses();
     await dispatcher.dispatchDue();
+    await adsReportSchedules.runDueSchedules();
+    await require('./lib/saas-subscriptions').expireDueSubscriptions();
   } catch (err) {
     console.error('Cron Execution Error:', err.message);
   }
 });
 
 cron.schedule('0 * * * *', () => workflows.ensureUpcomingSessions().catch((err) => console.error('Session planning error:', err.message)));
+
+cron.schedule('*/15 * * * *', async () => {
+  const operations = require('./lib/operations');
+  let lock;
+  try {
+    lock = await operations.acquireJobLock('agency-meta-alert-monitor');
+    if (!lock) return;
+    const check = await require('./lib/agency-alert-monitor').run();
+    await operations.recordAgencyAlerts(check.alerts, check.tenantIds);
+  } catch (error) {
+    console.error('Scheduled Meta alert monitor failed:', error.message);
+    operations.upsertAlert({ key: 'platform:agency-alert-monitor', severity: 'WARNING', type: 'MONITORING_FAILURE', message: `Scheduled Meta alert monitor failed: ${error.message}` }).catch(() => {});
+  } finally { await operations.releaseJobLock(lock).catch(() => {}); }
+});
 
 cron.schedule(
   '0 10 * * *',

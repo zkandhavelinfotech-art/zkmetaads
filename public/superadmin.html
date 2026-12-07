@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -51,7 +51,7 @@
           <i class="fa-solid fa-sitemap text-emerald-400"></i> Architecture
         </a>
         <a href="/client/admin" class="text-xs bg-wa-card hover:bg-[#2a3942] border border-wa text-white px-3 py-2 rounded-lg transition flex items-center gap-1.5 font-medium">
-          <i class="fa-solid fa-gauge text-emerald-400"></i> Open Client Admin (RTA)
+          <i class="fa-solid fa-layer-group text-emerald-400"></i> Client Admin (All Workspaces)
         </a>
         <a href="/roadmap.html" target="_blank" class="text-xs bg-blue-950/80 hover:bg-blue-900 border border-blue-800 text-sky-300 hover:text-white px-3 py-2 rounded-lg transition flex items-center gap-1.5 font-medium shadow-sm" title="Open Full Screen Project Gap Analysis & Roadmap">
           <i class="fa-solid fa-list-check text-sky-400"></i> Roadmap &amp; Gaps
@@ -76,7 +76,7 @@
     <div id="saas-kpis" class="grid grid-cols-2 md:grid-cols-4 gap-4">
       <div class="bg-wa-panel border border-wa p-4 rounded-2xl shadow space-y-1">
         <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Monthly Recurring Revenue</div>
-        <div id="stat-mrr" class="text-2xl font-extrabold text-emerald-400">₹42,998</div>
+        <div id="stat-mrr" class="text-2xl font-extrabold text-emerald-400">â‚¹42,998</div>
         <div class="text-[10px] text-slate-500">Active monthly subscriptions</div>
       </div>
       <div class="bg-wa-panel border border-wa p-4 rounded-2xl shadow space-y-1">
@@ -95,6 +95,48 @@
         <div class="text-[10px] text-slate-500">Powered by AiSensy API</div>
       </div>
     </div>
+
+    <section class="bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
+      <div><h2 class="text-lg font-bold text-white"><i class="fa-solid fa-layer-group text-indigo-400 mr-2"></i>SaaS Plans &amp; Subscription Operations</h2><p class="text-xs text-slate-400">Configure trial periods, monthly or annual prices, agency workspace tiers, usage limits, subscription state, and renewal dates.</p></div>
+      <form id="saas-plan-form" class="grid sm:grid-cols-2 xl:grid-cols-6 gap-2 items-end rounded-xl border border-slate-800 bg-slate-950/50 p-3">
+        <label class="text-[10px] text-slate-400">Plan code<input id="saas-plan-code" required pattern="[A-Za-z][A-Za-z0-9_]{1,39}" placeholder="AGENCY_PLUS" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-white"></label>
+        <label class="text-[10px] text-slate-400">Plan name<input id="saas-plan-name" required placeholder="Agency Plus" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-white"></label>
+        <label class="text-[10px] text-slate-400">Monthly price (INR)<input id="saas-plan-monthly" type="number" min="0" step="0.01" value="0" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-white"></label>
+        <label class="text-[10px] text-slate-400">Annual price (INR)<input id="saas-plan-annual" type="number" min="0" step="0.01" value="0" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-white"></label>
+        <label class="text-[10px] text-slate-400">Trial days<input id="saas-plan-trial" type="number" min="0" step="1" value="14" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-white"></label>
+        <label class="text-[10px] text-slate-400">Max users<input id="saas-plan-users" type="number" min="0" step="1" value="5" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-white"></label>
+        <label class="text-[10px] text-slate-400">Max client workspaces<input id="saas-plan-clients" type="number" min="0" step="1" value="1" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-white"></label>
+        <label class="text-[10px] text-slate-400">Max ad accounts<input id="saas-plan-accounts" type="number" min="0" step="1" value="1" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-white"></label>
+        <label class="flex items-center gap-2 pb-2 text-xs text-slate-300"><input id="saas-plan-agency" type="checkbox" class="accent-indigo-500"> Agency plan</label>
+        <label class="flex items-center gap-2 pb-2 text-xs text-slate-300"><input id="saas-plan-active" type="checkbox" checked class="accent-emerald-500"> Available for sale</label>
+        <button class="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white">Save plan</button>
+      </form>
+      <div id="saas-plan-list" class="grid md:grid-cols-2 xl:grid-cols-4 gap-2"></div>
+      <div class="overflow-x-auto rounded-xl border border-slate-800"><table class="w-full min-w-[1050px] text-left text-xs"><thead class="bg-slate-950 text-[10px] uppercase text-slate-500"><tr><th class="p-3">Workspace / agency</th><th class="p-3">Plan</th><th class="p-3">State &amp; interval</th><th class="p-3">Usage / limits</th><th class="p-3">Trial / renewal</th><th class="p-3">Operations</th></tr></thead><tbody id="saas-subscriptions"><tr><td colspan="6" class="p-4 text-center text-slate-500">Loading subscriptionsâ€¦</td></tr></tbody></table></div>
+      <p id="saas-subscription-feedback" class="hidden rounded-lg px-3 py-2 text-xs"></p>
+      <p class="text-[10px] text-slate-500">User, linked client, and Meta ad account limits are enforced when adding resources. Customer recurring billing uses Razorpay subscription authorization and requires production credentials and signed subscription webhooks.</p>
+    </section>
+
+    <section id="platform-operations" class="bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-lg font-bold text-white"><i class="fa-solid fa-server text-sky-400 mr-2"></i>Platform Operations &amp; Security</h2><p class="text-xs text-slate-400">Live workspace usage, subscription analytics, integration configuration, sync errors and security posture.</p></div><button id="platform-operations-refresh" class="rounded-lg bg-sky-900 px-3 py-2 text-xs font-bold text-sky-100"><i class="fa-solid fa-rotate mr-1"></i>Refresh</button></div>
+      <div id="platform-usage-cards" class="grid grid-cols-2 xl:grid-cols-4 gap-2"><div class="text-xs text-slate-500">Loading platform usageâ€¦</div></div>
+      <div class="grid xl:grid-cols-2 gap-4">
+        <div class="rounded-xl border border-slate-800 p-3"><div class="flex items-center justify-between gap-2"><h3 class="text-sm font-bold text-white">Registered users &amp; access roles</h3><a href="#platform-operations" class="text-[10px] text-sky-300">Manage roles / suspend access</a></div><div id="platform-users-table" class="mt-2 max-h-72 overflow-auto text-xs text-slate-400">Loadingâ€¦</div></div>
+        <div class="rounded-xl border border-slate-800 p-3"><div class="flex items-center justify-between gap-2"><h3 class="text-sm font-bold text-white">Organizations &amp; workspace restrictions</h3><a href="#cli-type-filter-group" class="text-[10px] text-sky-300">Open workspace manager</a></div><div id="platform-tenants-table" class="mt-2 max-h-72 overflow-auto text-xs text-slate-400">Loadingâ€¦</div></div>
+      </div>
+      <div class="grid lg:grid-cols-2 gap-4">
+        <div class="rounded-xl border border-slate-800 p-3"><h3 class="text-sm font-bold text-white">Integration configuration</h3><div id="platform-integrations" class="mt-2 grid sm:grid-cols-2 gap-2 text-xs text-slate-400">Loadingâ€¦</div></div>
+        <div class="rounded-xl border border-slate-800 p-3"><h3 class="text-sm font-bold text-white">Security controls</h3><div id="platform-security" class="mt-2 space-y-2 text-xs text-slate-400">Loadingâ€¦</div></div>
+      </div>
+      <div class="grid lg:grid-cols-2 gap-4">
+        <div class="rounded-xl border border-slate-800 p-3"><h3 class="text-sm font-bold text-white">API synchronization errors</h3><div id="platform-sync-errors" class="mt-2 max-h-64 overflow-auto space-y-2 text-xs text-slate-400">Loadingâ€¦</div></div>
+        <div class="rounded-xl border border-slate-800 p-3"><h3 class="text-sm font-bold text-white">Recent system audit activity</h3><div id="platform-audit-activity" class="mt-2 max-h-64 overflow-auto space-y-2 text-xs text-slate-400">Loadingâ€¦</div></div>
+      </div>
+      <div class="rounded-xl border border-slate-800 p-3"><h3 class="text-sm font-bold text-white">Runtime error log</h3><div id="platform-runtime-errors" class="mt-2 max-h-48 overflow-auto space-y-2 text-xs text-slate-400">Loadingâ€¦</div></div>
+      <div class="rounded-xl border border-slate-800 p-3 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-sm font-bold text-white">Customer support queue</h3><p class="text-[10px] text-slate-500">Tickets submitted from authenticated client workspaces.</p></div><select id="support-status-filter" class="rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-xs text-white"><option value="">All statuses</option><option>OPEN</option><option>IN_PROGRESS</option><option>WAITING_ON_CUSTOMER</option><option>RESOLVED</option><option>CLOSED</option></select></div><div id="platform-support-requests" class="overflow-x-auto text-xs text-slate-400">Loadingâ€¦</div><p id="platform-operations-feedback" class="hidden rounded-lg px-3 py-2 text-xs"></p></div>
+      <div class="rounded-xl border border-slate-800 p-3"><h3 class="text-sm font-bold text-white">Persistent Meta alerts</h3><div id="platform-alerts" class="mt-2 max-h-48 overflow-auto space-y-2 text-xs text-slate-400">Loading…</div></div>
+      <p class="text-[10px] text-slate-500">Credential presence is separate from live connection verification. Google Ads remains unavailable until its API integration is implemented and authorized.</p>
+    </section>
 
     <!-- Super Admin Client Impersonation & Pre-filled Demo Logins Hub -->
     <div class="bg-gradient-to-r from-slate-900 via-wa-panel to-slate-900 border border-emerald-500/30 rounded-2xl p-5 shadow-2xl space-y-4">
@@ -180,6 +222,50 @@
             <span>Open TalentHire (On Behalf)</span>
           </button>
         </div>
+
+        <!-- Muruga Homecare Service Card -->
+        <div class="bg-[#061414] border border-teal-700/60 rounded-xl p-4 space-y-3 hover:border-teal-500 transition shadow-lg flex flex-col justify-between">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-white flex items-center gap-2">
+                <span class="w-6 h-6 rounded-md bg-teal-950 border border-teal-700 text-teal-300 font-bold flex items-center justify-center text-[10px]">MH</span>
+                Muruga Homecare Service
+              </span>
+              <span class="text-[9px] bg-teal-950 text-teal-300 border border-teal-800 px-1.5 py-0.2 rounded font-mono font-bold">PRO (NO CHARGE)</span>
+            </div>
+            <div class="text-[11px] text-slate-300 space-y-0.5 font-mono">
+              <div>Email: <span class="text-white">murugahomecareservice@gmail.com</span></div>
+              <div>WhatsApp: <span class="text-teal-300">+91 8925677119</span></div>
+              <div>Scope: <span class="text-emerald-400">Home Care, Nursing, Jobs</span></div>
+            </div>
+          </div>
+          <button type="button" onclick="impersonateClient('muruga-homecare')" class="w-full bg-teal-600 hover:bg-teal-500 text-white font-extrabold text-xs py-2 px-3 rounded-lg transition shadow flex items-center justify-center gap-2">
+            <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+            <span>Open Muruga Homecare</span>
+          </button>
+        </div>
+
+        <!-- Sai Mangala Homecare Service Card -->
+        <div class="bg-[#081318] border border-cyan-700/60 rounded-xl p-4 space-y-3 hover:border-cyan-500 transition shadow-lg flex flex-col justify-between">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-white flex items-center gap-2">
+                <span class="w-6 h-6 rounded-md bg-cyan-950 border border-cyan-700 text-cyan-300 font-bold flex items-center justify-center text-[10px]">SM</span>
+                Sai Mangala Homecare Service
+              </span>
+              <span class="text-[9px] bg-cyan-950 text-cyan-300 border border-cyan-800 px-1.5 py-0.2 rounded font-mono font-bold">PRO (NO CHARGE)</span>
+            </div>
+            <div class="text-[11px] text-slate-300 space-y-0.5 font-mono">
+              <div>Email: <span class="text-white">saimangalahomecare@gmail.com</span></div>
+              <div>WhatsApp: <span class="text-cyan-300">+91 7358120119</span></div>
+              <div>Scope: <span class="text-emerald-400">Home Care, Nursing, Jobs</span></div>
+            </div>
+          </div>
+          <button type="button" onclick="impersonateClient('sai-mangala-homecare')" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-extrabold text-xs py-2 px-3 rounded-lg transition shadow flex items-center justify-center gap-2">
+            <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+            <span>Open Sai Mangala Homecare</span>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -241,6 +327,89 @@
         </div>
       </div>
     </div>
+
+    <section class="bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between gap-3"><div><h2 class="text-lg font-bold text-white"><i class="fa-solid fa-bell text-amber-400 mr-2"></i>Agency Alerts</h2><p class="text-xs text-slate-400">Campaign status, performance, client budget, account connection, and token expiry checks.</p></div><button id="agency-alerts-refresh" class="rounded-lg bg-amber-800 px-3 py-2 text-xs font-bold text-white">Check alerts</button></div>
+      <div id="agency-alerts-list" class="text-xs text-slate-400">Check alerts to query live authorized client accounts.</div>
+      <p id="agency-alerts-checked" class="text-[10px] text-slate-500"></p>
+      <p class="text-[10px] text-slate-500">Alerts are in-app checks. Push/email delivery and configurable per-client rules are not enabled.</p>
+    </section>
+
+    <section class="bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-3">
+      <div class="flex items-center justify-between gap-3"><div><h2 class="text-lg font-bold text-white"><i class="fa-solid fa-clipboard-list text-indigo-400 mr-2"></i>Activity &amp; Audit Log</h2><p class="text-xs text-slate-400">Recent campaign and ad set changes made through this app.</p></div><button id="agency-activity-refresh" class="rounded-lg bg-indigo-900 px-3 py-2 text-xs font-bold text-white">Refresh log</button></div>
+      <div id="agency-activity-list" class="max-h-80 overflow-auto text-xs text-slate-400">Refresh to load recent activity.</div>
+    </section>
+
+    <section class="bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-wa pb-4">
+        <div><h2 class="text-lg font-bold text-white"><i class="fa-solid fa-people-group text-indigo-400 mr-2"></i>Agency Client Operations</h2><p class="text-xs text-slate-400">Assign multiple Meta ad accounts, client-scoped team members, and client budgets.</p></div>
+        <a id="agency-open-workspace" href="/admin.html?tenant=rta" class="text-xs bg-indigo-900 text-indigo-200 border border-indigo-700 rounded-lg px-3 py-2 font-semibold">Open client workspace</a>
+      </div>
+      <div class="grid md:grid-cols-3 gap-3">
+        <label class="text-xs text-slate-300">Client workspace<select id="agency-tenant" class="mt-1 w-full bg-slate-950 border border-wa rounded-lg px-3 py-2 text-white"></select></label>
+        <label class="text-xs text-slate-300">Monthly client budget (INR)<div class="mt-1 flex gap-2"><input id="agency-budget" type="number" min="0" step="100" class="min-w-0 flex-1 bg-slate-950 border border-wa rounded-lg px-3 py-2 text-white"><button id="agency-budget-save" class="bg-emerald-800 px-3 rounded-lg text-white font-semibold">Save</button></div></label>
+        <div class="text-xs text-slate-400 self-end pb-2">Campaigns, insights, and reports remain scoped to the selected client workspace.</div>
+      </div>
+      <div class="grid lg:grid-cols-2 gap-4">
+        <div class="rounded-xl border border-wa p-4 space-y-3"><h3 class="text-sm text-white font-bold">Meta advertising accounts</h3><form id="agency-account-form" class="flex flex-wrap gap-2"><input id="agency-account-id" required placeholder="act_123456789" class="flex-1 min-w-36 bg-slate-950 border border-wa rounded-lg px-3 py-2 text-xs text-white"><input id="agency-account-name" placeholder="Account name" class="flex-1 min-w-32 bg-slate-950 border border-wa rounded-lg px-3 py-2 text-xs text-white"><button class="bg-sky-800 text-white rounded-lg px-3 py-2 text-xs font-bold">Assign account</button></form><p class="text-[11px] text-slate-500">Assign only ad accounts authorized in the clientâ€™s Meta Business portfolio.</p><div id="agency-accounts" class="space-y-2 text-xs text-slate-300"></div></div>
+      <div class="rounded-xl border border-wa p-4 space-y-3"><h3 class="text-sm text-white font-bold">Client team &amp; permissions</h3><form id="agency-member-form" class="grid sm:grid-cols-2 gap-2"><input id="agency-member-name" placeholder="Full name" class="bg-slate-950 border border-wa rounded-lg px-3 py-2 text-xs text-white"><input id="agency-member-email" required type="email" placeholder="Email" class="bg-slate-950 border border-wa rounded-lg px-3 py-2 text-xs text-white"><select id="agency-member-role" class="bg-slate-950 border border-wa rounded-lg px-3 py-2 text-xs text-white"><option value="AGENCY_OWNER">Agency Owner Â· client admin</option><option value="AGENCY_ADMIN">Agency Admin Â· client admin</option><option value="CAMPAIGN_MANAGER">Campaign Manager Â· ads, not billing</option><option value="MARKETING_EXECUTIVE">Marketing Executive Â· prepare paused campaigns</option><option value="CLIENT_VIEWER">Client / Read-only User</option></select><button class="sm:col-span-2 bg-indigo-800 text-white rounded-lg px-3 py-2 text-xs font-bold">Create invitation link</button></form><p class="text-[10px] text-slate-500">The invite link expires in 7 days. Copy it and send it to the teammate directly. Email sending is not configured.</p><div id="agency-invite-result" class="hidden break-all rounded-lg border border-slate-700 bg-slate-950 p-2 text-xs text-sky-200"></div><div id="agency-members" class="space-y-2 text-xs text-slate-300"></div><div><h4 class="text-xs font-bold text-white">Ad account access matrix</h4><p class="my-1 text-[10px] text-slate-500">Owners and admins retain full access. Other users need explicit account permissions once the matrix is configured.</p><div id="agency-account-access" class="space-y-2 text-xs text-slate-300">Loading permissionsâ€¦</div></div></div>
+      </div>
+      <p id="agency-feedback" class="hidden text-xs rounded-lg px-3 py-2"></p>
+    </section>
+
+    <section class="bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-wa pb-4">
+        <div><h2 class="text-lg font-bold text-white"><i class="fa-brands fa-meta text-sky-400 mr-2"></i>Meta Ads Campaign Performance</h2><p class="text-xs text-slate-400">Meta-only live delivery and insights from authorized client ad accounts.</p></div>
+        <div class="flex flex-wrap gap-2 items-center">
+          <select id="agency-campaign-client" class="bg-slate-950 border border-wa rounded-lg px-2.5 py-2 text-xs text-white" aria-label="Filter by client"><option value="all">All clients</option></select>
+          <select id="agency-campaign-date" class="bg-slate-950 border border-wa rounded-lg px-2.5 py-2 text-xs text-white" aria-label="Performance date range"><option value="last_7d">Last 7 days</option><option value="last_30d" selected>Last 30 days</option><option value="this_month">This month</option><option value="last_month">Last month</option></select>
+          <select id="agency-campaign-account" class="bg-slate-950 border border-wa rounded-lg px-2.5 py-2 text-xs text-white" aria-label="Filter by Meta ad account"><option value="all">All ad accounts</option></select>
+          <select id="agency-campaign-name" class="bg-slate-950 border border-wa rounded-lg px-2.5 py-2 text-xs text-white" aria-label="Filter by campaign"><option value="all">All campaigns</option></select>
+          <select id="agency-campaign-status" class="bg-slate-950 border border-wa rounded-lg px-2.5 py-2 text-xs text-white" aria-label="Filter by campaign status"><option value="all">All statuses</option><option value="ACTIVE">Active</option><option value="PAUSED">Paused</option><option value="ISSUES">With issues</option></select>
+          <button id="agency-campaign-refresh" class="bg-sky-800 hover:bg-sky-700 text-white rounded-lg px-3 py-2 text-xs font-bold"><i class="fa-solid fa-rotate mr-1"></i>Refresh</button>
+        </div>
+      </div>
+      <div id="agency-campaign-totals" class="grid sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
+      <div id="agency-client-comparison" class="grid sm:grid-cols-2 xl:grid-cols-4 gap-3"></div>
+      <div id="agency-campaign-errors" class="hidden rounded-xl border border-amber-800 bg-amber-950/30 p-3 text-xs text-amber-200"></div>
+      <div id="agency-campaign-table" class="overflow-x-auto rounded-xl border border-slate-800"><div class="py-8 text-center text-xs text-slate-400">Choose Refresh to load authorized client campaigns.</div></div>
+      <p id="agency-campaign-synced" class="text-[10px] text-slate-500"></p>
+      <p class="text-[10px] text-slate-500">Meta Ads only. Google Ads actions and data are unavailable until a separate Google Ads integration is connected. CTR and conversion rates use the displayed Meta attribution data; ROAS appears only when Meta returns purchase value.</p>
+    </section>
+
+    <section class="bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-wa pb-4">
+        <div><h2 class="text-lg font-bold text-white"><i class="fa-solid fa-chart-line text-emerald-400 mr-2"></i>Advertising Reports &amp; Trends</h2><p class="text-xs text-slate-400">Custom-range campaign, client, placement, spend, and conversion reports from live Meta insights.</p></div>
+        <div class="flex items-center gap-2"><span class="rounded-full border border-sky-800 bg-sky-950/50 px-2 py-1 text-[9px] font-bold text-sky-300">META ONLY</span><button id="ads-report-export-excel" class="rounded-lg bg-emerald-800 px-3 py-2 text-xs font-bold text-white">Export Excel</button><button id="ads-report-export-pdf" class="rounded-lg bg-rose-900 px-3 py-2 text-xs font-bold text-white">Export PDF</button></div>
+      </div>
+      <div class="grid sm:grid-cols-2 xl:grid-cols-6 gap-2 items-end">
+        <label class="text-[11px] text-slate-300">Client<select id="ads-report-client" class="mt-1 w-full bg-slate-950 border border-wa rounded-lg px-2.5 py-2 text-xs text-white"><option value="all">All clients</option></select></label>
+        <label class="text-[11px] text-slate-300">From<input id="ads-report-from" type="date" class="mt-1 w-full bg-slate-950 border border-wa rounded-lg px-2.5 py-2 text-xs text-white"></label>
+        <label class="text-[11px] text-slate-300">To<input id="ads-report-to" type="date" class="mt-1 w-full bg-slate-950 border border-wa rounded-lg px-2.5 py-2 text-xs text-white"></label>
+        <label class="text-[11px] text-slate-300">Report view<select id="ads-report-view" class="mt-1 w-full bg-slate-950 border border-wa rounded-lg px-2.5 py-2 text-xs text-white"><option value="campaigns">Campaign performance</option><option value="clients">Client comparison</option><option value="placements">Facebook / Instagram comparison</option><option value="conversions">Conversion actions</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></label>
+        <label class="text-[11px] text-slate-300">Placement<select id="ads-report-placement" class="mt-1 w-full bg-slate-950 border border-wa rounded-lg px-2.5 py-2 text-xs text-white"><option value="all">All placements</option><option value="FACEBOOK">Facebook</option><option value="INSTAGRAM">Instagram</option><option value="MESSENGER">Messenger</option><option value="AUDIENCE_NETWORK">Audience Network</option></select></label>
+        <label class="text-[11px] text-slate-300">Currency<select id="ads-report-currency" class="mt-1 w-full bg-slate-950 border border-wa rounded-lg px-2.5 py-2 text-xs text-white"><option value="all">All currencies</option></select></label>
+        <button id="ads-report-generate" class="rounded-lg bg-sky-700 px-3 py-2 text-xs font-bold text-white"><i class="fa-solid fa-magnifying-glass-chart mr-1"></i>Generate</button>
+      </div>
+      <div id="ads-report-summary" class="grid sm:grid-cols-2 xl:grid-cols-5 gap-2"></div>
+      <div id="ads-report-trend" class="rounded-xl border border-slate-800 bg-slate-950/50 p-3"></div>
+      <div id="ads-report-errors" class="hidden rounded-lg border border-amber-800 bg-amber-950/30 p-3 text-xs text-amber-200"></div>
+      <div id="ads-report-table" class="overflow-x-auto rounded-xl border border-slate-800"><div class="py-8 text-center text-xs text-slate-400">Choose a client and date range to generate a report.</div></div>
+      <p id="ads-report-generated-at" class="text-[10px] text-slate-500"></p>
+      <div class="rounded-xl border border-slate-800 bg-slate-950/40 p-4 space-y-3">
+        <div><h3 class="text-sm font-bold text-white">Scheduled report generation</h3><p class="text-[10px] text-slate-500">Generate and retain the previous day, week, or monthâ€™s Meta report. Schedules use India Standard Time.</p></div>
+        <form id="ads-report-schedule-form" class="grid sm:grid-cols-2 xl:grid-cols-6 gap-2 items-end">
+          <input id="ads-report-schedule-name" placeholder="Schedule name" class="bg-slate-950 border border-wa rounded-lg px-2.5 py-2 text-xs text-white">
+          <select id="ads-report-schedule-client" class="bg-slate-950 border border-wa rounded-lg px-2.5 py-2 text-xs text-white"><option value="all">All clients</option></select>
+          <select id="ads-report-schedule-frequency" class="bg-slate-950 border border-wa rounded-lg px-2.5 py-2 text-xs text-white"><option value="DAILY">Daily</option><option value="WEEKLY">Weekly</option><option value="MONTHLY">Monthly</option></select>
+          <select id="ads-report-schedule-day" class="hidden bg-slate-950 border border-wa rounded-lg px-2.5 py-2 text-xs text-white"><option value="1">Monday / Day 1</option><option value="2">Tuesday / Day 2</option><option value="3">Wednesday / Day 3</option><option value="4">Thursday / Day 4</option><option value="5">Friday / Day 5</option><option value="6">Saturday / Day 6</option><option value="0">Sunday / Day 7</option></select>
+          <input id="ads-report-schedule-time" type="time" value="09:00" class="bg-slate-950 border border-wa rounded-lg px-2.5 py-2 text-xs text-white">
+          <button class="rounded-lg bg-indigo-800 px-3 py-2 text-xs font-bold text-white">Add schedule</button>
+        </form>
+        <div id="ads-report-schedules" class="space-y-2 text-xs"></div>
+      </div>
+      <p class="text-[10px] text-slate-500">Google Ads is not connected yet and is excluded from these totals. Facebook and Instagram are shown as Meta placement breakdowns. Campaign insights can be delayed or limited by Metaâ€™s permissions and account attribution settings.</p>
+    </section>
 
     <!-- Customer Orders & Subscription Billing -->
     <div class="bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
@@ -478,7 +647,7 @@
               <span class="text-sky-400 font-mono text-[10px] ml-1">(act_CLIENT_META)</span>
             </label>
             <select id="new-cli-meta-account" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white font-mono text-xs">
-              <option value="act_1188979787029754" selected>act_1188979787029754 &mdash; Smeram Industries (₹999.99)</option>
+              <option value="act_1188979787029754" selected>act_1188979787029754 &mdash; Smeram Industries (â‚¹999.99)</option>
               <option value="act_1668276348359388">act_1668276348359388 &mdash; Smeram Naturals D2C Portfolio</option>
               <option value="act_102938475610293">act_102938475610293 &mdash; Recruitment Training Academy</option>
               <option value="act_104829104928172">act_104829104928172 &mdash; TalentHire Global Solutions</option>
@@ -503,19 +672,27 @@
           <div>
             <label class="block font-semibold text-slate-300 mb-1">Subscription Plan</label>
             <select id="new-cli-plan" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white">
-              <option value="Meta Ads Direct Pro">Meta Ads Direct Pro (₹8,999/mo - Smeram Naturals)</option>
-              <option value="Growth Pro">Growth Pro Omnichannel (₹12,999/mo - RTA)</option>
-              <option value="Starter Pilot">Starter Pilot (₹4,999/mo)</option>
-              <option value="Enterprise Scale">Enterprise Scale (₹29,999/mo)</option>
+              <option value="Meta Ads Direct Pro">Meta Ads Direct Pro (â‚¹8,999/mo - Smeram Naturals)</option>
+              <option value="Growth Pro">Growth Pro Omnichannel (â‚¹12,999/mo - RTA)</option>
+              <option value="Starter Pilot">Starter Pilot (â‚¹4,999/mo)</option>
+              <option value="Enterprise Scale">Enterprise Scale (â‚¹29,999/mo)</option>
             </select>
           </div>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Parent agency workspace (optional)</label>
+          <select id="new-cli-agency" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white"><option value="">Standalone business</option></select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="block font-semibold text-slate-300">SaaS subscription plan<select id="new-cli-saas-plan" class="mt-1 w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white"></select></label>
+          <label class="block font-semibold text-slate-300">Billing interval<select id="new-cli-billing-interval" class="mt-1 w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white"><option value="monthly">Monthly</option><option value="annual">Annual</option></select></label>
         </div>
         <div>
           <label class="block font-semibold text-slate-300 mb-1">AiSensy / ZKWA Key <span class="text-slate-500 font-normal">(Only for WhatsApp tiers)</span></label>
           <input id="new-cli-aisensy" placeholder="Live Project API Key (leave empty for Meta Ads Only)" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white font-mono" />
         </div>
         <div>
-          <label class="block font-semibold text-slate-300 mb-1">Monthly Meta Ad Budget (₹ INR)</label>
+          <label class="block font-semibold text-slate-300 mb-1">Monthly Meta Ad Budget (â‚¹ INR)</label>
           <input id="new-cli-budget" type="number" value="25000" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white font-mono" />
         </div>
         <div class="flex justify-end gap-2 pt-3 border-t border-wa">
@@ -551,7 +728,7 @@
             </select>
           </div>
           <div>
-            <label class="block font-semibold text-slate-300 mb-1">Amount (₹ INR)</label>
+            <label class="block font-semibold text-slate-300 mb-1">Amount (â‚¹ INR)</label>
             <input id="new-ord-amount" type="number" value="12999" required class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white font-mono" />
           </div>
         </div>
@@ -629,7 +806,7 @@
                 <span class="text-slate-400 font-normal text-[11px] ml-1">(Super Admin Partner Meta ID router)</span>
               </label>
               <select id="gw-meta-client-select" onchange="onGatewayClientSelect(this.value)" class="w-full bg-slate-900 border border-sky-800/60 rounded-xl px-3 py-2 text-white font-semibold text-xs focus:border-sky-400">
-                <option value="smeram" selected>Smeram Industries (smeram) &mdash; Meta Ads Direct (act_1188979787029754 • ₹999.99)</option>
+                <option value="smeram" selected>Smeram Industries (smeram) &mdash; Meta Ads Direct (act_1188979787029754 â€¢ â‚¹999.99)</option>
                 <option value="rta">Recruitment Training Academy (rta) &mdash; Omnichannel (act_102938475610293)</option>
                 <option value="talenthire">TalentHire Global Solutions (talenthire) &mdash; act_104829104928172</option>
                 <option value="master">Super Admin Master Partner Account (Full Control)</option>
@@ -643,7 +820,7 @@
                   <span class="text-sky-400 font-mono text-[10px] ml-1">(act_CLIENT_META id to select)</span>
                 </label>
                 <select id="gw-meta-account-select" onchange="onGatewayAdAccountDropdownChange(this.value)" class="w-full bg-slate-900 border border-wa rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-sky-500 mb-1.5">
-                  <option value="act_1188979787029754" selected>act_1188979787029754 &mdash; Smeram Industries (Active • Available Funds ₹999.99)</option>
+                  <option value="act_1188979787029754" selected>act_1188979787029754 &mdash; Smeram Industries (Active â€¢ Available Funds â‚¹999.99)</option>
                   <option value="act_1668276348359388">act_1668276348359388 &mdash; Smeram Naturals D2C Portfolio</option>
                   <option value="act_102938475610293">act_102938475610293 &mdash; Recruitment Training Academy</option>
                   <option value="act_104829104928172">act_104829104928172 &mdash; TalentHire Global Solutions</option>
@@ -691,7 +868,7 @@
                   <i class="fa-solid fa-arrows-rotate"></i> Check Status
                 </button>
                 <a href="https://business.facebook.com/settings/security" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 bg-sky-600 hover:bg-sky-500 text-white rounded text-xs flex items-center gap-1 font-semibold transition">
-                  <i class="fa-solid fa-shield-halved"></i> Security Centre ↗
+                  <i class="fa-solid fa-shield-halved"></i> Security Centre â†—
                 </a>
               </div>
             </div>
@@ -721,11 +898,11 @@
             <!-- Direct Quick Deep-Links -->
             <div class="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
               <span class="text-slate-400">Quick Links:</span>
-              <a href="https://business.facebook.com/settings/security" target="_blank" class="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 text-sky-300 border border-slate-800 rounded">Security Centre ↗</a>
-              <a href="https://business.facebook.com/settings/info" target="_blank" class="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 rounded">Business Info ↗</a>
-              <a href="https://business.facebook.com/settings/owned-domains" target="_blank" class="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 rounded">Domains ↗</a>
-              <a href="https://business.facebook.com/settings/whatsapp-business-accounts" target="_blank" class="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 text-emerald-300 border border-slate-800 rounded">WhatsApp Accounts ↗</a>
-              <a href="https://business.facebook.com/settings/pages" target="_blank" class="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 text-blue-300 border border-slate-800 rounded">Facebook Pages ↗</a>
+              <a href="https://business.facebook.com/settings/security" target="_blank" class="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 text-sky-300 border border-slate-800 rounded">Security Centre â†—</a>
+              <a href="https://business.facebook.com/settings/info" target="_blank" class="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 rounded">Business Info â†—</a>
+              <a href="https://business.facebook.com/settings/owned-domains" target="_blank" class="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 rounded">Domains â†—</a>
+              <a href="https://business.facebook.com/settings/whatsapp-business-accounts" target="_blank" class="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 text-emerald-300 border border-slate-800 rounded">WhatsApp Accounts â†—</a>
+              <a href="https://business.facebook.com/settings/pages" target="_blank" class="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 text-blue-300 border border-slate-800 rounded">Facebook Pages â†—</a>
             </div>
           </div>
         </div>
@@ -1013,9 +1190,9 @@
             <span class="text-sky-400 font-mono text-[10px] ml-1">(act_CLIENT_META id to select)</span>
           </label>
           <select id="modal-sel-ad-account" onchange="onModalAdAccountChange(this.value)" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-sky-500">
-            <option value="act_1188979787029754" selected>act_1188979787029754 &mdash; Smeram Industries (Active &bull; Available Funds ₹999.99)</option>
+            <option value="act_1188979787029754" selected>act_1188979787029754 &mdash; Smeram Industries (Active &bull; Available Funds â‚¹999.99)</option>
             <option value="act_1668276348359388">act_1668276348359388 &mdash; Smeram Naturals D2C Portfolio</option>
-            <option value="act_102938475610293">act_102938475610293 &mdash; Recruitment Training Academy (Active &bull; ₹2,500)</option>
+            <option value="act_102938475610293">act_102938475610293 &mdash; Recruitment Training Academy (Active &bull; â‚¹2,500)</option>
             <option value="act_104829104928172">act_104829104928172 &mdash; TalentHire Global Solutions</option>
             <option value="custom">+ Enter Custom Ad Account ID</option>
           </select>

@@ -4,6 +4,10 @@ An enterprise-grade, omnichannel Click-to-WhatsApp (CTWA) ad automation, student
 
 Built with **Node.js + Express** supporting **PostgreSQL** and **MySQL**.
 
+## Meta Ads product boundary
+
+ZK MetaAds can create, publish, manage, and measure eligible Meta campaigns from the tenant workspace. It does not bypass Meta-controlled requirements: the business owner must grant OAuth consent and assets, configure billing, complete Meta verification/app review where required, and resolve any review or account restriction imposed by Meta. Campaign creation is synced as **paused**; delivery begins only after an explicit, confirmed activation.
+
 ---
 
 ## 🚀 Key Subsystems & Core Capabilities
@@ -81,3 +85,12 @@ npm run db:reset
 - Set `ADMIN_TOKEN` in `.env` to protect private admin APIs with `x-admin-token`.
 - System User permanent tokens are supported for Meta Graph API calls to avoid expiration.
 - In-memory simulation mode is active by default when live credentials are not present in `.env`.
+
+### Production execution policy
+
+Set `APP_ENV=production` only after configuring `JWT_SECRET`,
+`CREDENTIAL_ENCRYPTION_KEY`, `META_APP_ID`, `META_APP_SECRET`, and
+`META_WEBHOOK_VERIFY_TOKEN`. Production rejects unconfigured integrations and
+failed Meta publishes; it never returns simulated campaign IDs as successful
+live advertisements. Run `npm run db:migrate` before enabling customer traffic
+to create the Meta remote-object, sync-job, and audit-event tables.

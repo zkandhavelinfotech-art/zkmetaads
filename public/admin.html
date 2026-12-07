@@ -186,14 +186,12 @@
     <!-- Brand / Identity Header -->
     <div class="px-4 py-3.5 border-b border-[#121b22] flex items-center justify-between bg-[#040608]">
       <a href="/client/admin" class="flex items-center gap-2.5 hover:opacity-95 transition min-w-0">
-        <img id="sidebar-tenant-logo" src="/img/rta-logo.png" alt="Logo" class="h-8 w-auto rounded shadow shrink-0" />
+        <img id="sidebar-tenant-logo" src="/img/favicon.png" alt="Logo" class="h-8 w-auto rounded shadow shrink-0" />
         <div class="min-w-0">
-          <div id="sidebar-tenant-name" class="font-extrabold text-white text-xs leading-tight truncate">Recruitment
-            Training</div>
+          <div id="sidebar-tenant-name" class="font-extrabold text-white text-xs leading-tight truncate">ZKMetaAds</div>
           <div class="text-[10px] text-slate-400 font-medium flex items-center gap-1.5 mt-0.5">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-            <span id="sidebar-tenant-subtitle" class="text-emerald-400 font-mono font-semibold truncate">Client
-              Admin</span>
+            <span id="sidebar-tenant-subtitle" class="text-emerald-400 font-mono font-semibold truncate">Client Workspace</span>
             <span class="text-slate-600">&bull;</span>
             <span class="text-[9px] text-slate-500 font-mono">v1.0.0</span>
           </div>
@@ -231,10 +229,10 @@
       </div>
 
       <!-- 2. META MARKETING SUITE -->
-      <div>
+      <div id="sidebar-group-meta">
         <div class="sidebar-group-title">Meta Marketing Suite</div>
         <div class="space-y-0.5">
-          <button data-tab="meta-login" class="sidebar-nav-item" title="Meta Account Profile, Gmail Linkage & Ad Account Authentication">
+          <button data-tab="meta-login" id="nav-tab-meta-login" class="sidebar-nav-item" title="Meta Account Profile, Gmail Linkage & Ad Account Authentication">
             <div class="flex items-center gap-2.5 truncate">
               <i class="fa-brands fa-facebook w-4 text-center text-[#1877F2]"></i>
               <span class="truncate font-semibold text-white">Meta Account Profile</span>
@@ -242,7 +240,7 @@
             <span id="sidebar-meta-auth-badge"
               class="text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-800 font-mono font-bold">AUTH</span>
           </button>
-          <button data-tab="ads" class="sidebar-nav-item" title="Meta CTWA ad campaigns & budget">
+          <button data-tab="ads" id="nav-tab-ads" class="sidebar-nav-item" title="Meta CTWA ad campaigns & budget">
             <div class="flex items-center gap-2.5 truncate">
               <i class="fa-solid fa-bullhorn w-4 text-center text-emerald-400"></i>
               <span class="truncate">Meta Ads Manager</span>
@@ -250,7 +248,7 @@
             <span id="sidebar-ads-badge"
               class="text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-800 font-mono">CTWA</span>
           </button>
-          <a href="/meta-review.html" target="_blank" class="sidebar-nav-item text-sky-300 hover:text-white"
+          <a href="/meta-review.html" id="nav-link-app-review" target="_blank" class="sidebar-nav-item text-sky-300 hover:text-white"
             title="Meta Login Product & App Review Verification Hub">
             <div class="flex items-center gap-2.5 truncate">
               <i class="fa-brands fa-meta w-4 text-center text-sky-400"></i>
@@ -484,14 +482,15 @@
           <div
             id="sidebar-user-avatar"
             class="w-8 h-8 rounded-lg bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold text-xs shrink-0">
-            PS
+            CA
           </div>
           <div class="min-w-0">
-            <div id="sidebar-user-name" class="text-xs font-bold text-white truncate">Priya Sharma</div>
-            <div id="sidebar-user-role" class="text-[10px] text-slate-400 truncate">Academy Director</div>
+            <div id="sidebar-user-name" class="text-xs font-bold text-white truncate">Client Admin</div>
+            <div id="sidebar-user-role" class="text-[10px] text-slate-400 truncate">Multi-Client Workspace</div>
           </div>
         </div>
         <a href="/login"
+          onclick="if (typeof window.handleAdminLogout === 'function') { event.preventDefault(); window.handleAdminLogout(); }"
           class="text-slate-400 hover:text-rose-400 p-1.5 rounded-lg hover:bg-rose-950/30 transition shrink-0"
           title="Log Out">
           <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
@@ -522,7 +521,7 @@
 
       <!-- Center: Tenant Workspace Switcher & Solution Type Badge -->
       <div class="flex items-center gap-2">
-        <div class="flex items-center gap-1.5 bg-[#090e13] border border-[#182530] rounded-xl px-2.5 py-1">
+        <div id="workspace-switcher-wrap" class="flex items-center gap-1.5 bg-[#090e13] border border-[#182530] rounded-xl px-2.5 py-1">
           <i class="fa-solid fa-building-circle-check text-slate-400 text-xs"></i>
           <label for="tenant-switcher"
             class="text-[10px] uppercase text-slate-400 font-semibold tracking-wider hidden xl:inline">Workspace:</label>
@@ -530,8 +529,22 @@
             class="bg-transparent text-white text-xs font-semibold focus:outline-none cursor-pointer pr-1">
             <option value="rta">RTA Academy (Meta + WhatsApp)</option>
             <option value="smeram">Smeram Naturals (Meta Ads Only)</option>
+            <option value="muruga-homecare">Muruga Homecare Service</option>
+            <option value="sai-mangala-homecare">Sai Mangala Homecare Service</option>
             <option value="talenthire">TalentHire Solutions</option>
           </select>
+        </div>
+        <button id="btn-workspace-hub" type="button" onclick="openWorkspaceHubModal()"
+          class="inline-flex items-center gap-1.5 bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-700/70 text-indigo-200 hover:text-white px-2.5 py-1 rounded-xl text-[11px] font-semibold transition"
+          title="Browse and test any client workspace on their behalf">
+          <i class="fa-solid fa-layer-group text-indigo-400 text-[11px]"></i>
+          <span class="hidden sm:inline">All Clients</span>
+        </button>
+        <a href="/client/ads" class="inline-flex items-center gap-1.5 rounded-xl border border-sky-800 bg-sky-950/60 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-900" title="Open client Meta Ads and subscription portal"><i class="fa-solid fa-chart-line"></i><span class="hidden sm:inline">Client Portal</span></a>
+        <div id="locked-customer-pill"
+          class="hidden items-center gap-1.5 bg-[#090e13] border border-emerald-800/70 rounded-xl px-3 py-1 text-xs font-semibold text-emerald-300">
+          <i class="fa-solid fa-lock text-emerald-400 text-[10px]"></i>
+          <span id="locked-customer-name">Customer Account</span>
         </div>
         <span id="tenant-type-badge"
           class="hidden md:inline-flex items-center gap-1 bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded-full text-[10px] font-bold font-mono">
@@ -1227,8 +1240,8 @@
 
         <!-- 2-Column Authentication & Account Status Cards -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <!-- Column 1: Business Google / Gmail Authentication Bridge -->
-          <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+          <!-- Column 1: Business Google / Gmail Authentication Bridge (Only shown when workspace has Google / Google Ads enabled or Agency mode) -->
+          <div id="google-workspace-bridge-card" class="hidden bg-slate-900/70 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
             <div class="flex items-center justify-between border-b border-slate-800 pb-3">
               <div class="flex items-center gap-2.5">
                 <div class="w-8 h-8 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center text-sm">
@@ -1411,13 +1424,13 @@
                   </select>
                 </div>
                 <div class="flex items-center justify-between text-[10px] text-slate-500 font-mono">
-                  <span>Token Status: <strong id="meta-token-days-left" class="text-emerald-400">60 days active</strong></span>
+                  <span>Token Status: <strong id="meta-token-days-left" class="text-amber-300">Not live verified</strong></span>
                   <button type="button" onclick="handleRefreshToken()" class="text-sky-400 hover:underline flex items-center gap-1 font-sans">
                     <i class="fa-solid fa-arrows-rotate text-[9px]"></i> Refresh 60-Day Token
                   </button>
                 </div>
                 <div id="meta-scope-check-card" class="text-[10px] flex items-center justify-between pt-1 border-t border-slate-800 text-slate-400">
-                  <span id="meta-scope-status-text"><i class="fa-solid fa-circle-check text-emerald-400"></i> All 9 Core Scopes Active &amp; Verified</span>
+                  <span id="meta-scope-status-text"><i class="fa-solid fa-circle-exclamation text-amber-400"></i> Permissions not live verified</span>
                   <button type="button" onclick="checkMetaPermissions()" class="text-emerald-400 hover:underline font-sans text-[10px]">
                     Validate Scopes
                   </button>
@@ -1427,7 +1440,7 @@
                 <div class="text-[10px] flex items-center justify-between pt-1 border-t border-slate-800 text-slate-400">
                   <span id="meta-leadgen-webhook-status-text" class="flex items-center gap-1.5 font-mono text-emerald-400">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span>Leadgen Webhook: Active (/webhook/facebook)</span>
+                    <span>Leadgen webhook status: check server configuration</span>
                   </span>
                   <button type="button" onclick="triggerTestLeadgenWebhook()" class="text-sky-400 hover:underline font-sans text-[10px] flex items-center gap-1">
                     <i class="fa-solid fa-bolt text-[9px]"></i> Test Inbound Lead
@@ -1439,22 +1452,22 @@
                   <div class="text-[10px] flex items-center justify-between text-slate-300">
                     <span class="flex items-center gap-1.5 cursor-pointer hover:text-white" onclick="openEmqScorecardModal()">
                       <i class="fa-solid fa-chart-line text-emerald-400"></i>
-                      <span>Meta Pixel ID: <strong id="profile-card-pixel-id" class="text-sky-300 font-mono">109283746592019</strong></span>
+                      <span>Meta Pixel ID: <strong id="profile-card-pixel-id" class="text-sky-300 font-mono">Not verified</strong></span>
                     </span>
-                    <span class="text-[10px] text-emerald-300 font-mono font-bold bg-emerald-950 px-2 py-0.5 rounded border border-emerald-800 flex items-center gap-1">
-                      Event Match Quality: <strong id="meta-emq-score-badge">8.8 / 10</strong> (Excellent)
+                    <span class="text-[10px] text-slate-300 font-mono font-bold bg-slate-900 px-2 py-0.5 rounded border border-slate-700 flex items-center gap-1">
+                      Event Match Quality: <strong id="meta-emq-score-badge">Not measured</strong>
                     </span>
                   </div>
                   <!-- Visual EMQ Progress Bar -->
                   <div class="w-full bg-slate-900 rounded-full h-1.5 overflow-hidden border border-slate-800 cursor-pointer" onclick="openEmqScorecardModal()" title="Click to view full EMQ Scorecard">
-                    <div class="bg-gradient-to-r from-emerald-500 via-teal-400 to-sky-400 h-1.5 rounded-full" style="width: 88%"></div>
+                    <div class="bg-slate-600 h-1.5 rounded-full" style="width: 0%"></div>
                   </div>
                   <!-- CAPI Checkmark Chips for Hashed Email, Hashed Phone, IP Address, and User Agent -->
                   <div class="flex items-center justify-between gap-1 flex-wrap text-[9px] font-mono text-slate-400 pt-0.5">
-                    <span class="bg-emerald-950/70 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-800/80 flex items-center gap-1"><i class="fa-solid fa-check text-emerald-400 text-[8px]"></i> Hashed Email</span>
-                    <span class="bg-emerald-950/70 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-800/80 flex items-center gap-1"><i class="fa-solid fa-check text-emerald-400 text-[8px]"></i> Hashed Phone</span>
-                    <span class="bg-emerald-950/70 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-800/80 flex items-center gap-1"><i class="fa-solid fa-check text-emerald-400 text-[8px]"></i> IP Address</span>
-                    <span class="bg-emerald-950/70 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-800/80 flex items-center gap-1"><i class="fa-solid fa-check text-emerald-400 text-[8px]"></i> User Agent</span>
+                    <span class="bg-slate-900 text-slate-400 px-1.5 py-0.2 rounded border border-slate-700">Email match data not checked</span>
+                    <span class="bg-slate-900 text-slate-400 px-1.5 py-0.2 rounded border border-slate-700">Phone match data not checked</span>
+                    <span class="bg-slate-900 text-slate-400 px-1.5 py-0.2 rounded border border-slate-700">IP match data not checked</span>
+                    <span class="bg-slate-900 text-slate-400 px-1.5 py-0.2 rounded border border-slate-700">User agent data not checked</span>
                     <button type="button" onclick="openEmqScorecardModal()" class="text-sky-400 hover:underline font-sans text-[9px] ml-auto">
                       Scorecard &rarr;
                     </button>
@@ -1465,7 +1478,7 @@
                 <div class="text-[10px] flex items-center justify-between pt-1 border-t border-slate-800 text-slate-400">
                   <span class="flex items-center gap-1.5 font-mono text-rose-300">
                     <i class="fa-solid fa-shield-halved text-rose-400"></i>
-                    <span>Stop-Loss &amp; Scale Rules: <strong id="meta-rules-active-badge" class="text-emerald-400">4 Active</strong></span>
+                    <span>Stop-Loss &amp; Scale Rules: <strong id="meta-rules-active-badge" class="text-slate-300">Not live verified</strong></span>
                   </span>
                   <button type="button" onclick="openAutomatedRulesModal()" class="text-rose-400 hover:underline font-sans text-[10px] flex items-center gap-1">
                     <i class="fa-solid fa-sliders text-[9px]"></i> Guardrails
@@ -1474,7 +1487,7 @@
               </div>
 
               <div class="pt-1">
-                <button type="button" id="btn-meta-reauth-facebook"
+                <button type="button" id="btn-meta-reauth-facebook" onclick="triggerMetaOAuthLogin()"
                   class="w-full bg-[#1877F2] hover:bg-[#166fe5] text-white font-bold py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-2 shadow transition">
                   <i class="fa-brands fa-facebook text-sm"></i>
                   <span>Re-Authenticate Facebook Profile</span>
@@ -1547,12 +1560,15 @@
                 <div class="flex items-center justify-between text-[10px] text-slate-400 flex-wrap gap-2 pt-0.5">
                   <span>Authenticates real Ad Account balances, leads, and live Facebook campaign dispatches.</span>
                   <div class="flex items-center gap-2">
-                    <a href="/auth/facebook" class="text-sky-400 hover:underline flex items-center gap-1 font-semibold">
+                    <a href="#" onclick="triggerMetaOAuthLogin(); return false" class="text-sky-400 hover:underline flex items-center gap-1 font-semibold">
                       <i class="fa-brands fa-facebook"></i> <span>OAuth Dialog</span>
                     </a>
                     <span class="text-slate-600">&bull;</span>
                     <button type="button" onclick="discoverDirectMetaAssets()" class="text-emerald-400 hover:underline flex items-center gap-1 font-semibold">
                       <i class="fa-solid fa-arrows-rotate"></i> <span>Verify &amp; Discover Live Assets</span>
+                    </button>
+                    <button type="button" onclick="selectDiscoveredMetaAssets()" class="text-amber-300 hover:underline flex items-center gap-1 font-semibold">
+                      <i class="fa-solid fa-check"></i> <span>Use Selected Assets</span>
                     </button>
                   </div>
                 </div>
@@ -1560,22 +1576,25 @@
 
               <div>
                 <label class="block text-xs font-semibold text-slate-300 mb-1">Facebook Ad Account ID <span class="text-rose-400">*</span></label>
-                <input id="input-meta-ad-account-id" type="text" placeholder="e.g. act_1668276348359388"
+                <input id="input-meta-ad-account-id" list="meta-ad-account-options" type="text" placeholder="Select a discovered Meta account"
                   class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-emerald-500 focus:outline-none" />
+                <datalist id="meta-ad-account-options"></datalist>
                 <span class="text-[10px] text-slate-400 mt-1 block">Account string beginning with <code class="text-emerald-400">act_</code></span>
               </div>
 
               <div>
                 <label class="block text-xs font-semibold text-slate-300 mb-1">Business Manager (BM) ID / Name</label>
-                <input id="input-meta-bm-id" type="text" placeholder="e.g. BM_9921405102 (Smeram Naturals)"
+                <input id="input-meta-bm-id" list="meta-business-options" type="text" placeholder="Select a discovered Meta Business Portfolio"
                   class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-emerald-500 focus:outline-none" />
+                <datalist id="meta-business-options"></datalist>
                 <span class="text-[10px] text-slate-400 mt-1 block">Meta Business Portfolio Identifier</span>
               </div>
 
               <div>
                 <label class="block text-xs font-semibold text-slate-300 mb-1">Designated Facebook Page ID <span class="text-rose-400">*</span></label>
-                <input id="input-meta-page-id" type="text" placeholder="e.g. 994120583194012"
+                <input id="input-meta-page-id" list="meta-page-options" type="text" placeholder="Select a discovered Facebook Page"
                   class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-emerald-500 focus:outline-none" />
+                <datalist id="meta-page-options"></datalist>
                 <span class="text-[10px] text-slate-400 mt-1 block">Numeric Page ID for CTWA &amp; post dispatches</span>
               </div>
 
@@ -1584,6 +1603,14 @@
                 <input id="input-meta-page-name" type="text" placeholder="e.g. Smeram Naturals Ayurvedic Wellness"
                   class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:border-emerald-500 focus:outline-none" />
                 <span class="text-[10px] text-slate-400 mt-1 block">Public brand page name</span>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Website Conversion Pixel</label>
+                <input id="input-meta-pixel-id" list="meta-pixel-options" type="text" placeholder="Select an authorized Pixel for Sales campaigns"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-emerald-500 focus:outline-none" />
+                <datalist id="meta-pixel-options"></datalist>
+                <span class="text-[10px] text-slate-400 mt-1 block">Required for website purchase optimization</span>
               </div>
 
               <div>
@@ -1662,7 +1689,7 @@
                 <option value="994120583194013" style="background:#090e17; color:#fff;">Smeram Herbal Remedies Official (ID: 994120583194013)</option>
               </select>
               <div id="active-page-preview-pill" class="mt-1 flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-blue-950/40 border border-blue-900/40 text-blue-300 font-mono text-[11px]">
-                <span class="flex items-center gap-1.5"><i class="fa-brands fa-facebook text-blue-400"></i> <strong id="active-page-preview-text">Smeram Naturals (1439741722551615)</strong></span>
+                <span class="flex items-center gap-1.5"><i class="fa-brands fa-facebook text-blue-400"></i> <strong id="active-page-preview-text">No live Facebook Page selected</strong></span>
                 <span class="text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-800 font-bold">READY FOR ADS</span>
               </div>
               <p class="text-[10px] text-slate-400">This Page receives campaign posts, CTWA ads, and automated applicant / customer comments.</p>
@@ -1706,18 +1733,18 @@
             <div>
               <div class="font-extrabold text-white text-base tracking-tight flex items-center gap-2">
                 <span>Meta Ads Manager</span>
-                <span class="text-[10px] bg-emerald-950/90 text-emerald-300 border border-emerald-800/80 px-2.5 py-0.5 rounded-full font-mono font-bold flex items-center gap-1 shadow-xs">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> LIVE v1.6.0
+                <span class="text-[10px] bg-slate-800 text-slate-300 border border-slate-700 px-2.5 py-0.5 rounded-full font-mono font-bold flex items-center gap-1 shadow-xs">
+                  <i class="fa-solid fa-circle-info"></i> META API
                 </span>
                 <span id="tenant-mode-indicator" class="text-[10px] bg-slate-800/90 text-slate-300 border border-slate-700/80 px-2.5 py-0.5 rounded-full font-mono hidden sm:inline-block">D2C Meta Traffic</span>
               </div>
               <div class="text-xs text-slate-400 mt-0.5 flex items-center gap-2 flex-wrap">
                 <span id="header-meta-account-pill" class="text-sky-300 font-mono text-[11px] flex items-center gap-1">
-                  <i class="fa-solid fa-building text-[10px] text-sky-400"></i> act_1668276348359388 &bull; Smeram Naturals D2C
+                  <i class="fa-solid fa-building text-[10px] text-sky-400"></i> No live ad account selected
                 </span>
                 <span class="text-slate-600">&bull;</span>
                 <span class="text-emerald-400 font-semibold flex items-center gap-1 text-[11px]">
-                  <i class="fa-solid fa-bolt text-[10px]"></i> Meta Pixel + CAPI Active
+                  <i class="fa-solid fa-circle-info text-[10px]"></i> Pixel and CAPI status requires verification
                 </span>
                 <span id="ads-dirty" class="hidden text-[10px] text-amber-300 font-mono animate-pulse font-bold bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-700/50">Unsaved Changes</span>
               </div>
@@ -1765,6 +1792,72 @@
               <span>Create Ad (5 Types)</span>
             </button>
           </div>
+        </div>
+
+        <section id="meta-live-workspace" class="grid xl:grid-cols-[minmax(280px,0.8fr)_minmax(0,2fr)] gap-4">
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-white">Live setup readiness</h3>
+                <p class="text-[11px] text-slate-400 mt-1">Verified against your current Meta connection.</p>
+              </div>
+              <button type="button" onclick="refreshMetaAdsWorkspace()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 text-[11px] font-semibold"><i class="fa-solid fa-arrows-rotate mr-1"></i>Check</button>
+            </div>
+            <div id="meta-ads-readiness" class="space-y-2" aria-live="polite"><p class="text-xs text-slate-400">Loading live setup status…</p></div>
+            <div class="border-t border-slate-800 pt-3 flex flex-wrap gap-2">
+              <button type="button" onclick="triggerMetaOAuthLogin()" class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold"><i class="fa-brands fa-meta mr-1"></i>Connect Meta</button>
+              <button type="button" onclick="discoverDirectMetaAssets()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">Discover assets</button>
+              <button type="button" onclick="selectDiscoveredMetaAssets()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">Save selection</button>
+            </div>
+            <p id="meta-app-setup-note" class="text-[10px] text-slate-500 leading-relaxed"></p>
+            <a id="meta-app-review-guide-link" href="/meta-ads-live-setup" target="_blank" class="inline-flex text-[10px] text-sky-400 hover:underline">Open Meta app and OAuth setup guide <i class="fa-solid fa-arrow-up-right-from-square ml-1"></i></a>
+          </div>
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-3 min-w-0">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-white">Campaigns from Meta</h3>
+                <p id="meta-live-campaign-caption" class="text-[11px] text-slate-400 mt-1">Live delivery and performance data for the selected account.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <select id="meta-live-date-preset" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white" aria-label="Insights date range">
+                  <option value="last_7d">Last 7 days</option><option value="last_30d" selected>Last 30 days</option><option value="this_month">This month</option><option value="last_month">Last month</option><option value="maximum">Maximum</option>
+                </select>
+                <button type="button" onclick="refreshMetaAdsWorkspace({campaigns:true})" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 text-[11px] font-semibold"><i class="fa-solid fa-rotate mr-1"></i>Refresh</button>
+                <button type="button" onclick="openMetaCampaignWizard()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"><i class="fa-solid fa-plus mr-1"></i>Create campaign</button>
+              </div>
+            </div>
+            <div id="meta-live-campaign-list" class="overflow-x-auto" aria-live="polite"><p class="text-xs text-slate-400 py-6 text-center">Connect Meta and select an authorized ad account to load live campaigns.</p></div>
+          </div>
+        </section>
+
+        <div id="meta-adset-editor" class="hidden fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+          <form id="meta-adset-editor-form" onsubmit="submitMetaAdSetEditor(event)" class="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl space-y-3">
+            <div class="flex items-center justify-between"><div><h3 class="text-base font-bold text-white">Edit ad set</h3><p class="text-[11px] text-slate-400 mt-1">Changes are sent to the selected live Meta account.</p></div><button type="button" onclick="closeMetaAdSetEditor()" class="text-slate-400 hover:text-white" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
+            <input id="meta-adset-editor-id" type="hidden">
+            <label class="block text-xs text-slate-300">Daily budget (account currency)<input id="meta-adset-editor-budget" type="number" min="0.01" step="0.01" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></label>
+            <div class="grid grid-cols-2 gap-3"><label class="block text-xs text-slate-300">Minimum age<input id="meta-adset-editor-age-min" type="number" min="18" max="65" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></label><label class="block text-xs text-slate-300">Maximum age<input id="meta-adset-editor-age-max" type="number" min="18" max="65" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></label></div>
+            <label class="block text-xs text-slate-300">Gender<select id="meta-adset-editor-gender" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"><option value="ALL">All</option><option value="MEN">Men</option><option value="WOMEN">Women</option></select></label>
+            <label class="block text-xs text-slate-300">Optimization goal<select id="meta-adset-editor-optimization" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"><option value="LINK_CLICKS">Link clicks</option><option value="LANDING_PAGE_VIEWS">Landing page views</option><option value="REACH">Reach</option><option value="IMPRESSIONS">Impressions</option><option value="POST_ENGAGEMENT">Post engagement</option><option value="LEAD_GENERATION">Lead generation</option><option value="OFFSITE_CONVERSIONS">Website conversions</option><option value="CONVERSATIONS">Conversations</option><option value="APP_INSTALLS">App installs</option><option value="AD_RECALL_LIFT">Ad recall lift</option><option value="ENGAGED_USERS">Engaged users</option><option value="EVENT_RESPONSES">Event responses</option><option value="PAGE_LIKES">Page likes</option><option value="THRUPLAY">ThruPlay</option><option value="VALUE">Value</option></select></label>
+            <label class="block text-xs text-slate-300">Start time (ISO 8601; blank leaves unchanged)<input id="meta-adset-editor-start" placeholder="2026-12-06T10:00:00+05:30" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></label>
+            <label class="block text-xs text-slate-300">End time (ISO 8601; blank leaves unchanged)<input id="meta-adset-editor-end" placeholder="2026-12-13T10:00:00+05:30" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></label>
+            <div id="meta-adset-editor-error" class="hidden rounded-lg border border-rose-800 bg-rose-950/50 p-2 text-xs text-rose-200"></div>
+            <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeMetaAdSetEditor()" class="px-3 py-2 rounded-lg bg-slate-800 text-slate-300 text-xs font-semibold">Cancel</button><button id="meta-adset-editor-submit" type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Save ad set</button></div>
+          </form>
+        </div>
+
+        <div id="meta-ad-editor" class="hidden fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+          <form id="meta-ad-editor-form" onsubmit="submitMetaAdEditor(event)" class="w-full max-w-xl rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl space-y-3">
+            <div class="flex items-center justify-between"><div><h3 id="meta-ad-editor-title" class="text-base font-bold text-white">Create Meta ad</h3><p class="text-[11px] text-slate-400 mt-1">The ad is created paused so you can review it in Meta Ads Manager.</p></div><button type="button" onclick="closeMetaAdEditor()" class="text-slate-400 hover:text-white" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
+            <input id="meta-ad-editor-adset" type="hidden"><input id="meta-ad-editor-ad" type="hidden">
+            <label class="block text-xs text-slate-300">Ad name<input id="meta-ad-editor-name" required maxlength="255" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></label>
+            <label class="block text-xs text-slate-300">Destination URL<input id="meta-ad-editor-url" type="url" required placeholder="https://your-site.example/offer" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></label>
+            <label class="block text-xs text-slate-300">Public HTTPS image or video URL<input id="meta-ad-editor-media" type="url" required placeholder="https://cdn.example.com/creative.jpg" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></label>
+            <label class="block text-xs text-slate-300">Headline<input id="meta-ad-editor-headline" maxlength="255" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></label>
+            <label class="block text-xs text-slate-300">Primary text<textarea id="meta-ad-editor-copy" rows="3" maxlength="5000" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></textarea></label>
+            <label class="block text-xs text-slate-300">Call to action<select id="meta-ad-editor-cta" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"><option value="LEARN_MORE">Learn more</option><option value="SHOP_NOW">Shop now</option><option value="SIGN_UP">Sign up</option><option value="CONTACT_US">Contact us</option><option value="BOOK_NOW">Book now</option><option value="DOWNLOAD">Download</option><option value="SEND_MESSAGE">Send message</option></select></label>
+            <div id="meta-ad-editor-error" class="hidden rounded-lg border border-rose-800 bg-rose-950/50 p-2 text-xs text-rose-200"></div>
+            <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeMetaAdEditor()" class="px-3 py-2 rounded-lg bg-slate-800 text-slate-300 text-xs font-semibold">Cancel</button><button id="meta-ad-editor-submit" type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Save ad paused</button></div>
+          </form>
         </div>
 
         <!-- Segmented Tab Navigation Bar (Single Sleek Row, Enterprise Meta Ads Manager Style) -->
@@ -5843,13 +5936,13 @@
         </div>
       </div>
 
-      <!-- Google Cloud Console OAuth Client Setup Drawer -->
-      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+      <!-- Google Cloud Console OAuth Client Setup Drawer (Super Admin Only) -->
+      <div id="google-cloud-setup-drawer" class="hidden bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
         <div class="flex items-center justify-between">
           <div class="text-[11px] font-bold text-slate-200 flex items-center gap-1.5">
             <i class="fa-solid fa-key text-amber-400"></i> Google Cloud OAuth Configuration
           </div>
-          <span class="text-[9px] bg-blue-950 text-blue-300 px-2 py-0.5 rounded font-mono border border-blue-800">OAuth 2.0</span>
+          <span class="text-[9px] bg-blue-950 text-blue-300 px-2 py-0.5 rounded font-mono border border-blue-800">Super Admin</span>
         </div>
         <p class="text-[10px] text-slate-400">Configure your Google Cloud Console Client ID to activate live sign in with accounts.google.com.</p>
         <div class="space-y-1">
@@ -5869,7 +5962,7 @@
       <div>
         <button type="button" onclick="triggerGoogleOAuthPopup()" class="w-full bg-white hover:bg-slate-100 text-slate-800 font-bold py-3 px-4 rounded-2xl text-xs flex items-center justify-center gap-2.5 shadow-lg shadow-black/40 transition">
           <svg class="w-5 h-5" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>
-          <span class="text-sm font-semibold tracking-tight">Sign in with Google (OAuth 2.0)</span>
+          <span class="text-sm font-semibold tracking-tight">Continue with Google</span>
         </button>
       </div>
 
@@ -5895,11 +5988,11 @@
           </div>
         </div>
 
-        <!-- Optional Access Token / Direct Auth -->
-        <div>
+        <!-- Optional Access Token / Direct Auth (Super Admin / Agency Only) -->
+        <div id="google-token-override-wrap" class="hidden">
           <div class="flex items-center justify-between mb-1">
             <label class="block text-xs font-semibold text-slate-200">
-              Google OAuth Token / Key <span class="text-slate-400 text-[10px] font-normal">(Optional)</span>
+              Google Access Token / Key <span class="text-slate-400 text-[10px] font-normal">(Optional)</span>
             </label>
             <span class="text-[10px] text-emerald-400 font-mono">1-Click Auth</span>
           </div>
@@ -5909,17 +6002,17 @@
             </span>
             <input type="text" id="gmail-modal-token" placeholder="ya29... (Leave blank for standard link)"
               class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-9 pr-3.5 py-2 text-white font-mono text-xs focus:border-blue-500 focus:outline-none transition" />
-            <input type="password" id="gmail-modal-password" class="hidden" value="OAuth2Verified" />
+            <input type="password" id="gmail-modal-password" class="hidden" value="GoogleLinked" />
             <button type="button" id="btn-toggle-gmail-pwd" onclick="toggleGmailPasswordVisibility()" class="hidden" title="Toggle visibility"><i class="fa-regular fa-eye" id="icon-gmail-pwd-eye"></i></button>
           </div>
         </div>
 
-        <!-- Security / 2-Step Verification badge -->
+        <!-- Security badge -->
         <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-[11px] text-slate-300 flex items-center gap-2.5">
           <i class="fa-solid fa-shield-halved text-emerald-400 text-sm shrink-0"></i>
           <div>
-            <div class="font-semibold text-white">Google OAuth 2.0 Security Bridge</div>
-            <div class="text-[10px] text-slate-400">Tokens are securely scoped to <code class="text-sky-300">openid email profile</code> with zero third-party exposure.</div>
+            <div class="font-semibold text-white">Verified Google Workspace Bridge</div>
+            <div class="text-[10px] text-slate-400">Encrypted connection scoped only to your authorized workspace account.</div>
           </div>
         </div>
 

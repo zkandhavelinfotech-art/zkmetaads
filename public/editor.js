@@ -91,10 +91,10 @@ function edRenderCampaigns() {
 }
 
 function edRenderStreams() {
-  $('#ed-streams').innerHTML = Object.entries(ED.s.streams)
+  $('#ed-streams').innerHTML = Object.entries(ED.s.streams || {})
     .map(([code, st]) => {
-      const sch = edParseSchedule(st.schedule);
-      const info = ED.data.streams[code];
+      const sch = edParseSchedule(st.schedule || 'DAILY 09:00');
+      const info = (ED.data.streams && ED.data.streams[code]) || { name: code, program: '' };
       return `<div class="border border-slate-800 rounded-lg p-3 space-y-2 text-sm" data-stream="${code}">
         <div><span class="font-semibold text-white">${esc(info.name)}</span><div class="text-xs text-slate-400">${esc(info.program)}</div></div>
         <div class="flex flex-wrap gap-2">

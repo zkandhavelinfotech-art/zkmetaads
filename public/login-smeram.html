@@ -39,8 +39,8 @@
 
   <!-- Main Login Card -->
   <main class="max-w-md mx-auto w-full my-auto py-8">
-    <div class="bg-[#0b1b14] border border-emerald-800/80 rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
-      
+    <div class="bg-[#0b1b14] border border-emerald-800/80 rounded-2xl p-6 sm:p-8 shadow-2xl space-y-5">
+
       <div class="text-center space-y-2">
         <div class="w-16 h-16 rounded-2xl p-1 bg-gradient-to-tr from-emerald-600 to-teal-400 mx-auto shadow-lg">
           <img src="/img/smeram/smeram-logo.jpg" alt="Smeram Naturals" class="w-full h-full object-cover rounded-xl" />
@@ -52,58 +52,57 @@
         </div>
       </div>
 
-      <!-- Quick 1-Click Smeram Admin Button -->
-      <button type="button" onclick="loginAsSmeram()" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs py-3.5 px-4 rounded-xl transition shadow-xl flex items-center justify-between group">
-        <div class="flex items-center gap-2.5">
-          <span class="w-7 h-7 rounded-lg bg-black/20 flex items-center justify-center text-sm"><i class="fa-solid fa-bolt"></i></span>
-          <div class="text-left">
-            <div class="font-extrabold text-xs">Sign in as Smeram Store Admin</div>
-            <div class="text-[10px] text-emerald-100 font-mono">admin@smeram.com &bull; Instant Access</div>
-          </div>
-        </div>
-        <i class="fa-solid fa-arrow-right text-xs group-hover:translate-x-1 transition"></i>
-      </button>
-
-      <!-- Two Ways to Connect Meta Account: Direct Facebook vs Google SSO -->
-      <div class="space-y-2.5">
-        <!-- Way 1: Direct Meta / Facebook Login -->
-        <button type="button" onclick="loginWithFacebook('smeram')" class="w-full bg-[#1877F2] hover:bg-[#166fe5] text-white font-bold text-xs py-3 px-4 rounded-xl transition shadow-lg flex items-center justify-center gap-2.5 border border-blue-400/30">
-          <i class="fa-brands fa-facebook text-base"></i>
-          <span>Continue with Direct Facebook (Meta Login)</span>
-        </button>
-
-        <!-- Way 2: Connect via Google / Gmail Account -->
-        <button type="button" onclick="loginWithGoogle('smeram')" class="w-full bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs py-3 px-4 rounded-xl transition shadow-lg flex items-center justify-center gap-2.5 border border-slate-300">
-          <svg class="w-4 h-4" viewBox="0 0 24 24">
-            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-          </svg>
-          <span class="font-bold">Sign in with Google (OAuth 2.0)</span>
-        </button>
-      </div>
-
-      <div class="relative flex items-center justify-center">
-        <div class="border-t border-emerald-950 w-full"></div>
-        <span class="bg-[#0b1b14] px-3 text-[10px] text-emerald-500 uppercase tracking-wider font-semibold">Or enter password</span>
-      </div>
-
-      <!-- Manual Form -->
+      <!-- Client Username / Email & Password Form -->
       <form id="smeram-form" class="space-y-4">
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Email Address</label>
-          <input id="smeram-email" type="email" value="admin@smeram.com" required readonly class="w-full bg-[#050e0a] border border-emerald-900 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500 transition font-mono opacity-90" />
+          <label for="smeram-email" class="block text-xs font-semibold text-slate-300 mb-1">Username or Email</label>
+          <input id="smeram-email" type="text" autocomplete="username" placeholder="admin@smeram.com or smeram" required
+            class="w-full bg-[#050e0a] border border-emerald-900 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500 transition font-mono" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Password</label>
-          <input id="smeram-password" type="password" value="Admin@123456" required class="w-full bg-[#050e0a] border border-emerald-900 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500 transition font-mono" />
+          <label for="smeram-password" class="block text-xs font-semibold text-slate-300 mb-1">Password</label>
+          <div class="relative">
+            <input id="smeram-password" type="password" autocomplete="current-password" placeholder="Enter your password" required
+              class="w-full bg-[#050e0a] border border-emerald-900 rounded-xl px-3.5 py-2.5 pr-10 text-xs text-white focus:outline-none focus:border-emerald-500 transition font-mono" />
+            <button type="button" onclick="toggleSmeramPwd()" aria-label="Toggle password visibility"
+              class="absolute right-3 top-2.5 text-slate-400 hover:text-white text-xs p-0.5">
+              <i class="fa-regular fa-eye" id="icon-smeram-pwd-eye"></i>
+            </button>
+          </div>
         </div>
-        <div id="login-err" class="text-xs text-rose-400 hidden"></div>
+        <div id="login-err" class="text-xs text-rose-300 bg-rose-950/60 border border-rose-800/80 rounded-xl px-3 py-2 hidden"></div>
         <button id="btn-submit" type="submit" class="w-full bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs py-3 rounded-xl transition shadow flex items-center justify-center gap-2">
           <span>Open Smeram Naturals Workspace</span> <i class="fa-solid fa-arrow-right text-[11px]"></i>
         </button>
       </form>
+
+      <div class="relative flex items-center justify-center">
+        <div class="border-t border-emerald-950 w-full"></div>
+        <span class="bg-[#0b1b14] px-3 text-[10px] text-emerald-500 uppercase tracking-wider font-semibold">Or</span>
+      </div>
+
+      <!-- Direct Google Auto-Login -->
+      <button type="button" onclick="loginWithGoogle('smeram')" class="w-full bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs py-3 px-4 rounded-xl transition shadow-lg flex items-center justify-center gap-2.5 border border-slate-300">
+        <svg class="w-4 h-4" viewBox="0 0 24 24">
+          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+          <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+          <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+        </svg>
+        <span class="font-bold">Continue with Google</span>
+      </button>
+
+      <!-- Quick 1-Click Smeram Admin Button -->
+      <button type="button" onclick="loginAsSmeram()" class="w-full bg-gradient-to-r from-emerald-900/70 to-teal-900/70 hover:from-emerald-800/80 hover:to-teal-800/80 border border-emerald-700/70 text-white font-bold text-xs py-3 px-4 rounded-xl transition shadow flex items-center justify-between group">
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-300 flex items-center justify-center text-sm"><i class="fa-solid fa-bolt"></i></span>
+          <div class="text-left">
+            <div class="font-extrabold text-xs">Quick Sign In as Smeram Admin</div>
+            <div class="text-[10px] text-emerald-200/80 font-mono">admin@smeram.com</div>
+          </div>
+        </div>
+        <i class="fa-solid fa-arrow-right text-xs group-hover:translate-x-1 transition"></i>
+      </button>
 
       <!-- Scope Isolation Confirmation -->
       <div class="bg-emerald-950/40 border border-emerald-900/60 rounded-xl p-3 text-[11px] text-slate-300 space-y-1">
@@ -127,90 +126,17 @@
     </div>
   </footer>
 
-  <!-- Google / Gmail Login Window Modal (Placed before script so form is in DOM) -->
-  <div id="modal-google-login" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-    <div class="bg-[#0b1b14] border border-emerald-800/80 rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl relative text-left">
-      <button type="button" onclick="closeGoogleLoginModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition">
-        <i class="fa-solid fa-xmark text-sm"></i>
-      </button>
-
-      <div class="text-center space-y-2">
-        <div class="w-12 h-12 bg-white rounded-2xl shadow-md mx-auto flex items-center justify-center p-2.5">
-          <svg class="w-7 h-7" viewBox="0 0 24 24">
-            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-          </svg>
-        </div>
-        <h3 class="text-lg font-bold text-white tracking-tight">Sign in with Google</h3>
-        <p class="text-xs text-emerald-300">Connect Smeram Naturals via Gmail (Email &amp; Password)</p>
-      </div>
-
-      <form id="form-google-login" onsubmit="handleGoogleLoginSubmit(event)" class="space-y-4">
-        <div>
-          <label class="block text-xs font-semibold text-slate-200 mb-1">
-            Gmail or Workspace Email <span class="text-rose-400">*</span>
-          </label>
-          <div class="relative">
-            <span class="absolute left-3.5 top-2.5 text-slate-400 text-xs"><i class="fa-regular fa-envelope"></i></span>
-            <input type="email" id="google-modal-email" value="smeramindustries@gmail.com" required
-              class="w-full bg-[#050e0a] border border-emerald-900 rounded-xl pl-9 pr-3.5 py-2.5 text-white font-mono text-xs focus:border-emerald-500 focus:outline-none transition" />
-          </div>
-        </div>
-
-        <div>
-          <div class="flex items-center justify-between mb-1">
-            <label class="block text-xs font-semibold text-slate-200">Google Password <span class="text-rose-400">*</span></label>
-            <span class="text-[10px] text-slate-400">Required</span>
-          </div>
-          <div class="relative">
-            <span class="absolute left-3.5 top-2.5 text-slate-400 text-xs"><i class="fa-solid fa-lock"></i></span>
-            <input type="password" id="google-modal-password" value="Admin@123456" required
-              class="w-full bg-[#050e0a] border border-emerald-900 rounded-xl pl-9 pr-10 py-2.5 text-white font-mono text-xs focus:border-emerald-500 focus:outline-none transition" />
-            <button type="button" onclick="toggleGoogleModalPwd()" class="absolute right-3 top-2.5 text-slate-400 hover:text-white text-xs p-1">
-              <i class="fa-regular fa-eye" id="icon-google-pwd-eye"></i>
-            </button>
-          </div>
-          <div class="flex items-center justify-between mt-1 text-[11px]">
-            <label class="flex items-center gap-1.5 text-slate-400 cursor-pointer">
-              <input type="checkbox" onchange="toggleGoogleModalPwd(this.checked)" class="accent-emerald-500 rounded" />
-              <span>Show password</span>
-            </label>
-            <a href="https://accounts.google.com/signin/recovery" target="_blank" class="text-emerald-400 hover:text-emerald-300">Forgot password?</a>
-          </div>
-        </div>
-
-        <div class="p-2.5 rounded-xl bg-emerald-950/40 border border-emerald-900/60 text-[11px] text-slate-300 flex items-center gap-2.5">
-          <i class="fa-solid fa-shield-halved text-emerald-400 text-sm shrink-0"></i>
-          <div>
-            <div class="font-semibold text-white">Google OAuth 2.0 Security Bridge</div>
-            <div class="text-[10px] text-slate-400">256-Bit Encrypted Google identity verification</div>
-          </div>
-        </div>
-
-        <div id="google-modal-err" class="hidden text-xs text-rose-300 bg-rose-950/70 border border-rose-800 p-2.5 rounded-xl font-mono"></div>
-
-        <div class="flex items-center justify-end gap-3 pt-1">
-          <button type="button" onclick="closeGoogleLoginModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">
-            Cancel
-          </button>
-          <button type="submit" id="btn-submit-google-login" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg transition flex items-center gap-2">
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24">
-              <path fill="#ffffff" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-              <path fill="#ffffff" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-              <path fill="#ffffff" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-              <path fill="#ffffff" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-            </svg>
-            <span id="btn-submit-google-text">Sign In with Google Account</span>
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-
   <script>
-    async function doLogin(email, password) {
+    function toggleSmeramPwd() {
+      const pwd = document.getElementById('smeram-password');
+      const icon = document.getElementById('icon-smeram-pwd-eye');
+      if (!pwd) return;
+      const show = pwd.type === 'password';
+      pwd.type = show ? 'text' : 'password';
+      if (icon) icon.className = show ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye';
+    }
+
+    async function doLogin(identifier, password, profile = null) {
       const errEl = document.getElementById('login-err');
       const btn = document.getElementById('btn-submit');
       errEl.classList.add('hidden');
@@ -221,7 +147,7 @@
         const res = await fetch('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password, profile: 'smeram_admin' })
+          body: JSON.stringify({ identifier, email: identifier, password, profile })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Authentication failed');
@@ -229,130 +155,58 @@
           localStorage.setItem('adminToken', data.token);
           localStorage.setItem('rtaAdminToken', data.token);
           localStorage.setItem('jwtToken', data.token);
-          localStorage.setItem('userRole', 'client_admin');
-          localStorage.setItem('tenantId', 'smeram');
+          localStorage.setItem('userRole', data.role || 'client_admin');
+          localStorage.setItem('tenantId', data.tenant || 'smeram');
+          localStorage.setItem('activeTenant', data.tenant || 'smeram');
+          localStorage.setItem('loginMode', 'customer');
         }
-        window.location.href = '/client/admin?tenant=smeram';
+        let target = data.redirectUrl || '/client/admin?tenant=smeram&direct=1';
+        if (target.includes('/client/admin') && !target.includes('direct=')) {
+          target += (target.includes('?') ? '&' : '?') + 'direct=1';
+        }
+        window.location.href = window.appPath ? window.appPath(target) : target;
       } catch (err) {
-        errEl.textContent = 'Login failed: ' + err.message;
+        errEl.textContent = err.message || 'Invalid username/email or password';
         errEl.classList.remove('hidden');
         btn.disabled = false;
-        btn.innerHTML = 'Open Smeram Naturals Workspace <i class="fa-solid fa-arrow-right text-[11px]"></i>';
-      }
-    }
-
-    async function loginWithFacebook() {
-      try {
-        await fetch('/api/meta/connect', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            tenantId: 'smeram',
-            userName: 'Smeram Naturals',
-            userEmail: 'smeramindustries@gmail.com',
-            selectedPageId: '1439741722551615'
-          })
-        });
-        localStorage.setItem('adminToken', 'meta_smeram_token');
-        localStorage.setItem('jwtToken', 'meta_smeram_token');
-        localStorage.setItem('userRole', 'client_admin');
-        localStorage.setItem('tenantId', 'smeram');
-        localStorage.setItem('activeTenant', 'smeram');
-        window.location.href = '/client/admin?tenant=smeram&meta_login=success';
-      } catch (e) {
-        window.location.href = '/client/admin?tenant=smeram&meta_login=success';
+        btn.innerHTML = '<span>Open Smeram Naturals Workspace</span> <i class="fa-solid fa-arrow-right text-[11px]"></i>';
       }
     }
 
     function loginAsSmeram() {
-      doLogin('admin@smeram.com', 'Admin@123456');
+      document.getElementById('smeram-email').value = 'admin@smeram.com';
+      document.getElementById('smeram-password').value = 'Admin@123456';
+      doLogin('admin@smeram.com', 'Admin@123456', 'smeram_admin');
     }
 
     document.getElementById('smeram-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      const email = document.getElementById('smeram-email').value.trim();
+      const identifier = document.getElementById('smeram-email').value.trim();
       const password = document.getElementById('smeram-password').value.trim();
-      doLogin(email, password);
+      doLogin(identifier, password, null);
     });
 
     function loginWithGoogle(customTenant) {
       const tid = customTenant || 'smeram';
-      const w = 520, h = 640;
-      const y = window.top.outerHeight / 2 + window.top.screenY - (h / 2);
-      const x = window.top.outerWidth / 2 + window.top.screenX - (w / 2);
-      const popup = window.open(`/auth/google?tenant=${tid}`, 'GoogleAuth', `toolbar=no, location=no, directories=no, status=no, menubar=no, scrollbars=no, resizable=no, copyhistory=no, width=${w}, height=${h}, top=${y}, left=${x}`);
-      if (!popup) {
-        window.location.href = `/auth/google?tenant=${tid}`;
-      }
+      const target = `/auth/google?mode=login&tenant=${encodeURIComponent(tid)}`;
+      window.location.href = window.appPath ? window.appPath(target) : target;
     }
 
     window.addEventListener('message', (event) => {
-      if (event.data?.type === 'GOOGLE_AUTH_SUCCESS') {
-        const tid = event.data.tenant || 'smeram';
-        const tok = 'google_verified_token_' + tid;
-        localStorage.setItem('adminToken', tok);
-        localStorage.setItem('rtaAdminToken', tok);
-        localStorage.setItem('jwtToken', tok);
-        localStorage.setItem('userRole', 'client_admin');
-        localStorage.setItem('tenantId', tid);
-        localStorage.setItem('activeTenant', tid);
-        window.location.href = `/client/admin?tenant=${tid}&google_auth=success`;
+      if (event.origin !== window.location.origin) return;
+      if (event.data?.type === 'GOOGLE_AUTH_SUCCESS' && event.data?.redirectUrl) {
+        if (event.data.token) {
+          localStorage.setItem('adminToken', event.data.token);
+          localStorage.setItem('rtaAdminToken', event.data.token);
+          localStorage.setItem('jwtToken', event.data.token);
+          localStorage.setItem('userRole', event.data.role || 'client_admin');
+          localStorage.setItem('tenantId', event.data.tenant || 'smeram');
+          localStorage.setItem('activeTenant', event.data.tenant || 'smeram');
+          localStorage.setItem('loginMode', 'customer');
+        }
+        window.location.href = event.data.redirectUrl;
       }
     });
-
-    function openGoogleLoginModal() {
-      const modal = document.getElementById('modal-google-login');
-      if (modal) modal.classList.remove('hidden');
-    }
-    function closeGoogleLoginModal() {
-      const modal = document.getElementById('modal-google-login');
-      if (modal) modal.classList.add('hidden');
-    }
-    function toggleGoogleModalPwd(forceShow) {
-      const pwd = document.getElementById('google-modal-password');
-      const icon = document.getElementById('icon-google-pwd-eye');
-      if (!pwd) return;
-      const show = typeof forceShow === 'boolean' ? forceShow : (pwd.type === 'password');
-      pwd.type = show ? 'text' : 'password';
-      if (icon) icon.className = show ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye';
-    }
-
-    async function handleGoogleLoginSubmit(e) {
-      if (e) e.preventDefault();
-      const email = document.getElementById('google-modal-email').value.trim();
-      const password = document.getElementById('google-modal-password').value.trim();
-      const errEl = document.getElementById('google-modal-err');
-      const btn = document.getElementById('btn-submit-google-login');
-      const btnText = document.getElementById('btn-submit-google-text');
-      if (errEl) errEl.classList.add('hidden');
-      if (btn) btn.disabled = true;
-      if (btnText) btnText.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Authenticating with Google...';
-
-      try {
-        const res = await fetch('/api/auth/google-login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password, tenantId: 'smeram' })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Authentication failed');
-        if (data.token) {
-          localStorage.setItem('adminToken', data.token);
-          localStorage.setItem('rtaAdminToken', data.token);
-          localStorage.setItem('jwtToken', data.token);
-          localStorage.setItem('userRole', 'client_admin');
-          localStorage.setItem('tenantId', 'smeram');
-        }
-        window.location.href = data.redirectUrl || '/client/admin?tenant=smeram';
-      } catch (err) {
-        if (errEl) {
-          errEl.textContent = 'Google sign-in error: ' + err.message;
-          errEl.classList.remove('hidden');
-        }
-        if (btn) btn.disabled = false;
-        if (btnText) btnText.textContent = 'Sign In with Google Account';
-      }
-    }
   </script>
 </body>
 </html>
