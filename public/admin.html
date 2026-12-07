@@ -540,6 +540,7 @@
           <i class="fa-solid fa-layer-group text-indigo-400 text-[11px]"></i>
           <span class="hidden sm:inline">All Clients</span>
         </button>
+        <a href="/client/ads" class="inline-flex items-center gap-1.5 rounded-xl border border-sky-800 bg-sky-950/60 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-900" title="Open client Meta Ads and subscription portal"><i class="fa-solid fa-chart-line"></i><span class="hidden sm:inline">Client Portal</span></a>
         <div id="locked-customer-pill"
           class="hidden items-center gap-1.5 bg-[#090e13] border border-emerald-800/70 rounded-xl px-3 py-1 text-xs font-semibold text-emerald-300">
           <i class="fa-solid fa-lock text-emerald-400 text-[10px]"></i>
@@ -1423,13 +1424,13 @@
                   </select>
                 </div>
                 <div class="flex items-center justify-between text-[10px] text-slate-500 font-mono">
-                  <span>Token Status: <strong id="meta-token-days-left" class="text-emerald-400">60 days active</strong></span>
+                  <span>Token Status: <strong id="meta-token-days-left" class="text-amber-300">Not live verified</strong></span>
                   <button type="button" onclick="handleRefreshToken()" class="text-sky-400 hover:underline flex items-center gap-1 font-sans">
                     <i class="fa-solid fa-arrows-rotate text-[9px]"></i> Refresh 60-Day Token
                   </button>
                 </div>
                 <div id="meta-scope-check-card" class="text-[10px] flex items-center justify-between pt-1 border-t border-slate-800 text-slate-400">
-                  <span id="meta-scope-status-text"><i class="fa-solid fa-circle-check text-emerald-400"></i> All 9 Core Scopes Active &amp; Verified</span>
+                  <span id="meta-scope-status-text"><i class="fa-solid fa-circle-exclamation text-amber-400"></i> Permissions not live verified</span>
                   <button type="button" onclick="checkMetaPermissions()" class="text-emerald-400 hover:underline font-sans text-[10px]">
                     Validate Scopes
                   </button>
@@ -1439,7 +1440,7 @@
                 <div class="text-[10px] flex items-center justify-between pt-1 border-t border-slate-800 text-slate-400">
                   <span id="meta-leadgen-webhook-status-text" class="flex items-center gap-1.5 font-mono text-emerald-400">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span>Leadgen Webhook: Active (/webhook/facebook)</span>
+                    <span>Leadgen webhook status: check server configuration</span>
                   </span>
                   <button type="button" onclick="triggerTestLeadgenWebhook()" class="text-sky-400 hover:underline font-sans text-[10px] flex items-center gap-1">
                     <i class="fa-solid fa-bolt text-[9px]"></i> Test Inbound Lead
@@ -1451,22 +1452,22 @@
                   <div class="text-[10px] flex items-center justify-between text-slate-300">
                     <span class="flex items-center gap-1.5 cursor-pointer hover:text-white" onclick="openEmqScorecardModal()">
                       <i class="fa-solid fa-chart-line text-emerald-400"></i>
-                      <span>Meta Pixel ID: <strong id="profile-card-pixel-id" class="text-sky-300 font-mono">109283746592019</strong></span>
+                      <span>Meta Pixel ID: <strong id="profile-card-pixel-id" class="text-sky-300 font-mono">Not verified</strong></span>
                     </span>
-                    <span class="text-[10px] text-emerald-300 font-mono font-bold bg-emerald-950 px-2 py-0.5 rounded border border-emerald-800 flex items-center gap-1">
-                      Event Match Quality: <strong id="meta-emq-score-badge">8.8 / 10</strong> (Excellent)
+                    <span class="text-[10px] text-slate-300 font-mono font-bold bg-slate-900 px-2 py-0.5 rounded border border-slate-700 flex items-center gap-1">
+                      Event Match Quality: <strong id="meta-emq-score-badge">Not measured</strong>
                     </span>
                   </div>
                   <!-- Visual EMQ Progress Bar -->
                   <div class="w-full bg-slate-900 rounded-full h-1.5 overflow-hidden border border-slate-800 cursor-pointer" onclick="openEmqScorecardModal()" title="Click to view full EMQ Scorecard">
-                    <div class="bg-gradient-to-r from-emerald-500 via-teal-400 to-sky-400 h-1.5 rounded-full" style="width: 88%"></div>
+                    <div class="bg-slate-600 h-1.5 rounded-full" style="width: 0%"></div>
                   </div>
                   <!-- CAPI Checkmark Chips for Hashed Email, Hashed Phone, IP Address, and User Agent -->
                   <div class="flex items-center justify-between gap-1 flex-wrap text-[9px] font-mono text-slate-400 pt-0.5">
-                    <span class="bg-emerald-950/70 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-800/80 flex items-center gap-1"><i class="fa-solid fa-check text-emerald-400 text-[8px]"></i> Hashed Email</span>
-                    <span class="bg-emerald-950/70 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-800/80 flex items-center gap-1"><i class="fa-solid fa-check text-emerald-400 text-[8px]"></i> Hashed Phone</span>
-                    <span class="bg-emerald-950/70 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-800/80 flex items-center gap-1"><i class="fa-solid fa-check text-emerald-400 text-[8px]"></i> IP Address</span>
-                    <span class="bg-emerald-950/70 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-800/80 flex items-center gap-1"><i class="fa-solid fa-check text-emerald-400 text-[8px]"></i> User Agent</span>
+                    <span class="bg-slate-900 text-slate-400 px-1.5 py-0.2 rounded border border-slate-700">Email match data not checked</span>
+                    <span class="bg-slate-900 text-slate-400 px-1.5 py-0.2 rounded border border-slate-700">Phone match data not checked</span>
+                    <span class="bg-slate-900 text-slate-400 px-1.5 py-0.2 rounded border border-slate-700">IP match data not checked</span>
+                    <span class="bg-slate-900 text-slate-400 px-1.5 py-0.2 rounded border border-slate-700">User agent data not checked</span>
                     <button type="button" onclick="openEmqScorecardModal()" class="text-sky-400 hover:underline font-sans text-[9px] ml-auto">
                       Scorecard &rarr;
                     </button>
@@ -1477,7 +1478,7 @@
                 <div class="text-[10px] flex items-center justify-between pt-1 border-t border-slate-800 text-slate-400">
                   <span class="flex items-center gap-1.5 font-mono text-rose-300">
                     <i class="fa-solid fa-shield-halved text-rose-400"></i>
-                    <span>Stop-Loss &amp; Scale Rules: <strong id="meta-rules-active-badge" class="text-emerald-400">4 Active</strong></span>
+                    <span>Stop-Loss &amp; Scale Rules: <strong id="meta-rules-active-badge" class="text-slate-300">Not live verified</strong></span>
                   </span>
                   <button type="button" onclick="openAutomatedRulesModal()" class="text-rose-400 hover:underline font-sans text-[10px] flex items-center gap-1">
                     <i class="fa-solid fa-sliders text-[9px]"></i> Guardrails
@@ -1486,7 +1487,7 @@
               </div>
 
               <div class="pt-1">
-                <button type="button" id="btn-meta-reauth-facebook"
+                <button type="button" id="btn-meta-reauth-facebook" onclick="triggerMetaOAuthLogin()"
                   class="w-full bg-[#1877F2] hover:bg-[#166fe5] text-white font-bold py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-2 shadow transition">
                   <i class="fa-brands fa-facebook text-sm"></i>
                   <span>Re-Authenticate Facebook Profile</span>
@@ -1559,12 +1560,15 @@
                 <div class="flex items-center justify-between text-[10px] text-slate-400 flex-wrap gap-2 pt-0.5">
                   <span>Authenticates real Ad Account balances, leads, and live Facebook campaign dispatches.</span>
                   <div class="flex items-center gap-2">
-                    <a href="/auth/facebook" class="text-sky-400 hover:underline flex items-center gap-1 font-semibold">
+                    <a href="#" onclick="triggerMetaOAuthLogin(); return false" class="text-sky-400 hover:underline flex items-center gap-1 font-semibold">
                       <i class="fa-brands fa-facebook"></i> <span>OAuth Dialog</span>
                     </a>
                     <span class="text-slate-600">&bull;</span>
                     <button type="button" onclick="discoverDirectMetaAssets()" class="text-emerald-400 hover:underline flex items-center gap-1 font-semibold">
                       <i class="fa-solid fa-arrows-rotate"></i> <span>Verify &amp; Discover Live Assets</span>
+                    </button>
+                    <button type="button" onclick="selectDiscoveredMetaAssets()" class="text-amber-300 hover:underline flex items-center gap-1 font-semibold">
+                      <i class="fa-solid fa-check"></i> <span>Use Selected Assets</span>
                     </button>
                   </div>
                 </div>
@@ -1572,22 +1576,25 @@
 
               <div>
                 <label class="block text-xs font-semibold text-slate-300 mb-1">Facebook Ad Account ID <span class="text-rose-400">*</span></label>
-                <input id="input-meta-ad-account-id" type="text" placeholder="e.g. act_1668276348359388"
+                <input id="input-meta-ad-account-id" list="meta-ad-account-options" type="text" placeholder="Select a discovered Meta account"
                   class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-emerald-500 focus:outline-none" />
+                <datalist id="meta-ad-account-options"></datalist>
                 <span class="text-[10px] text-slate-400 mt-1 block">Account string beginning with <code class="text-emerald-400">act_</code></span>
               </div>
 
               <div>
                 <label class="block text-xs font-semibold text-slate-300 mb-1">Business Manager (BM) ID / Name</label>
-                <input id="input-meta-bm-id" type="text" placeholder="e.g. BM_9921405102 (Smeram Naturals)"
+                <input id="input-meta-bm-id" list="meta-business-options" type="text" placeholder="Select a discovered Meta Business Portfolio"
                   class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-emerald-500 focus:outline-none" />
+                <datalist id="meta-business-options"></datalist>
                 <span class="text-[10px] text-slate-400 mt-1 block">Meta Business Portfolio Identifier</span>
               </div>
 
               <div>
                 <label class="block text-xs font-semibold text-slate-300 mb-1">Designated Facebook Page ID <span class="text-rose-400">*</span></label>
-                <input id="input-meta-page-id" type="text" placeholder="e.g. 994120583194012"
+                <input id="input-meta-page-id" list="meta-page-options" type="text" placeholder="Select a discovered Facebook Page"
                   class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-emerald-500 focus:outline-none" />
+                <datalist id="meta-page-options"></datalist>
                 <span class="text-[10px] text-slate-400 mt-1 block">Numeric Page ID for CTWA &amp; post dispatches</span>
               </div>
 
@@ -1596,6 +1603,14 @@
                 <input id="input-meta-page-name" type="text" placeholder="e.g. Smeram Naturals Ayurvedic Wellness"
                   class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:border-emerald-500 focus:outline-none" />
                 <span class="text-[10px] text-slate-400 mt-1 block">Public brand page name</span>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Website Conversion Pixel</label>
+                <input id="input-meta-pixel-id" list="meta-pixel-options" type="text" placeholder="Select an authorized Pixel for Sales campaigns"
+                  class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-emerald-500 focus:outline-none" />
+                <datalist id="meta-pixel-options"></datalist>
+                <span class="text-[10px] text-slate-400 mt-1 block">Required for website purchase optimization</span>
               </div>
 
               <div>
@@ -1674,7 +1689,7 @@
                 <option value="994120583194013" style="background:#090e17; color:#fff;">Smeram Herbal Remedies Official (ID: 994120583194013)</option>
               </select>
               <div id="active-page-preview-pill" class="mt-1 flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-blue-950/40 border border-blue-900/40 text-blue-300 font-mono text-[11px]">
-                <span class="flex items-center gap-1.5"><i class="fa-brands fa-facebook text-blue-400"></i> <strong id="active-page-preview-text">Smeram Naturals (1439741722551615)</strong></span>
+                <span class="flex items-center gap-1.5"><i class="fa-brands fa-facebook text-blue-400"></i> <strong id="active-page-preview-text">No live Facebook Page selected</strong></span>
                 <span class="text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-800 font-bold">READY FOR ADS</span>
               </div>
               <p class="text-[10px] text-slate-400">This Page receives campaign posts, CTWA ads, and automated applicant / customer comments.</p>
@@ -1718,18 +1733,18 @@
             <div>
               <div class="font-extrabold text-white text-base tracking-tight flex items-center gap-2">
                 <span>Meta Ads Manager</span>
-                <span class="text-[10px] bg-emerald-950/90 text-emerald-300 border border-emerald-800/80 px-2.5 py-0.5 rounded-full font-mono font-bold flex items-center gap-1 shadow-xs">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> LIVE v1.6.0
+                <span class="text-[10px] bg-slate-800 text-slate-300 border border-slate-700 px-2.5 py-0.5 rounded-full font-mono font-bold flex items-center gap-1 shadow-xs">
+                  <i class="fa-solid fa-circle-info"></i> META API
                 </span>
                 <span id="tenant-mode-indicator" class="text-[10px] bg-slate-800/90 text-slate-300 border border-slate-700/80 px-2.5 py-0.5 rounded-full font-mono hidden sm:inline-block">D2C Meta Traffic</span>
               </div>
               <div class="text-xs text-slate-400 mt-0.5 flex items-center gap-2 flex-wrap">
                 <span id="header-meta-account-pill" class="text-sky-300 font-mono text-[11px] flex items-center gap-1">
-                  <i class="fa-solid fa-building text-[10px] text-sky-400"></i> act_1668276348359388 &bull; Smeram Naturals D2C
+                  <i class="fa-solid fa-building text-[10px] text-sky-400"></i> No live ad account selected
                 </span>
                 <span class="text-slate-600">&bull;</span>
                 <span class="text-emerald-400 font-semibold flex items-center gap-1 text-[11px]">
-                  <i class="fa-solid fa-bolt text-[10px]"></i> Meta Pixel + CAPI Active
+                  <i class="fa-solid fa-circle-info text-[10px]"></i> Pixel and CAPI status requires verification
                 </span>
                 <span id="ads-dirty" class="hidden text-[10px] text-amber-300 font-mono animate-pulse font-bold bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-700/50">Unsaved Changes</span>
               </div>
@@ -1777,6 +1792,72 @@
               <span>Create Ad (5 Types)</span>
             </button>
           </div>
+        </div>
+
+        <section id="meta-live-workspace" class="grid xl:grid-cols-[minmax(280px,0.8fr)_minmax(0,2fr)] gap-4">
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-white">Live setup readiness</h3>
+                <p class="text-[11px] text-slate-400 mt-1">Verified against your current Meta connection.</p>
+              </div>
+              <button type="button" onclick="refreshMetaAdsWorkspace()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 text-[11px] font-semibold"><i class="fa-solid fa-arrows-rotate mr-1"></i>Check</button>
+            </div>
+            <div id="meta-ads-readiness" class="space-y-2" aria-live="polite"><p class="text-xs text-slate-400">Loading live setup status…</p></div>
+            <div class="border-t border-slate-800 pt-3 flex flex-wrap gap-2">
+              <button type="button" onclick="triggerMetaOAuthLogin()" class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold"><i class="fa-brands fa-meta mr-1"></i>Connect Meta</button>
+              <button type="button" onclick="discoverDirectMetaAssets()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">Discover assets</button>
+              <button type="button" onclick="selectDiscoveredMetaAssets()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">Save selection</button>
+            </div>
+            <p id="meta-app-setup-note" class="text-[10px] text-slate-500 leading-relaxed"></p>
+            <a href="/meta-ads-live-setup" target="_blank" class="inline-flex text-[10px] text-sky-400 hover:underline">Open Meta app and OAuth setup guide <i class="fa-solid fa-arrow-up-right-from-square ml-1"></i></a>
+          </div>
+          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-3 min-w-0">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-white">Campaigns from Meta</h3>
+                <p id="meta-live-campaign-caption" class="text-[11px] text-slate-400 mt-1">Live delivery and performance data for the selected account.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <select id="meta-live-date-preset" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white" aria-label="Insights date range">
+                  <option value="last_7d">Last 7 days</option><option value="last_30d" selected>Last 30 days</option><option value="this_month">This month</option><option value="last_month">Last month</option><option value="maximum">Maximum</option>
+                </select>
+                <button type="button" onclick="refreshMetaAdsWorkspace({campaigns:true})" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 text-[11px] font-semibold"><i class="fa-solid fa-rotate mr-1"></i>Refresh</button>
+                <button type="button" onclick="openMetaCampaignWizard()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"><i class="fa-solid fa-plus mr-1"></i>Create campaign</button>
+              </div>
+            </div>
+            <div id="meta-live-campaign-list" class="overflow-x-auto" aria-live="polite"><p class="text-xs text-slate-400 py-6 text-center">Connect Meta and select an authorized ad account to load live campaigns.</p></div>
+          </div>
+        </section>
+
+        <div id="meta-adset-editor" class="hidden fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+          <form id="meta-adset-editor-form" onsubmit="submitMetaAdSetEditor(event)" class="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl space-y-3">
+            <div class="flex items-center justify-between"><div><h3 class="text-base font-bold text-white">Edit ad set</h3><p class="text-[11px] text-slate-400 mt-1">Changes are sent to the selected live Meta account.</p></div><button type="button" onclick="closeMetaAdSetEditor()" class="text-slate-400 hover:text-white" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
+            <input id="meta-adset-editor-id" type="hidden">
+            <label class="block text-xs text-slate-300">Daily budget (account currency)<input id="meta-adset-editor-budget" type="number" min="0.01" step="0.01" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></label>
+            <div class="grid grid-cols-2 gap-3"><label class="block text-xs text-slate-300">Minimum age<input id="meta-adset-editor-age-min" type="number" min="18" max="65" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></label><label class="block text-xs text-slate-300">Maximum age<input id="meta-adset-editor-age-max" type="number" min="18" max="65" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></label></div>
+            <label class="block text-xs text-slate-300">Gender<select id="meta-adset-editor-gender" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"><option value="ALL">All</option><option value="MEN">Men</option><option value="WOMEN">Women</option></select></label>
+            <label class="block text-xs text-slate-300">Optimization goal<select id="meta-adset-editor-optimization" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"><option value="LINK_CLICKS">Link clicks</option><option value="LANDING_PAGE_VIEWS">Landing page views</option><option value="REACH">Reach</option><option value="IMPRESSIONS">Impressions</option><option value="POST_ENGAGEMENT">Post engagement</option><option value="LEAD_GENERATION">Lead generation</option><option value="OFFSITE_CONVERSIONS">Website conversions</option><option value="CONVERSATIONS">Conversations</option><option value="APP_INSTALLS">App installs</option><option value="AD_RECALL_LIFT">Ad recall lift</option><option value="ENGAGED_USERS">Engaged users</option><option value="EVENT_RESPONSES">Event responses</option><option value="PAGE_LIKES">Page likes</option><option value="THRUPLAY">ThruPlay</option><option value="VALUE">Value</option></select></label>
+            <label class="block text-xs text-slate-300">Start time (ISO 8601; blank leaves unchanged)<input id="meta-adset-editor-start" placeholder="2026-12-06T10:00:00+05:30" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></label>
+            <label class="block text-xs text-slate-300">End time (ISO 8601; blank leaves unchanged)<input id="meta-adset-editor-end" placeholder="2026-12-13T10:00:00+05:30" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></label>
+            <div id="meta-adset-editor-error" class="hidden rounded-lg border border-rose-800 bg-rose-950/50 p-2 text-xs text-rose-200"></div>
+            <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeMetaAdSetEditor()" class="px-3 py-2 rounded-lg bg-slate-800 text-slate-300 text-xs font-semibold">Cancel</button><button id="meta-adset-editor-submit" type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Save ad set</button></div>
+          </form>
+        </div>
+
+        <div id="meta-ad-editor" class="hidden fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
+          <form id="meta-ad-editor-form" onsubmit="submitMetaAdEditor(event)" class="w-full max-w-xl rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl space-y-3">
+            <div class="flex items-center justify-between"><div><h3 id="meta-ad-editor-title" class="text-base font-bold text-white">Create Meta ad</h3><p class="text-[11px] text-slate-400 mt-1">The ad is created paused so you can review it in Meta Ads Manager.</p></div><button type="button" onclick="closeMetaAdEditor()" class="text-slate-400 hover:text-white" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
+            <input id="meta-ad-editor-adset" type="hidden"><input id="meta-ad-editor-ad" type="hidden">
+            <label class="block text-xs text-slate-300">Ad name<input id="meta-ad-editor-name" required maxlength="255" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></label>
+            <label class="block text-xs text-slate-300">Destination URL<input id="meta-ad-editor-url" type="url" required placeholder="https://your-site.example/offer" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></label>
+            <label class="block text-xs text-slate-300">Public HTTPS image or video URL<input id="meta-ad-editor-media" type="url" required placeholder="https://cdn.example.com/creative.jpg" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></label>
+            <label class="block text-xs text-slate-300">Headline<input id="meta-ad-editor-headline" maxlength="255" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></label>
+            <label class="block text-xs text-slate-300">Primary text<textarea id="meta-ad-editor-copy" rows="3" maxlength="5000" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"></textarea></label>
+            <label class="block text-xs text-slate-300">Call to action<select id="meta-ad-editor-cta" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"><option value="LEARN_MORE">Learn more</option><option value="SHOP_NOW">Shop now</option><option value="SIGN_UP">Sign up</option><option value="CONTACT_US">Contact us</option><option value="BOOK_NOW">Book now</option><option value="DOWNLOAD">Download</option><option value="SEND_MESSAGE">Send message</option></select></label>
+            <div id="meta-ad-editor-error" class="hidden rounded-lg border border-rose-800 bg-rose-950/50 p-2 text-xs text-rose-200"></div>
+            <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeMetaAdEditor()" class="px-3 py-2 rounded-lg bg-slate-800 text-slate-300 text-xs font-semibold">Cancel</button><button id="meta-ad-editor-submit" type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Save ad paused</button></div>
+          </form>
         </div>
 
         <!-- Segmented Tab Navigation Bar (Single Sleek Row, Enterprise Meta Ads Manager Style) -->

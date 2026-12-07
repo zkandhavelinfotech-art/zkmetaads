@@ -9352,7 +9352,7 @@ window.saveWizCampaignAd = async function(targetStatus = 'Draft') {
 
   // Read current input values from Wizard DOM
   const directCta = document.getElementById('direct-cta-select')?.value || p.callToAction || p.ctaRecommended || 'Shop Now';
-  const directUrl = document.getElementById('direct-dest-url')?.value || p.destinationUrl || p.adDestination || 'https://smeram-naturals.in/product/hair-oil';
+  const directUrl = document.getElementById('direct-dest-url')?.value || p.destinationUrl || p.adDestination || '';
   const headline = p.headline || document.getElementById('wiz-phone-headline')?.textContent || 'Smeram Hair Oil - AI Video Ad';
   const primaryText = p.primaryText || document.getElementById('wiz-phone-caption')?.textContent || 'Stop hair fall & stimulate natural hair growth with 100% authentic Ayurvedic Herbal Hair Oil made via Sneha Kalka Drava method. 🌿';
   const budget = Number(p.dailyBudget) || 999.99;
@@ -9360,6 +9360,69 @@ window.saveWizCampaignAd = async function(targetStatus = 'Draft') {
   const mediaUrl = p.videoUrl || p.posterUrl || (stream === 'HAIR_OIL_AI_VIDEO' ? '/img/smeram/AI_Marketing_Video_-_Hair_Oil.mp4' : '/img/smeram/product-hair-oil.jpg');
 
   const campId = p.id || ('smeram_camp_' + Date.now());
+
+  if (targetStatus !== 'Draft') {
+    try {
+      const readiness = await api('/api/meta-ads/readiness');
+      if (!readiness.ready) {
+        const missing = (readiness.checks || []).filter((check) => !check.ready).map((check) => check.label).join(', ');
+        throw new Error(`Live campaign creation is blocked until setup is complete: ${missing || 'Meta readiness checks are incomplete'}.`);
+      }
+      const liveMediaUrl = p.videoUrl || p.posterUrl || p.mediaUrl || (isSmeram ? mediaUrl : '');
+      const publicMediaUrl = liveMediaUrl ? new URL(liveMediaUrl, window.location.origin).href : '';
+      const campaignDestination = p.adDestination || 'website';
+      const salesWebsite = String(objective).toUpperCase().includes('SALES') && campaignDestination === 'website';
+      if (!p.campaignName?.trim() || !p.headline?.trim() || !p.primaryText?.trim()) throw new Error('Enter a campaign name, ad headline, and primary text for this workspace before publishing.');
+      if (salesWebsite && !readiness.selectedPixelId) throw new Error('Select an authorized Pixel for the selected ad account before creating a website Sales campaign.');
+      if (!directUrl || !/^https:\/\//i.test(directUrl)) throw new Error('Enter a public HTTPS destination URL in the Ad Wizard before creating a live campaign.');
+      if (!publicMediaUrl || !/^https:\/\//i.test(publicMediaUrl)) throw new Error('Provide a public HTTPS image or video asset for this workspace before creating a live campaign.');
+      const campaign = await api('/api/meta-ads/campaigns', {
+        method: 'POST',
+        body: {
+          name: p.campaignName.trim(),
+          objective,
+          adDestination: campaignDestination,
+          destinationUrl: directUrl,
+          callToAction: String(directCta).toUpperCase().replace(/\s+/g, '_'),
+          primaryText: p.primaryText.trim(),
+          headline: p.headline.trim(),
+          mediaUrl: publicMediaUrl,
+          posterUrl: p.posterUrl || '',
+          videoUrl: p.videoUrl || '',
+          pixelId: readiness.selectedPixelId || undefined,
+          assetBaseUrl: window.location.origin,
+          budgetType: p.budgetType || 'DAILY',
+          dailyBudget: budget,
+          lifetimeBudget: p.lifetimeBudget,
+          durationDays: p.durationDays === 'continuous' ? undefined : (Number(p.durationDays) || undefined),
+          startTime: p.startTime || undefined,
+          endTime: p.endTime || undefined,
+          targeting: {
+            locations: p.locations || p.targetLocations || 'India',
+            ageMin: Number(p.ageMin || 18), ageMax: Number(p.ageMax || 65),
+            gender: p.gender || 'All', detailedInterests: p.interests || '', behaviors: p.behaviors || '',
+            audienceExpansion: p.audienceExpansion !== false,
+          },
+        },
+      });
+      if (!campaign.success || campaign.mode !== 'LIVE') throw new Error('Meta did not confirm a live campaign creation. No simulation or local-only success is reported.');
+      if (targetStatus === 'Active') {
+        try {
+          await api(`/api/meta-ads/campaigns/${encodeURIComponent(campaign.campaignId)}/activate`, { method: 'POST', body: {} });
+        } catch (activationError) {
+          toast(`Campaign was created in Meta but remains paused because activation failed: ${activationError.message}`, false);
+          await window.refreshMetaAdsWorkspace({ campaigns: true });
+          return campaign;
+        }
+      }
+      toast(targetStatus === 'Active' ? 'Campaign created and activated by Meta.' : 'Campaign created in Meta and left paused for review.');
+      if (typeof window.refreshMetaAdsWorkspace === 'function') await window.refreshMetaAdsWorkspace({ campaigns: true });
+      return campaign;
+    } catch (err) {
+      toast(err.message || 'Live Meta campaign creation failed.', false);
+      return null;
+    }
+  }
 
   if (isSmeram) {
     const durationVal = p.durationDays || '1';
@@ -9389,6 +9452,7 @@ window.saveWizCampaignAd = async function(targetStatus = 'Draft') {
       mediaUrl: mediaUrl,
       posterUrl: p.posterUrl || mediaUrl,
       videoUrl: p.videoUrl || (mediaUrl.endsWith('.mp4') ? mediaUrl : ''),
+      assetBaseUrl: window.location.origin,
       workflow: 'WF03',
       template: 'smeram_website_visit_thank_you',
       campaignStatus: targetStatus,

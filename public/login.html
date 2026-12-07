@@ -345,31 +345,9 @@
     }
 
     async function loginWithFacebook(customTenant) {
-      const urlP = new URLSearchParams(window.location.search);
-      const tid = customTenant || urlP.get('tenant') || 'smeram';
-      const isSm = (tid === 'smeram');
-      try {
-        await fetch('/api/meta/connect', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            tenantId: tid,
-            userName: isSm ? 'Smeram Naturals' : 'Priya Sharma (Academy Director)',
-            userEmail: isSm ? 'smeramindustries@gmail.com' : 'rta.academy.director@gmail.com',
-            selectedPageId: isSm ? '1439741722551615' : '109283746592019'
-          })
-        });
-        const token = isSm ? 'meta_smeram_token' : 'meta_verified_reviewer_token';
-        localStorage.setItem('adminToken', token);
-        localStorage.setItem('rtaAdminToken', token);
-        localStorage.setItem('jwtToken', token);
-        localStorage.setItem('userRole', 'client_admin');
-        localStorage.setItem('tenantId', tid);
-        localStorage.setItem('activeTenant', tid);
-        window.location.href = `/client/admin?tenant=${tid}&meta_login=success`;
-      } catch (e) {
-        window.location.href = `/client/admin?tenant=${tid}&meta_login=success`;
-      }
+      const errEl = document.getElementById('login-err');
+      errEl.textContent = 'Meta OAuth connects an advertising account after you sign in to your client workspace. It cannot be used as a workspace login.';
+      errEl.classList.remove('hidden');
     }
 
     async function doLogin(profileType) {
@@ -434,30 +412,16 @@
 
     // Direct Official Google OAuth 2.0 Login
     function loginWithGoogle(customTenant) {
-      const urlP = new URLSearchParams(window.location.search);
-      const tid = customTenant || urlP.get('tenant') || 'smeram';
-      const w = 520, h = 640;
-      const y = window.top.outerHeight / 2 + window.top.screenY - (h / 2);
-      const x = window.top.outerWidth / 2 + window.top.screenX - (w / 2);
-      const popup = window.open(`/auth/google?tenant=${tid}`, 'GoogleAuth', `toolbar=no, location=no, directories=no, status=no, menubar=no, scrollbars=no, resizable=no, copyhistory=no, width=${w}, height=${h}, top=${y}, left=${x}`);
-      if (!popup) {
-        window.location.href = `/auth/google?tenant=${tid}`;
-      }
+      const errEl = document.getElementById('login-err');
+      errEl.textContent = 'Google Workspace connection is available from a signed-in client workspace. Use the workspace account credentials to sign in.';
+      errEl.classList.remove('hidden');
     }
 
     window.addEventListener('message', (event) => {
-      if (event.data?.type === 'GOOGLE_AUTH_SUCCESS') {
-        const tid = event.data.tenant || 'smeram';
-        const tok = 'google_verified_token_' + tid;
-        localStorage.setItem('adminToken', tok);
-        localStorage.setItem('rtaAdminToken', tok);
-        localStorage.setItem('jwtToken', tok);
-        localStorage.setItem('userRole', 'client_admin');
-        localStorage.setItem('tenantId', tid);
-        localStorage.setItem('activeTenant', tid);
-        localStorage.setItem('loginMode', 'customer');
-        window.location.href = window.appPath ? window.appPath(`/client/admin?tenant=${tid}&google_auth=success&direct=1`) : `/client/admin?tenant=${tid}&google_auth=success&direct=1`;
-      }
+      if (event.origin !== window.location.origin || event.data?.type !== 'GOOGLE_AUTH_RESULT') return;
+      const errEl = document.getElementById('login-err');
+      errEl.textContent = event.data.success ? 'Google account connected. Sign in with your ZKAds workspace account.' : 'Google account connection failed.';
+      errEl.classList.remove('hidden');
     });
 
     // Gmail Login Modal Window Functions

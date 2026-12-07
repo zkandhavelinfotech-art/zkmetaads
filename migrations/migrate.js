@@ -109,6 +109,7 @@ async function runMigration() {
           id VARCHAR(50) PRIMARY KEY,
           name VARCHAR(150) NOT NULL,
           code VARCHAR(50) UNIQUE NOT NULL,
+          agency_id VARCHAR(50) NULL,
           contact_person VARCHAR(100),
           email VARCHAR(150),
           phone VARCHAR(20),
@@ -146,6 +147,7 @@ async function runMigration() {
           id VARCHAR(50) PRIMARY KEY,
           name VARCHAR(150) NOT NULL,
           code VARCHAR(50) UNIQUE NOT NULL,
+          agency_id VARCHAR(50) NULL,
           contact_person VARCHAR(100),
           email VARCHAR(150),
           phone VARCHAR(20),
@@ -180,6 +182,7 @@ async function runMigration() {
     }
   } else {
     // Check and add any missing columns in tenants
+    await ensureColumn('tenants', 'agency_id', `VARCHAR(50) NULL`);
     await ensureColumn('tenants', 'whatsapp_provider', `VARCHAR(30) DEFAULT 'aisensy'`);
     await ensureColumn('tenants', 'zkwa_status', `VARCHAR(50) DEFAULT 'READY_TO_CONNECT'`);
     await ensureColumn('tenants', 'zkwa_api_url', `VARCHAR(255) DEFAULT 'http://localhost:3000'`);
@@ -490,6 +493,128 @@ async function runMigration() {
     `CREATE TABLE IF NOT EXISTS meta_action_audits (id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE, actor_id VARCHAR(100), action VARCHAR(100) NOT NULL, entity_type VARCHAR(40) NOT NULL, entity_meta_id VARCHAR(100), idempotency_key VARCHAR(128), request_json TEXT, response_json TEXT, outcome VARCHAR(30) NOT NULL, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP)`
   ];
   for (const sql of metaDomainTables) await db.query(sql);
+
+  // Commercial SaaS plans and per-workspace subscription lifecycle.
+  const saasBillingTables = isMySql ? [
+    `CREATE TABLE IF NOT EXISTS saas_plans (
+      code VARCHAR(40) PRIMARY KEY, name VARCHAR(120) NOT NULL, description VARCHAR(500),
+      monthly_price DECIMAL(12,2) NOT NULL DEFAULT 0, annual_price DECIMAL(12,2) NOT NULL DEFAULT 0,
+      trial_days INT NOT NULL DEFAULT 14, max_users INT NOT NULL DEFAULT 5, max_clients INT NOT NULL DEFAULT 1,
+      max_ad_accounts INT NOT NULL DEFAULT 1, agency_plan BOOLEAN NOT NULL DEFAULT FALSE,
+      active BOOLEAN NOT NULL DEFAULT TRUE, features_json LONGTEXT, created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+      updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    `CREATE TABLE IF NOT EXISTS saas_subscriptions (
+      id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL UNIQUE, plan_code VARCHAR(40) NOT NULL,
+      status VARCHAR(24) NOT NULL DEFAULT 'TRIALING', billing_interval VARCHAR(12) NOT NULL DEFAULT 'monthly',
+      trial_started_at DATETIME(3), trial_ends_at DATETIME(3), current_period_start DATETIME(3), current_period_end DATETIME(3),
+      cancel_at_period_end BOOLEAN NOT NULL DEFAULT FALSE, payment_provider VARCHAR(30), external_subscription_id VARCHAR(120),
+      last_payment_status VARCHAR(30), created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+      INDEX idx_saas_subscriptions_status_end (status, current_period_end)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  ] : [
+    `CREATE TABLE IF NOT EXISTS saas_plans (
+      code VARCHAR(40) PRIMARY KEY, name VARCHAR(120) NOT NULL, description VARCHAR(500),
+      monthly_price NUMERIC(12,2) NOT NULL DEFAULT 0, annual_price NUMERIC(12,2) NOT NULL DEFAULT 0,
+      trial_days INT NOT NULL DEFAULT 14, max_users INT NOT NULL DEFAULT 5, max_clients INT NOT NULL DEFAULT 1,
+      max_ad_accounts INT NOT NULL DEFAULT 1, agency_plan BOOLEAN NOT NULL DEFAULT FALSE,
+      active BOOLEAN NOT NULL DEFAULT TRUE, features_json TEXT, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    )`,
+    `CREATE TABLE IF NOT EXISTS saas_subscriptions (
+      id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL UNIQUE REFERENCES tenants(id) ON DELETE CASCADE,
+      plan_code VARCHAR(40) NOT NULL, status VARCHAR(24) NOT NULL DEFAULT 'TRIALING', billing_interval VARCHAR(12) NOT NULL DEFAULT 'monthly',
+      trial_started_at TIMESTAMPTZ, trial_ends_at TIMESTAMPTZ, current_period_start TIMESTAMPTZ, current_period_end TIMESTAMPTZ,
+      cancel_at_period_end BOOLEAN NOT NULL DEFAULT FALSE, payment_provider VARCHAR(30), external_subscription_id VARCHAR(120),
+      last_payment_status VARCHAR(30), created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    )`,
+  ];
+  for (const sql of saasBillingTables) await db.query(sql);
+  await ensureColumn('saas_plans', 'razorpay_monthly_plan_id', 'VARCHAR(120) NULL');
+  await ensureColumn('saas_plans', 'razorpay_annual_plan_id', 'VARCHAR(120) NULL');
+  await ensureColumn('saas_subscriptions', 'pending_plan_code', 'VARCHAR(40) NULL');
+  await ensureColumn('saas_subscriptions', 'pending_billing_interval', 'VARCHAR(12) NULL');
+  await ensureColumn('saas_subscriptions', 'pending_external_subscription_id', 'VARCHAR(120) NULL');
+
+  const supportRequestTable = isMySql
+    ? `CREATE TABLE IF NOT EXISTS support_requests (
+        id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, requester_id VARCHAR(100), requester_email VARCHAR(255),
+        subject VARCHAR(200) NOT NULL, message TEXT NOT NULL, priority VARCHAR(20) NOT NULL DEFAULT 'NORMAL',
+        status VARCHAR(20) NOT NULL DEFAULT 'OPEN', assigned_to VARCHAR(100), resolution_note TEXT,
+        created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+        INDEX idx_support_requests_status_created (status, created_at), INDEX idx_support_requests_tenant (tenant_id, created_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+    : `CREATE TABLE IF NOT EXISTS support_requests (
+        id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE, requester_id VARCHAR(100), requester_email VARCHAR(255),
+        subject VARCHAR(200) NOT NULL, message TEXT NOT NULL, priority VARCHAR(20) NOT NULL DEFAULT 'NORMAL',
+        status VARCHAR(20) NOT NULL DEFAULT 'OPEN', assigned_to VARCHAR(100), resolution_note TEXT,
+        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+      )`;
+  await db.query(supportRequestTable);
+
+  const operationalTables = isMySql ? [
+    `CREATE TABLE IF NOT EXISTS job_locks (lock_key VARCHAR(120) PRIMARY KEY, owner_id VARCHAR(64) NOT NULL, locked_until DATETIME(3) NOT NULL, updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), INDEX idx_job_locks_locked_until (locked_until)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    `CREATE TABLE IF NOT EXISTS rate_limit_buckets (
+      bucket_key VARCHAR(160) PRIMARY KEY, window_start BIGINT NOT NULL, request_count INT NOT NULL, updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), INDEX idx_rate_limit_updated (updated_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    `CREATE TABLE IF NOT EXISTS platform_error_logs (
+      id VARCHAR(64) PRIMARY KEY, request_id VARCHAR(100), tenant_id VARCHAR(50), actor_id VARCHAR(100), component VARCHAR(100) NOT NULL,
+      method VARCHAR(10), route VARCHAR(255), status_code INT, message TEXT NOT NULL, stack_text LONGTEXT, details_json LONGTEXT,
+      created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), INDEX idx_platform_errors_created (created_at), INDEX idx_platform_errors_tenant (tenant_id, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    `CREATE TABLE IF NOT EXISTS platform_alerts (
+      id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50), alert_key VARCHAR(255) NOT NULL, severity VARCHAR(20) NOT NULL, alert_type VARCHAR(60) NOT NULL,
+      message TEXT NOT NULL, payload_json LONGTEXT, status VARCHAR(20) NOT NULL DEFAULT 'OPEN', first_seen_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+      last_seen_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), acknowledged_at DATETIME(3), UNIQUE KEY uq_platform_alert_key (alert_key), INDEX idx_platform_alerts_status (status, last_seen_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  ] : [
+    `CREATE TABLE IF NOT EXISTS job_locks (lock_key VARCHAR(120) PRIMARY KEY, owner_id VARCHAR(64) NOT NULL, locked_until TIMESTAMPTZ NOT NULL, updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP)`,
+    `CREATE TABLE IF NOT EXISTS rate_limit_buckets (bucket_key VARCHAR(160) PRIMARY KEY, window_start BIGINT NOT NULL, request_count INT NOT NULL, updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP)`,
+    `CREATE INDEX IF NOT EXISTS idx_rate_limit_updated ON rate_limit_buckets (updated_at)`,
+    `CREATE TABLE IF NOT EXISTS platform_error_logs (
+      id VARCHAR(64) PRIMARY KEY, request_id VARCHAR(100), tenant_id VARCHAR(50), actor_id VARCHAR(100), component VARCHAR(100) NOT NULL,
+      method VARCHAR(10), route VARCHAR(255), status_code INT, message TEXT NOT NULL, stack_text TEXT, details_json TEXT,
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_platform_errors_created ON platform_error_logs (created_at)`,
+    `CREATE INDEX IF NOT EXISTS idx_platform_errors_tenant ON platform_error_logs (tenant_id, created_at)`,
+    `CREATE TABLE IF NOT EXISTS platform_alerts (
+      id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50), alert_key VARCHAR(255) NOT NULL UNIQUE, severity VARCHAR(20) NOT NULL, alert_type VARCHAR(60) NOT NULL,
+      message TEXT NOT NULL, payload_json TEXT, status VARCHAR(20) NOT NULL DEFAULT 'OPEN', first_seen_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+      last_seen_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, acknowledged_at TIMESTAMPTZ
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_platform_alerts_status ON platform_alerts (status, last_seen_at)`,
+  ];
+  for (const sql of operationalTables) await db.query(sql);
+
+  const invitationTables = isMySql ? [
+    `CREATE TABLE IF NOT EXISTS team_invitations (
+      id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, invited_by VARCHAR(100), email VARCHAR(255) NOT NULL, full_name VARCHAR(100), role VARCHAR(30) NOT NULL,
+      token_hash VARCHAR(128) NOT NULL UNIQUE, status VARCHAR(20) NOT NULL DEFAULT 'PENDING', expires_at DATETIME(3) NOT NULL,
+      accepted_at DATETIME(3), created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), INDEX idx_team_invites_tenant (tenant_id,status), INDEX idx_team_invites_email (email,status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+    `CREATE TABLE IF NOT EXISTS user_ad_account_access (
+      id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, user_id VARCHAR(100) NOT NULL, ad_account_id VARCHAR(100) NOT NULL,
+      can_read BOOLEAN NOT NULL DEFAULT TRUE, can_edit BOOLEAN NOT NULL DEFAULT FALSE, can_publish BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+      UNIQUE KEY uq_user_ad_asset (tenant_id,user_id,ad_account_id), INDEX idx_user_ad_account (user_id,ad_account_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
+  ] : [
+    `CREATE TABLE IF NOT EXISTS team_invitations (
+      id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE, invited_by VARCHAR(100), email VARCHAR(255) NOT NULL, full_name VARCHAR(100), role VARCHAR(30) NOT NULL,
+      token_hash VARCHAR(128) NOT NULL UNIQUE, status VARCHAR(20) NOT NULL DEFAULT 'PENDING', expires_at TIMESTAMPTZ NOT NULL,
+      accepted_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_team_invites_tenant ON team_invitations (tenant_id,status)`,
+    `CREATE INDEX IF NOT EXISTS idx_team_invites_email ON team_invitations (email,status)`,
+    `CREATE TABLE IF NOT EXISTS user_ad_account_access (
+      id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE, user_id VARCHAR(100) NOT NULL, ad_account_id VARCHAR(100) NOT NULL,
+      can_read BOOLEAN NOT NULL DEFAULT TRUE, can_edit BOOLEAN NOT NULL DEFAULT FALSE, can_publish BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, UNIQUE (tenant_id,user_id,ad_account_id)
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_user_ad_account ON user_ad_account_access (user_id,ad_account_id)`,
+  ];
+  for (const sql of invitationTables) await db.query(sql);
 
   // 7. Seed Default Tenants & Default Admin Users Idempotently
   // Demo identities are useful locally but must never be provisioned into a
