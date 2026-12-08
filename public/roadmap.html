@@ -1,10 +1,10 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Project Gap Analysis &amp; Engineering Roadmap Matrix | MetaAds Engine</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/css/app-tailwind.css" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
@@ -343,7 +343,7 @@
                 <i class="fa-solid fa-shield-halved text-rose-400 text-sm"></i>
                 Automated Stop-Loss &amp; Scale Rules Engine (Autonomous Guardrails)
               </td>
-              <td class="py-3 px-3 text-slate-300">Autonomous media buying guardrails evaluating ad set metrics every 15 minutes. Automatically executes 4 core rules: (1) CPA Stop-Loss protection (pause ad set if CPA &gt; ₹150 with &ge; ₹500 spend), (2) Zero-Conversion spend cap (pause if spend &ge; ₹1,000 with 0 sales), (3) Winning Creative Auto-Scaler (+20% daily budget when ROAS &ge; 3.5x), and (4) Creative Fatigue Alarm (&ge; 3.8x frequency or CTR &lt; 0.8%).</td>
+              <td class="py-3 px-3 text-slate-300">Autonomous media buying guardrails evaluating ad set metrics every 15 minutes. Automatically executes 4 core rules: (1) CPA Stop-Loss protection (pause ad set if CPA &gt; â‚¹150 with &ge; â‚¹500 spend), (2) Zero-Conversion spend cap (pause if spend &ge; â‚¹1,000 with 0 sales), (3) Winning Creative Auto-Scaler (+20% daily budget when ROAS &ge; 3.5x), and (4) Creative Fatigue Alarm (&ge; 3.8x frequency or CTR &lt; 0.8%).</td>
               <td class="py-3 px-3 font-mono text-rose-300 font-bold">v1.6.0 (GA)</td>
               <td class="py-3 px-3"><span class="badge-done px-2 py-0.5 rounded text-[10px] font-bold">COMPLETED</span></td>
               <td class="py-3 px-3 font-mono text-[11px] text-rose-400">lib/automated-rules.js &bull; evaluateRules</td>
@@ -387,7 +387,7 @@
                 <i class="fa-solid fa-wand-magic-sparkles text-emerald-400 text-sm"></i>
                 Smeram 5 Meta Ad Types &amp; AI Video (9:16)
               </td>
-              <td class="py-3 px-3 text-slate-300">5 distinct Meta ad types: Click-to-WhatsApp, Website Ads, Lead Form, WhatsApp Status, and AI Video Ads (9:16 Reels) driving direct Online Store Purchase (₹349) with ₹1,000/day 1-day run budget.</td>
+              <td class="py-3 px-3 text-slate-300">5 distinct Meta ad types: Click-to-WhatsApp, Website Ads, Lead Form, WhatsApp Status, and AI Video Ads (9:16 Reels) driving direct Online Store Purchase (â‚¹349) with â‚¹1,000/day 1-day run budget.</td>
               <td class="py-3 px-3 font-mono text-emerald-300 font-bold">v1.6.0 (GA)</td>
               <td class="py-3 px-3"><span class="badge-done px-2 py-0.5 rounded text-[10px] font-bold">COMPLETED</span></td>
               <td class="py-3 px-3 font-mono text-[11px] text-emerald-400">lib/ads.js &bull; DEFAULT_SMERAM_PLANS</td>
@@ -409,7 +409,7 @@
                 <i class="fa-solid fa-scale-balanced text-indigo-400 text-sm"></i>
                 Smeram D2C Auto-Budget Balancer (ROAS &amp; CPA)
               </td>
-              <td class="py-3 px-3 text-slate-300">Dynamic ad set budget balancer shifting daily pool (₹2,250/day) across 4 Ayurvedic products (Hair Oil ₹349, Virali Thailam ₹379, Ayurgold Facepack ₹299, Health Mix ₹378) based on live ROAS and CPA.</td>
+              <td class="py-3 px-3 text-slate-300">Dynamic ad set budget balancer shifting daily pool (â‚¹2,250/day) across 4 Ayurvedic products (Hair Oil â‚¹349, Virali Thailam â‚¹379, Ayurgold Facepack â‚¹299, Health Mix â‚¹378) based on live ROAS and CPA.</td>
               <td class="py-3 px-3 font-mono text-emerald-300 font-bold">v1.6.0 (GA)</td>
               <td class="py-3 px-3"><span class="badge-done px-2 py-0.5 rounded text-[10px] font-bold">COMPLETED</span></td>
               <td class="py-3 px-3 font-mono text-[11px] text-emerald-400">lib/ads.js &bull; rebalanceBudgets()</td>
@@ -420,7 +420,7 @@
                 <i class="fa-brands fa-whatsapp text-teal-400 text-sm"></i>
                 Smeram D2C Automated Workflows (WF-D2C-01 to 06)
               </td>
-              <td class="py-3 px-3 text-slate-300">6 dedicated e-commerce bot workflows: Instant order checkout (₹349), Sneha-Kalka Drava vidhi product education, hair routine guide, free shipping assistance, ayurvedic consultation, and abandoned cart recovery.</td>
+              <td class="py-3 px-3 text-slate-300">6 dedicated e-commerce bot workflows: Instant order checkout (â‚¹349), Sneha-Kalka Drava vidhi product education, hair routine guide, free shipping assistance, ayurvedic consultation, and abandoned cart recovery.</td>
               <td class="py-3 px-3 font-mono text-emerald-300 font-bold">v1.6.0 (GA)</td>
               <td class="py-3 px-3"><span class="badge-done px-2 py-0.5 rounded text-[10px] font-bold">COMPLETED</span></td>
               <td class="py-3 px-3 font-mono text-[11px] text-teal-400">config.js &bull; SMERAM_WORKFLOWS</td>
@@ -810,7 +810,7 @@
               </div>
             </div>
             <div class="text-right">
-              <span class="text-base font-black text-white font-mono">₹8,999</span>
+              <span class="text-base font-black text-white font-mono">â‚¹8,999</span>
               <span class="text-[10px] text-slate-400 block">/ month</span>
             </div>
           </div>
@@ -826,7 +826,7 @@
             </li>
             <li class="flex items-center justify-between">
               <span class="text-slate-400">WhatsApp API:</span>
-              <span class="text-slate-400 font-mono font-bold bg-slate-900 px-2 py-0.5 rounded border border-slate-800">NOT REQUIRED (₹0 Cost)</span>
+              <span class="text-slate-400 font-mono font-bold bg-slate-900 px-2 py-0.5 rounded border border-slate-800">NOT REQUIRED (â‚¹0 Cost)</span>
             </li>
             <li class="flex items-center justify-between">
               <span class="text-slate-400">Graph API Objectives:</span>
@@ -870,7 +870,7 @@
               </div>
             </div>
             <div class="text-right">
-              <span class="text-base font-black text-white font-mono">₹14,999</span>
+              <span class="text-base font-black text-white font-mono">â‚¹14,999</span>
               <span class="text-[10px] text-slate-400 block">/ month</span>
             </div>
           </div>
@@ -1042,12 +1042,12 @@
           <div class="grid grid-cols-2 gap-2 text-center pt-1 font-mono">
             <div class="bg-slate-900/80 p-2 rounded-lg border border-slate-800">
               <div class="text-[10px] text-slate-400">Raw CPL (Total)</div>
-              <div id="stat-cpl" class="text-base font-black text-slate-200 mt-0.5">₹64.20</div>
+              <div id="stat-cpl" class="text-base font-black text-slate-200 mt-0.5">â‚¹64.20</div>
               <div class="text-[9px] text-slate-500">591 inquiries</div>
             </div>
             <div class="bg-emerald-950/60 p-2 rounded-lg border border-emerald-800/80">
               <div class="text-[10px] text-emerald-300 font-bold">CPQL (Qualified)</div>
-              <div id="stat-cpql" class="text-base font-black text-emerald-400 mt-0.5">₹148.50</div>
+              <div id="stat-cpql" class="text-base font-black text-emerald-400 mt-0.5">â‚¹148.50</div>
               <div class="text-[9px] text-emerald-400">Score &ge; 60 pts</div>
             </div>
           </div>
@@ -1097,7 +1097,7 @@
       <!-- Logs Console Window -->
       <div class="bg-black/80 rounded-xl border border-slate-800 p-4 font-mono text-xs overflow-y-auto max-h-72 custom-scrollbar space-y-2" id="logs-container">
         <!-- Injected dynamically via fetchLiveLogs() -->
-        <div class="text-slate-500 text-center py-4">Streaming live log telemetry from /api/system/error-logs…</div>
+        <div class="text-slate-500 text-center py-4">Streaming live log telemetry from /api/system/error-logsâ€¦</div>
       </div>
     </div>
 
@@ -1719,7 +1719,7 @@
               </div>
             </div>
             <span id="sim-score-badge" class="bg-rose-950 text-rose-300 border border-rose-800 px-3 py-1 rounded-full text-xs font-black font-mono shadow-lg">
-              HOT LEAD (80–100)
+              HOT LEAD (80â€“100)
             </span>
           </div>
 
@@ -2058,21 +2058,21 @@
       if (total >= 80) {
         if (badgeEl) {
           badgeEl.className = 'bg-rose-950 text-rose-300 border border-rose-800 px-3 py-1 rounded-full text-xs font-black font-mono shadow-lg';
-          badgeEl.textContent = 'HOT LEAD (80–100)';
+          badgeEl.textContent = 'HOT LEAD (80â€“100)';
         }
         if (actionEl) actionEl.textContent = 'Immediate Priority! Instant WhatsApp notification to Senior Sales Rep and direct consultation booking.';
         if (capiEl) capiEl.textContent = 'LeadQualified_HighIntent';
       } else if (total >= 60) {
         if (badgeEl) {
           badgeEl.className = 'bg-amber-950 text-amber-300 border border-amber-800 px-3 py-1 rounded-full text-xs font-black font-mono shadow-lg';
-          badgeEl.textContent = 'WARM LEAD (60–79)';
+          badgeEl.textContent = 'WARM LEAD (60â€“79)';
         }
         if (actionEl) actionEl.textContent = 'Assign to Territory Account Executive. Automated WhatsApp portfolio & case study brochure within 15 mins.';
         if (capiEl) capiEl.textContent = 'LeadQualified_Standard';
       } else if (total >= 40) {
         if (badgeEl) {
           badgeEl.className = 'bg-blue-950 text-blue-300 border border-blue-800 px-3 py-1 rounded-full text-xs font-black font-mono shadow-lg';
-          badgeEl.textContent = 'NURTURE LEAD (40–59)';
+          badgeEl.textContent = 'NURTURE LEAD (40â€“59)';
         }
         if (actionEl) actionEl.textContent = 'Enroll in 5-day Educational Drip Series on WhatsApp & invite to next Saturday live Masterclass.';
         if (capiEl) capiEl.textContent = 'Lead_Nurture';
