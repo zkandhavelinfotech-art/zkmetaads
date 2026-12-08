@@ -25,11 +25,34 @@ if (client === 'postgres' || client === 'pg') {
   close = () => pool.end();
 } else if (client === 'mysql') {
   const mysql = require('mysql2');
-  const pool = mysql.createPool({
-    uri: process.env.MYSQL_URL || 'mysql://root:root@localhost:3306/rta_funnel',
-    timezone: 'Z',
-    connectionLimit: 10,
-  });
+  const mysqlHost = process.env.MYSQL_HOST || process.env.DB_HOST;
+  const mysqlUser = process.env.MYSQL_USER || process.env.DB_USER;
+  const mysqlPassword = process.env.MYSQL_PASSWORD ?? process.env.DB_PASSWORD ?? '';
+  const mysqlDatabase = process.env.MYSQL_DATABASE || process.env.DB_NAME || process.env.MYSQL_DB;
+  const mysqlPort = Number(process.env.MYSQL_PORT || process.env.DB_PORT || 3306);
+  const mysqlSsl = String(process.env.MYSQL_SSL || process.env.DB_SSL || '').toLowerCase() === 'true'
+    ? { rejectUnauthorized: false }
+    : undefined;
+
+  const poolConfig = mysqlHost && mysqlUser && mysqlDatabase
+    ? {
+        host: mysqlHost,
+        port: mysqlPort,
+        user: mysqlUser,
+        password: mysqlPassword,
+        database: mysqlDatabase,
+        timezone: 'Z',
+        connectionLimit: 10,
+        ...(mysqlSsl ? { ssl: mysqlSsl } : {}),
+      }
+    : {
+        uri: process.env.MYSQL_URL || (String(process.env.DATABASE_URL || '').startsWith('mysql') ? process.env.DATABASE_URL : '') || 'mysql://root:root@localhost:3306/rta_funnel',
+        timezone: 'Z',
+        connectionLimit: 10,
+        ...(mysqlSsl ? { ssl: mysqlSsl } : {}),
+      };
+
+  const pool = mysql.createPool(poolConfig);
   // Keep MySQL timestamps in UTC so they match the Date values passed from Node.
   pool.on('connection', (conn) => conn.query("SET time_zone = '+00:00'"));
   const promisePool = pool.promise();
