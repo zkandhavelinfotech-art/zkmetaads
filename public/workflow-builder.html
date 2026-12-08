@@ -1,10 +1,10 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" class="h-full bg-slate-950 text-slate-100">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Visual Workflow Builder • RTA Engine v0.8.0</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>Visual Workflow Builder â€¢ RTA Engine v0.8.0</title>
+  <link rel="stylesheet" href="/css/app-tailwind.css" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <style>
     .canvas-grid {
@@ -193,13 +193,13 @@
     const WORKFLOW_NODES = [
       { id: 'WF-01', stage: 'acquisition', title: 'Ad Click & Lead Capture', type: 'TRIGGER', icon: 'fa-bolt', color: 'emerald', delay: 'Instant (0s)', trigger: 'Meta CTWA Ad Click', template: 'rta_welcome_v1', preview: 'Hi! Welcome to Recruitment Training Academy. We received your request for the Free Live HR Masterclass.' },
       { id: 'WF-02', stage: 'acquisition', title: 'Program Overview & Scope', type: 'MESSAGE', icon: 'fa-whatsapp', color: 'sky', delay: '1 min', trigger: 'After WF-01 opt-in', template: 'rta_program_overview', preview: 'Here is what makes RTA India\'s #1 HR placement launchpad: 100% practical live training with recruiter mentors.' },
-      { id: 'WF-03', stage: 'acquisition', title: 'Webinar Registration Confirm', type: 'MESSAGE', icon: 'fa-circle-check', color: 'emerald', delay: 'Instant', trigger: 'Icebreaker Tap or Form', template: 'rta_webinar_confirmed', preview: '🎉 You are officially registered for this Saturday 11:00 AM IST! Here is your private Zoom access link.' },
+      { id: 'WF-03', stage: 'acquisition', title: 'Webinar Registration Confirm', type: 'MESSAGE', icon: 'fa-circle-check', color: 'emerald', delay: 'Instant', trigger: 'Icebreaker Tap or Form', template: 'rta_webinar_confirmed', preview: 'ðŸŽ‰ You are officially registered for this Saturday 11:00 AM IST! Here is your private Zoom access link.' },
       { id: 'WF-04', stage: 'acquisition', title: 'Calendar Invite (.ics)', type: 'MESSAGE', icon: 'fa-calendar-days', color: 'purple', delay: '5 mins', trigger: 'Post Registration', template: 'rta_cal_invite', preview: 'Add this session to your Google Calendar so you don\'t miss out on placement secrets.' },
 
       { id: 'WF-05', stage: 'reminders', title: '24-Hour Reminder Memo', type: 'MESSAGE', icon: 'fa-clock', color: 'amber', delay: 'T - 24 Hours', trigger: 'Friday 11:00 AM', template: 'rta_remind_24h', preview: 'Quick reminder: Our live HR recruitment session starts tomorrow at 11:00 AM IST!' },
       { id: 'WF-06', stage: 'reminders', title: '3-Hour Prep & Syllabus', type: 'MESSAGE', icon: 'fa-book-open', color: 'amber', delay: 'T - 3 Hours', trigger: 'Saturday 8:00 AM', template: 'rta_remind_3h', preview: 'Get ready! In 3 hours we go live. Download your candidate worksheet beforehand.' },
       { id: 'WF-07', stage: 'reminders', title: '1-Hour Final Call', type: 'MESSAGE', icon: 'fa-bell', color: 'amber', delay: 'T - 1 Hour', trigger: 'Saturday 10:00 AM', template: 'rta_remind_1h', preview: 'Only 60 minutes to go! The room is filling up fast.' },
-      { id: 'WF-08', stage: 'reminders', title: '15-Min Voice Note Memo', type: 'VOICE', icon: 'fa-microphone-lines', color: 'rose', delay: 'T - 15 Mins', trigger: 'Saturday 10:45 AM', template: 'AUDIO_PTT_15M', preview: '🎙️ Voice note from Chief Counsellor Priya: "Hey there! Zoom room is now open, join 5 mins early..."' },
+      { id: 'WF-08', stage: 'reminders', title: '15-Min Voice Note Memo', type: 'VOICE', icon: 'fa-microphone-lines', color: 'rose', delay: 'T - 15 Mins', trigger: 'Saturday 10:45 AM', template: 'AUDIO_PTT_15M', preview: 'ðŸŽ™ï¸ Voice note from Chief Counsellor Priya: "Hey there! Zoom room is now open, join 5 mins early..."' },
       { id: 'WF-09', stage: 'reminders', title: 'Session Live Now Alert', type: 'MESSAGE', icon: 'fa-video', color: 'emerald', delay: 'T - 0 Mins', trigger: 'Saturday 11:00 AM', template: 'rta_live_now', preview: 'We are LIVE right now! Tap here to enter the Zoom webinar room immediately.' },
 
       { id: 'WF-10', stage: 'attendance', title: 'Zoom Attendance Webhook', type: 'TRIGGER', icon: 'fa-user-check', color: 'emerald', delay: 'Real-Time', trigger: 'Zoom Webhook API', template: 'API_HOOK', preview: 'Captures actual minutes attended. Separates Attendees (>= 45 mins) vs. No-Shows.' },
@@ -248,7 +248,7 @@
 
             <div class="flex items-center justify-between pt-1 border-t border-slate-800/80 text-[10px] text-slate-400 font-mono">
               <span>Trigger: <strong class="text-slate-300">${node.trigger}</strong></span>
-              <span class="text-teal-400">● Live</span>
+              <span class="text-teal-400">â— Live</span>
             </div>
           </div>
         `;
