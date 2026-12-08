@@ -30,13 +30,11 @@ window.applyClientAdsAndGoogleVisibility = function({ tid, profile = null, hasLi
   const showAdsForDirectClient = isMetaOnly || (metaLoaded && hasLiveMetaAds);
 
   if (isDirectClient) {
-    if (navMetaLogin) navMetaLogin.classList.add('hidden');
+    if (navMetaLogin) navMetaLogin.classList.toggle('hidden', !showAdsForDirectClient);
     if (metaGroup) metaGroup.classList.toggle('hidden', !showAdsForDirectClient);
     if (navAds) navAds.classList.toggle('hidden', !showAdsForDirectClient);
     if (!showAdsForDirectClient && typeof activeTab !== 'undefined' && (activeTab === 'ads' || activeTab === 'meta-login')) {
       if (typeof showTab === 'function') showTab('overview');
-    } else if (activeTab === 'meta-login') {
-      if (typeof showTab === 'function') showTab(showAdsForDirectClient ? 'ads' : 'overview');
     }
   } else {
     if (metaGroup) metaGroup.classList.remove('hidden');
