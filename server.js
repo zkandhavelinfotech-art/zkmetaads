@@ -387,15 +387,33 @@ app.get('/auth/facebook/callback', async (req, res) => {
       console.warn('Meta long-lived token exchange did not complete:', exchangeError.response?.data?.error?.message || exchangeError.message);
     }
     const meRes = await axios.get(`https://graph.facebook.com/${graphVersion}/me`, { params: { fields: 'id,name', access_token: userToken }, timeout: 10000 });
+    const prevStatus = await metalogin.getStatus(tid).catch(() => ({}));
     await metalogin.updateAdAccount({ tenantId: tid, accessToken: userToken, userId: meRes.data?.id, userName: meRes.data?.name });
     const assets = await metalogin.discoverLiveMetaAssets(tid, userToken);
+    const liveAccounts = Array.isArray(assets.liveAdAccounts) ? assets.liveAdAccounts : [];
+    const livePages = Array.isArray(assets.livePages) ? assets.livePages : [];
+    const livePixels = Array.isArray(assets.livePixels) ? assets.livePixels : [];
+    const pickedAccount = liveAccounts.find((a) => String(a.id) === String(prevStatus.selectedAdAccountId || '')) || liveAccounts[0] || null;
+    const pickedPage = livePages.find((p) => String(p.id) === String(prevStatus.selectedPageId || '')) || livePages[0] || null;
+    const pickedPixel = livePixels.find((px) => px.accountId === pickedAccount?.id) || livePixels[0] || null;
+    const pickedBiz = (assets.availableBusinesses || [])[0] || null;
+
     await metalogin.saveStatus({
-      selectedAdAccountId: null, adAccountId: null, adAccountName: '', selectedPageId: null, instagramActorId: null,
-      selectedPixelId: null, pixelId: null, businessManagerId: '', portfolios: assets.availableBusinesses, pages: assets.availablePages,
-      isConnected: true, connectionMode: 'LIVE_META_OAUTH',
+      selectedAdAccountId: pickedAccount?.id || null,
+      adAccountId: pickedAccount?.id || null,
+      adAccountName: pickedAccount?.name || '',
+      selectedPageId: pickedPage?.id || null,
+      instagramActorId: pickedPage?.instagramActorId || null,
+      selectedPixelId: pickedPixel?.id || null,
+      pixelId: pickedPixel?.id || null,
+      businessManagerId: pickedBiz?.id || '',
+      portfolios: assets.availableBusinesses,
+      pages: assets.availablePages,
+      isConnected: true,
+      connectionMode: 'LIVE_META_OAUTH',
       tokenExpiresAt: expiresIn ? new Date(Date.now() + expiresIn * 1000).toISOString() : null,
     }, tid);
-    return sendOAuthResult(true, tid, `OAuth complete. ${assets.availableAdAccounts.length} ad account(s) discovered.`);
+    return sendOAuthResult(true, tid, `OAuth complete. ${liveAccounts.length} ad account(s) discovered${pickedAccount ? ` (${pickedAccount.id} selected)` : ''}.`);
   } catch (err) {
     console.error('Meta OAuth callback failed:', err.response?.data?.error?.message || err.message);
     return sendOAuthResult(false, tid, 'Meta authorization or asset discovery failed.');
@@ -1333,11 +1351,36 @@ app.get('/api/meta-ads/readiness', auth.requireAuth, handle(async (req) => {
     metalogin.validatePermissions(tenantId),
     metalogin.discoverLiveMetaAssets(tenantId),
   ]);
-  const selectedAccountId = connection.selectedAdAccountId || connection.adAccountId || '';
-  const selectedPageId = connection.selectedPageId || '';
-  const liveAccount = (assets.liveAdAccounts || []).find((item) => String(item.id) === String(selectedAccountId));
-  const livePage = (assets.livePages || []).find((item) => String(item.id) === String(selectedPageId));
-  const livePixel = (assets.livePixels || []).find((item) => item.accountId === liveAccount?.id && String(item.id) === String(connection.selectedPixelId || connection.pixelId || ''));
+  let selectedAccountId = connection.selectedAdAccountId || connection.adAccountId || '';
+  let selectedPageId = connection.selectedPageId || '';
+  const liveAccounts = assets.liveAdAccounts || [];
+  const livePages = assets.livePages || [];
+  const livePixels = assets.livePixels || [];
+  let liveAccount = liveAccounts.find((item) => String(item.id) === String(selectedAccountId));
+  let livePage = livePages.find((item) => String(item.id) === String(selectedPageId));
+  if (!liveAccount && liveAccounts.length > 0) {
+    liveAccount = liveAccounts[0];
+    selectedAccountId = liveAccount.id;
+  }
+  if (!livePage && livePages.length > 0) {
+    livePage = livePages[0];
+    selectedPageId = livePage.id;
+  }
+  const livePixel = livePixels.find((item) => item.accountId === liveAccount?.id && String(item.id) === String(connection.selectedPixelId || connection.pixelId || ''))
+    || livePixels.find((item) => item.accountId === liveAccount?.id)
+    || null;
+  if ((liveAccount && liveAccount.id !== connection.selectedAdAccountId) || (livePage && livePage.id !== connection.selectedPageId)) {
+    await metalogin.saveStatus({
+      ...connection,
+      selectedAdAccountId: liveAccount?.id || connection.selectedAdAccountId || null,
+      adAccountId: liveAccount?.id || connection.adAccountId || null,
+      adAccountName: liveAccount?.name || connection.adAccountName || '',
+      selectedPageId: livePage?.id || connection.selectedPageId || null,
+      instagramActorId: livePage?.instagramActorId || connection.instagramActorId || null,
+      selectedPixelId: livePixel?.id || connection.selectedPixelId || null,
+      pixelId: livePixel?.id || connection.pixelId || null,
+    }, tenantId).catch(() => {});
+  }
   const tokenConfigured = Boolean(connection.accessToken || connection.metaAccessToken || process.env.META_ACCESS_TOKEN || (tenantId === 'smeram' && process.env.META_SMERAM_ACCESS_TOKEN));
   let accountAccess = { ok: false, message: 'Select a live-authorized ad account.' };
   if (tokenConfigured && liveAccount) accountAccess = await meta.verifyAdAccountAccess(tenantId, liveAccount.id, connection.accessToken || connection.metaAccessToken || meta.getToken(tenantId));
