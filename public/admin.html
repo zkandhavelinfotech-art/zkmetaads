@@ -1805,7 +1805,8 @@
             </div>
             <div id="meta-ads-readiness" class="space-y-2" aria-live="polite"><p class="text-xs text-slate-400">Loading live setup statusâ€¦</p></div>
             <div class="border-t border-slate-800 pt-3 flex flex-wrap gap-2">
-              <button type="button" onclick="triggerMetaOAuthLogin()" class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold"><i class="fa-brands fa-meta mr-1"></i>Connect Meta</button>
+              <button type="button" onclick="openMetaAuthConnectModal()" class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold"><i class="fa-brands fa-meta mr-1"></i>Connect Meta</button>
+              <button type="button" onclick="if(typeof showTab==='function') showTab('meta-login')" class="px-3 py-2 rounded-lg bg-indigo-600/80 hover:bg-indigo-500 text-white text-xs font-semibold"><i class="fa-solid fa-id-card mr-1"></i>Meta Account Profile</button>
               <button type="button" onclick="discoverDirectMetaAssets()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">Discover assets</button>
               <button type="button" onclick="selectDiscoveredMetaAssets()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">Save selection</button>
             </div>
