@@ -4483,6 +4483,9 @@ function adsRenderCampaigns() {
 
   if (isSmeram) {
     renderSmeramCampaignsDashboard(el);
+    if (typeof window.mountBestPracticeSyncPanel === 'function') {
+      setTimeout(() => window.mountBestPracticeSyncPanel(el, currentTenantId), 50);
+    }
     return;
   }
 
@@ -4721,6 +4724,9 @@ function adsRenderCampaigns() {
       </div>
     </div>
   `;
+  if (typeof window.mountBestPracticeSyncPanel === 'function') {
+    window.mountBestPracticeSyncPanel(el, currentTenantId);
+  }
 }
 if (typeof window !== 'undefined') window.adsRenderCampaigns = adsRenderCampaigns;
 async function uploadPosterImageFile(file) {
@@ -9843,4 +9849,162 @@ if (typeof window !== 'undefined') {
   window.adsRenderCampaigns = adsRenderCampaigns;
   window.adsRenderWizard = adsRenderWizard;
   window.renderSmeramCampaignsDashboard = renderSmeramCampaignsDashboard;
+
+  window.ZK_BEST_PRACTICE_CACHE = window.ZK_BEST_PRACTICE_CACHE || { presets: [], synced: [] };
+
+  window.syncMetaCampaignsForTenant = async function (tenantId, manualDraft = null) {
+    const tid = tenantId || ((typeof getCurrentTenantId === 'function') ? getCurrentTenantId() : 'rta');
+    try {
+      const res = await fetch(`/api/meta/campaigns/sync?tenant=${encodeURIComponent(tid)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tenantId: tid, manualDraft }),
+      });
+      const data = await res.json();
+      window.ZK_BEST_PRACTICE_CACHE.synced = Array.isArray(data.campaigns) ? data.campaigns : [];
+      if (typeof toast === 'function') {
+        toast(data.warning ? `Synced with local draft analyzer (${data.warning})` : `Synced ${data.count || 0} Meta campaign(s) for ${tid}`);
+      }
+      const el = $('#ads-campaigns-section');
+      if (el) window.mountBestPracticeSyncPanel(el, tid);
+      return data;
+    } catch (err) {
+      if (typeof toast === 'function') toast('Sync failed: ' + err.message);
+      return null;
+    }
+  };
+
+  window.applyBestPracticePresetToCampaign = async function (tenantId, presetId, campaign = {}) {
+    const tid = tenantId || ((typeof getCurrentTenantId === 'function') ? getCurrentTenantId() : 'rta');
+    try {
+      const res = await fetch('/api/campaigns/best-practices/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tenantId: tid, presetId, campaign }),
+      });
+      const data = await res.json();
+      if (data.ok && data.campaign) {
+        const list = window.ZK_BEST_PRACTICE_CACHE.synced || [];
+        const idx = list.findIndex((c) => (c.metaCampaignId && c.metaCampaignId === data.campaign.metaCampaignId) || (c.id && c.id === data.campaign.id) || (c.name === data.campaign.name));
+        if (idx >= 0) list[idx] = data.campaign;
+        else list.unshift(data.campaign);
+        window.ZK_BEST_PRACTICE_CACHE.synced = list;
+        if (typeof toast === 'function') toast(`Applied "${data.campaign.adSetTypeName}" (Score: ${data.campaign.audit?.score || 100}/100)`);
+        const el = $('#ads-campaigns-section');
+        if (el) window.mountBestPracticeSyncPanel(el, tid);
+      }
+    } catch (err) {
+      if (typeof toast === 'function') toast('Could not apply preset: ' + err.message);
+    }
+  };
+
+  window.mountBestPracticeSyncPanel = async function (container, tenantId) {
+    if (!container) return;
+    const tid = tenantId || ((typeof getCurrentTenantId === 'function') ? getCurrentTenantId() : 'rta');
+    if (!window.ZK_BEST_PRACTICE_CACHE.presets.length) {
+      try {
+        const pr = await fetch('/api/campaigns/best-practices/presets').then((r) => r.json());
+        window.ZK_BEST_PRACTICE_CACHE.presets = pr.presets || [];
+      } catch (_) {}
+    }
+    if (!window.ZK_BEST_PRACTICE_CACHE.synced.length) {
+      try {
+        const sy = await fetch(`/api/meta/campaigns/synced?tenant=${encodeURIComponent(tid)}`).then((r) => r.json());
+        window.ZK_BEST_PRACTICE_CACHE.synced = sy.campaigns || [];
+      } catch (_) {}
+    }
+
+    let panel = container.querySelector('#zk-best-practice-sync-panel');
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'zk-best-practice-sync-panel';
+      panel.className = 'mt-6 rounded-2xl border border-emerald-500/30 bg-slate-900/90 p-5 text-slate-100 shadow-lg';
+      container.prepend(panel);
+    }
+
+    const presets = window.ZK_BEST_PRACTICE_CACHE.presets || [];
+    const synced = window.ZK_BEST_PRACTICE_CACHE.synced || [];
+    const presetOptions = presets.map((p) => `<option value="${esc(p.id)}">${esc(p.adSetTypeName)} — ${esc(p.recommendedFor)}</option>`).join('');
+
+    const syncedCards = synced.map((c, idx) => {
+      const audit = c.audit || {};
+      const score = Number(audit.score ?? 100);
+      const badgeCls = score >= 90 ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : score >= 75 ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-rose-500/20 text-rose-300 border-rose-500/40';
+      const issuesHtml = (audit.issues || []).map((iss) => `
+        <li class="text-xs text-slate-300 flex items-start gap-2">
+          <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold">${esc(iss.level)}</span>
+          <span><b>${esc(iss.title)}</b> — ${esc(iss.detail)}</span>
+        </li>`).join('');
+      return `
+        <div class="rounded-xl border border-slate-700 bg-slate-800/70 p-4 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-white text-sm">${esc(c.name || 'Meta Campaign')}</div>
+              <div class="text-xs text-slate-400">Objective: ${esc(c.objective || 'N/A')} · Budget: ₹${esc(c.dailyBudget || 0)}/day · Status: ${esc(c.effectiveStatus || c.rawStatus || 'DRAFT')}</div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-full text-xs font-bold border ${badgeCls}">Score: ${score}/100 (${esc(audit.grade || 'OK')})</span>
+              <button type="button" data-fix-idx="${idx}" class="zk-fix-campaign-btn px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">1-Click Fix to Sales Best-Practice</button>
+            </div>
+          </div>
+          ${issuesHtml ? `<ul class="space-y-1.5 pt-2 border-t border-slate-700/70">${issuesHtml}</ul>` : `<div class="text-xs text-emerald-300">All Meta Best-Practice checks passed (100/100).</div>`}
+        </div>`;
+    }).join('');
+
+    panel.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h3 class="text-base font-extrabold text-white">Meta Best-Practice Campaign Setup &amp; Live Sync (${esc(tid.toUpperCase())})</h3>
+          <p class="text-xs text-slate-400">Universal for all clients: choose an Ad Set Type preset or sync live/draft Meta campaigns to audit Score &amp; auto-fix issues.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="zk-sync-meta-btn" class="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">Sync Meta → ZKAds</button>
+          <button type="button" id="zk-analyze-draft-btn" class="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold">Analyze "AI Video -Traffic Campaign"</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+        <div class="md:col-span-2">
+          <label class="block text-[11px] font-semibold text-slate-300 mb-1">Ad Set / Campaign Type Preset (Applies to All Clients)</label>
+          <select id="zk-best-practice-preset-select" class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white">${presetOptions}</select>
+        </div>
+        <div class="flex items-end">
+          <button type="button" id="zk-create-preset-btn" class="w-full px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Create / Apply Best-Practice Setup</button>
+        </div>
+      </div>
+      <div class="space-y-3">${syncedCards || '<div class="text-xs text-slate-400">No synced Meta campaigns yet. Click <b>Sync Meta → ZKAds</b> or <b>Analyze "AI Video -Traffic Campaign"</b> above.</div>'}</div>
+    `;
+
+    panel.querySelector('#zk-sync-meta-btn')?.addEventListener('click', () => window.syncMetaCampaignsForTenant(tid));
+    panel.querySelector('#zk-analyze-draft-btn')?.addEventListener('click', () => {
+      window.syncMetaCampaignsForTenant(tid, {
+        id: 'meta_draft_ai_video_traffic',
+        name: 'AI Video -Traffic Campaign - Copy',
+        objective: 'OUTCOME_TRAFFIC',
+        dailyBudget: 1000,
+        advantageCampaignBudget: true,
+        bidStrategy: 'LOWEST_COST_WITHOUT_CAP',
+        conversionLocation: 'WEBSITE',
+        conversionEvent: 'PURCHASE',
+        destinationUrl: tid === 'smeram' ? 'https://smeram-naturals.in/' : 'https://zkads.in/',
+        callToAction: 'LEARN_MORE',
+        advantagePlusAudience: true,
+        advantagePlusPlacements: true,
+        advantageCreativeEnhancements: { enabledCount: 6, totalCount: 8, expandImage: false, addMusic: false },
+        goalType: 'NEW_PRODUCT_LAUNCH_SALES',
+      });
+    });
+    panel.querySelector('#zk-create-preset-btn')?.addEventListener('click', () => {
+      const sel = panel.querySelector('#zk-best-practice-preset-select')?.value || 'NEW_PRODUCT_LAUNCH_SALES';
+      window.applyBestPracticePresetToCampaign(tid, sel, {
+        name: `${tid.toUpperCase()} — ${sel.replace(/_/g, ' ')}`,
+      });
+    });
+    panel.querySelectorAll('.zk-fix-campaign-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-fix-idx'));
+        const camp = synced[idx];
+        if (camp) window.applyBestPracticePresetToCampaign(tid, camp.audit?.recommendedPresetId || 'NEW_PRODUCT_LAUNCH_SALES', camp);
+      });
+    });
+  };
 }

@@ -50,6 +50,7 @@ const { createApiV1Router, renderSwaggerHtml } = require('./lib/api-v1');
 const { createDomainRouter, getRequestProto, normalizeBasePath, prefixAppPath } = require('./lib/domain-router');
 const homecareAgency = require('./lib/homecare-agency');
 const zkinfotech = require('./lib/zkandhavel-infotech');
+const campaignBestPractices = require('./lib/campaign-best-practices');
 const apiRateLimiter = require('./lib/api-rate-limiter');
 
 const VERSION = '1.6.0';
@@ -1217,6 +1218,114 @@ app.post('/api/workspaces/homecare-agency', auth.requireSuperAdmin, handle(() =>
 app.get('/api/workspaces/zkandhavel-infotech', handle(() => zkinfotech.getZkinfotechOverview()));
 app.post('/api/workspaces/zkandhavel-infotech', auth.requireSuperAdmin, handle(() => zkinfotech.provisionZkinfotechWorkspace()));
 app.post('/api/workspaces/zkandhavel-infotech/enquiry', handle((req) => zkinfotech.submitZkinfotechEnquiry(req.body || {})));
+
+// Universal Best-Practice Campaign Setup & Meta-to-ZKAds Sync (All Clients)
+app.get('/api/campaigns/best-practices/presets', handle(() => ({
+  ok: true,
+  presets: campaignBestPractices.listPresets(),
+})));
+
+app.post('/api/campaigns/best-practices/analyze', handle((req) => {
+  const { campaign = {}, goalType = '' } = req.body || {};
+  return {
+    ok: true,
+    audit: campaignBestPractices.analyzeCampaignBestPractices(campaign, { goalType }),
+  };
+}));
+
+app.post('/api/campaigns/best-practices/apply', handle(async (req) => {
+  const tenantId = String(req.body?.tenantId || req.query?.tenant || req.tenantId || 'rta').toLowerCase();
+  const presetId = String(req.body?.presetId || 'NEW_PRODUCT_LAUNCH_SALES').toUpperCase();
+  const campaign = req.body?.campaign || {};
+  const overrides = req.body?.overrides || {};
+  const updated = campaignBestPractices.applyBestPracticePreset(campaign, presetId, overrides);
+
+  const key = `synced_meta_campaigns_${tenantId}`;
+  const current = (await settings.getValue(key, [])) || [];
+  const nextList = Array.isArray(current) ? [...current] : [];
+  const idx = nextList.findIndex((c) =>
+    (updated.metaCampaignId && c.metaCampaignId === updated.metaCampaignId) ||
+    (updated.id && c.id === updated.id) ||
+    (updated.name && c.name === updated.name)
+  );
+  if (idx >= 0) nextList[idx] = updated;
+  else nextList.unshift(updated);
+  await settings.setValue(key, nextList.slice(0, 200)).catch(() => {});
+
+  return { ok: true, tenantId, campaign: updated };
+}));
+
+app.get('/api/meta/campaigns/synced', handle(async (req) => {
+  const tenantId = String(req.query?.tenant || req.tenantId || 'rta').toLowerCase();
+  const key = `synced_meta_campaigns_${tenantId}`;
+  const list = (await settings.getValue(key, [])) || [];
+  const enriched = (Array.isArray(list) ? list : []).map((c) => ({
+    ...c,
+    audit: c.audit || campaignBestPractices.analyzeCampaignBestPractices(c),
+  }));
+  return { ok: true, tenantId, campaigns: enriched };
+}));
+
+app.post('/api/meta/campaigns/sync', handle(async (req) => {
+  const tenantId = String(req.body?.tenantId || req.query?.tenant || req.tenantId || 'rta').toLowerCase();
+  const manualDraft = req.body?.manualDraft || null;
+  const key = `synced_meta_campaigns_${tenantId}`;
+  let synced = [];
+  let source = 'META_MARKETING_API';
+  let warning = null;
+
+  try {
+    const pulled = await meta.pullAccountCampaignsWithInsights({
+      tenantId,
+      adAccountId: req.body?.adAccountId || null,
+      accessToken: req.body?.accessToken || null,
+      datePreset: req.body?.datePreset || 'maximum',
+    });
+    synced = Array.isArray(pulled?.campaigns) ? pulled.campaigns : [];
+  } catch (err) {
+    source = 'LOCAL_DRAFT_SYNC';
+    warning = err.message;
+  }
+
+  const existing = (await settings.getValue(key, [])) || [];
+  const merged = [...synced];
+  if (manualDraft && typeof manualDraft === 'object') {
+    const draftRec = {
+      id: manualDraft.id || `draft_${Date.now()}`,
+      metaCampaignId: manualDraft.metaCampaignId || null,
+      name: manualDraft.name || 'AI Video -Traffic Campaign - Copy',
+      objective: manualDraft.objective || 'OUTCOME_TRAFFIC',
+      dailyBudget: Number(manualDraft.dailyBudget || 1000),
+      advantageCampaignBudget: manualDraft.advantageCampaignBudget !== false,
+      bidStrategy: manualDraft.bidStrategy || 'LOWEST_COST_WITHOUT_CAP',
+      conversionLocation: manualDraft.conversionLocation || 'WEBSITE',
+      conversionEvent: manualDraft.conversionEvent || 'PURCHASE',
+      destinationUrl: manualDraft.destinationUrl || '',
+      callToAction: manualDraft.callToAction || 'SHOP_NOW',
+      advantagePlusAudience: manualDraft.advantagePlusAudience !== false,
+      advantagePlusPlacements: manualDraft.advantagePlusPlacements !== false,
+      advantageCreativeEnhancements: manualDraft.advantageCreativeEnhancements || { enabledCount: 6, totalCount: 8, expandImage: false, addMusic: false },
+      rawStatus: 'DRAFT',
+      effectiveStatus: 'DRAFT',
+      lastMetaSyncedAt: new Date().toISOString(),
+    };
+    draftRec.audit = campaignBestPractices.analyzeCampaignBestPractices(draftRec, { goalType: manualDraft.goalType || 'NEW_PRODUCT_LAUNCH_SALES' });
+    merged.unshift(draftRec);
+  }
+
+  for (const prev of (Array.isArray(existing) ? existing : [])) {
+    const dup = merged.some((c) => (prev.metaCampaignId && c.metaCampaignId === prev.metaCampaignId) || (prev.id && c.id === prev.id));
+    if (!dup) merged.push(prev);
+  }
+
+  const final = merged.map((c) => ({
+    ...c,
+    audit: c.audit || campaignBestPractices.analyzeCampaignBestPractices(c),
+  })).slice(0, 200);
+
+  await settings.setValue(key, final).catch(() => {});
+  return { ok: true, tenantId, source, warning, count: final.length, campaigns: final };
+}));
 
 // no-cache: browsers re-check dashboard files on every load, so updates show up after a refresh.
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
