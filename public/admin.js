@@ -79,6 +79,33 @@ window.renderMetaAccountProfile = async function(tenantId) {
   const isGoogleConn = Boolean(metaData && metaData.googleConnected === true && (metaData.gmailAccount || metaData.googleEmail));
   const hasGoogleAdsAccount = Boolean(metaData?.googleAdsConnected || metaData?.googleAdsAccountId || isGoogleConn);
   const isLiveMeta = Boolean(metaReadiness?.liveMeta);
+  const isMetaReady = Boolean(metaReadiness?.ready);
+  const panelAuthBadge = $('#meta-panel-auth-badge');
+  if (panelAuthBadge) {
+    panelAuthBadge.className = isMetaReady
+      ? 'text-[10px] bg-emerald-950 text-emerald-300 px-3 py-0.5 rounded-full border border-emerald-800 font-mono font-bold flex items-center gap-1.5'
+      : 'text-[10px] bg-amber-950 text-amber-300 px-3 py-0.5 rounded-full border border-amber-800 font-mono font-bold flex items-center gap-1.5';
+    panelAuthBadge.innerHTML = isMetaReady
+      ? '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> CONNECTED &bull; LIVE'
+      : '<span class="w-2 h-2 rounded-full bg-amber-400"></span> SETUP REQUIRED';
+  }
+  const panelUserStatus = $('#meta-panel-user-status');
+  if (panelUserStatus) {
+    panelUserStatus.className = isLiveMeta
+      ? 'text-[9px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded font-mono font-bold border border-emerald-800'
+      : 'text-[9px] bg-amber-950 text-amber-300 px-2 py-0.5 rounded font-mono font-bold border border-amber-800';
+    panelUserStatus.textContent = isLiveMeta ? 'LIVE SESSION' : 'NOT CONNECTED';
+  }
+  const igStatusBadge = $('#meta-ig-link-status');
+  if (igStatusBadge) {
+    const igReady = Boolean(metaReadiness?.instagramConnected);
+    igStatusBadge.className = igReady
+      ? 'text-[9px] font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded flex items-center gap-1'
+      : 'text-[9px] font-mono font-bold bg-slate-900 text-slate-400 border border-slate-700 px-2 py-0.5 rounded flex items-center gap-1';
+    igStatusBadge.innerHTML = igReady
+      ? '<i class="fa-solid fa-circle-check"></i> PAIRED &amp; ACTIVE'
+      : '<i class="fa-solid fa-circle-info"></i> NOT LINKED';
+  }
   window.applyClientAdsAndGoogleVisibility({
     tid,
     hasLiveMetaAds: isLiveMeta,
