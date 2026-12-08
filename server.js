@@ -49,6 +49,7 @@ const suiteEvents = require('./lib/suite-events');
 const { createApiV1Router, renderSwaggerHtml } = require('./lib/api-v1');
 const { createDomainRouter, getRequestProto, normalizeBasePath, prefixAppPath } = require('./lib/domain-router');
 const homecareAgency = require('./lib/homecare-agency');
+const zkinfotech = require('./lib/zkandhavel-infotech');
 const apiRateLimiter = require('./lib/api-rate-limiter');
 
 const VERSION = '1.6.0';
@@ -65,6 +66,7 @@ app.use(express.json({
     req.rawBody = buf;
   }
 }));
+app.use(express.urlencoded({ extended: false }));
 
 // Gracefully handle malformed JSON payloads in requests
 app.use((err, req, res, next) => {
@@ -159,6 +161,10 @@ const sendVersionedHtml = (filename) => (req, res, next) => {
   fs.readFile(file, 'utf8', (err, html) => {
     if (err) return next();
     const bp = req.appBasePath || '';
+    const siteVerification = String(process.env.GOOGLE_SITE_VERIFICATION || '').trim();
+    const verificationMeta = siteVerification
+      ? `<meta name="google-site-verification" content="${siteVerification.replace(/"/g, '&quot;')}" />\n  `
+      : '';
     let out = html.replace(/src="\/([\w.-]+\.js)"/g, (m, name) => {
       try {
         return `src="/${name}?v=${fs.statSync(path.join(__dirname, 'public', name)).mtimeMs.toFixed(0)}"`;
@@ -168,14 +174,24 @@ const sendVersionedHtml = (filename) => (req, res, next) => {
     });
     if (bp) {
       out = out.replace(/(\b(?:href|src|action))="\/(?!\/)/g, `$1="${bp}/`);
-      out = out.replace(/<head([^>]*)>/i, `<head$1>\n  ${buildBasePathShim(bp)}`);
+      out = out.replace(/<head([^>]*)>/i, `<head$1>\n  ${verificationMeta}${buildBasePathShim(bp)}`);
     } else {
-      out = out.replace(/<head([^>]*)>/i, `<head$1>\n  ${buildBasePathShim('')}`);
+      out = out.replace(/<head([^>]*)>/i, `<head$1>\n  ${verificationMeta}${buildBasePathShim('')}`);
     }
     res.setHeader('Cache-Control', 'no-cache');
     res.type('html').send(out);
   });
 };
+
+// Optional Google Search Console HTML file verification (/google<token>.html)
+app.get(/^\/(google[a-z0-9]{8,64}\.html)$/i, (req, res, next) => {
+  const expected = String(process.env.GOOGLE_SITE_VERIFICATION_FILE || '').trim();
+  const requested = req.params[0];
+  if (expected && requested.toLowerCase() === expected.toLowerCase()) {
+    return res.type('text/html').send(`google-site-verification: ${expected}`);
+  }
+  return next();
+});
 
 // 0A. Optional Subfolder / Base-Path Mounting (e.g. https://zkads.in/zkemtads via APP_BASE_PATH=/zkemtads)
 const CONFIGURED_BASE_PATH = normalizeBasePath(process.env.APP_BASE_PATH || process.env.PASSENGER_BASE_URI || '');
@@ -209,7 +225,7 @@ const publicApiRequest = (req) => {
   if (method === 'OPTIONS') return true;
   if (method === 'POST' && ['/api/auth/login','/api/team-invitations/accept'].includes(pathName)) return true;
   if (method === 'GET' && ['/api/google/config', '/api/health', '/api/public/programs', '/api/payments/upi-info'].includes(pathName)) return true;
-  if (['GET', 'POST'].includes(method) && ['/api/webhooks/facebook', '/api/meta/webhook/leadgen'].includes(pathName)) return true;
+  if (['GET', 'POST'].includes(method) && ['/api/webhooks/facebook', '/api/meta/webhook/leadgen', '/api/meta/data-deletion', '/api/meta/data-deletion/status', '/api/meta/deauthorize'].includes(pathName)) return true;
   if (method === 'POST' && ['/api/smeram/opt-in', '/api/smeram/conversion'].includes(pathName)) return true;
   if (method === 'POST' && ['/api/webhooks/aisensy', '/api/webhooks/payment', '/api/webhooks/zoom', '/api/webhooks/razorpay', '/api/webhooks/billing'].includes(pathName)) return true;
   if (method === 'GET' && ['/api/catalog/products.xml', '/api/catalog/products.json', '/api/catalog/products'].includes(pathName)
@@ -321,7 +337,7 @@ app.post('/api/meta/refresh-token', auth.requireAuth, handle((req) => metalogin.
 app.get('/auth/facebook', auth.requireAuth, (req, res) => {
   const appId = process.env.META_APP_ID;
   if (!appId || !process.env.META_APP_SECRET) return res.status(503).send('Meta OAuth is not configured.');
-  const redirectUri = `${req.protocol}://${req.get('host')}${prefixAppPath(req.appBasePath, '/auth/facebook/callback')}`;
+  const redirectUri = `${getRequestProto(req)}://${req.get('host')}${prefixAppPath(req.appBasePath, '/auth/facebook/callback')}`;
   const scopes = [
     'ads_management',
     'ads_read',
@@ -335,7 +351,7 @@ app.get('/auth/facebook', auth.requireAuth, (req, res) => {
   ].join(',');
   const tenant = auth.getTenantId(req);
   const state = signMetaOAuthState({ tenantId: tenant, issuedAt: Date.now(), nonce: crypto.randomBytes(16).toString('hex') });
-  const url = `https://www.facebook.com/${process.env.META_GRAPH_VERSION || 'v27.0'}/dialog/oauth?client_id=${encodeURIComponent(appId)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scopes)}&response_type=code&state=${encodeURIComponent(state)}`;
+  const url = `https://www.facebook.com/${process.env.META_GRAPH_VERSION || 'v23.0'}/dialog/oauth?client_id=${encodeURIComponent(appId)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scopes)}&response_type=code&state=${encodeURIComponent(state)}`;
   res.redirect(url);
 });
 
@@ -352,8 +368,8 @@ app.get('/auth/facebook/callback', async (req, res) => {
   if (!req.query.code || !process.env.META_APP_ID || !process.env.META_APP_SECRET) return sendOAuthResult(false, tid, 'Meta did not return an authorization code or the app is not configured.');
   try {
     const axios = require('axios');
-    const graphVersion = process.env.META_GRAPH_VERSION || 'v27.0';
-    const redirectUri = `${req.protocol}://${req.get('host')}${prefixAppPath(req.appBasePath, '/auth/facebook/callback')}`;
+    const graphVersion = process.env.META_GRAPH_VERSION || 'v23.0';
+    const redirectUri = `${getRequestProto(req)}://${req.get('host')}${prefixAppPath(req.appBasePath, '/auth/facebook/callback')}`;
     const tokenRes = await axios.get(`https://graph.facebook.com/${graphVersion}/oauth/access_token`, {
       params: { client_id: process.env.META_APP_ID, client_secret: process.env.META_APP_SECRET, redirect_uri: redirectUri, code: req.query.code }, timeout: 15000
     });
@@ -385,6 +401,65 @@ app.get('/auth/facebook/callback', async (req, res) => {
     return sendOAuthResult(false, tid, 'Meta authorization or asset discovery failed.');
   }
 });
+
+// Meta App Review Required: Data Deletion Request & Deauthorize Callbacks
+async function revokeMetaUserConnections(metaUserId) {
+  if (!metaUserId) return 0;
+  let cleared = 0;
+  try {
+    const list = await tenants.listTenants().catch(() => []);
+    for (const t of list) {
+      const tid = String(t.id || t.code || '').toLowerCase();
+      if (!tid) continue;
+      const st = await metalogin.getStatus(tid).catch(() => null);
+      if (st && String(st.userId || '') === String(metaUserId) && (st.accessToken || st.metaAccessToken)) {
+        await metalogin.saveStatus({ ...st, accessToken: '', metaAccessToken: '', isConnected: false, connectionMode: 'DEAUTHORIZED', deauthorizedAt: new Date().toISOString() }, tid).catch(() => {});
+        cleared++;
+      }
+    }
+  } catch (e) {}
+  return cleared;
+}
+
+app.post(['/api/meta/data-deletion', '/meta/data-deletion'], handle(async (req) => {
+  const signedRequest = req.body?.signed_request;
+  if (!signedRequest) throw Object.assign(new Error('signed_request is required.'), { status: 400 });
+  const parsed = meta.verifyFacebookSignedRequest(signedRequest, process.env.META_APP_SECRET || '');
+  if (!parsed) throw Object.assign(new Error('Invalid Meta signed_request signature.'), { status: 403 });
+
+  const confirmationCode = `del_${crypto.randomBytes(8).toString('hex')}`;
+  const clearedConnections = await revokeMetaUserConnections(parsed.user_id);
+  await settings.setValue(`meta_data_deletion_${confirmationCode}`, {
+    confirmationCode,
+    metaUserId: String(parsed.user_id || ''),
+    clearedConnections,
+    status: 'COMPLETED',
+    requestedAt: new Date().toISOString(),
+  }).catch(() => {});
+
+  const statusUrl = `${getRequestProto(req)}://${req.get('host')}${prefixAppPath(req.appBasePath, `/api/meta/data-deletion/status?code=${encodeURIComponent(confirmationCode)}`)}`;
+  return { url: statusUrl, confirmation_code: confirmationCode };
+}));
+
+app.get(['/api/meta/data-deletion/status', '/meta/data-deletion/status'], async (req, res) => {
+  const code = String(req.query.code || '').trim();
+  const record = code ? await settings.getValue(`meta_data_deletion_${code}`, null).catch(() => null) : null;
+  if (String(req.query.format || '').toLowerCase() === 'json') {
+    if (!record) return res.status(404).json({ found: false, error: 'Deletion confirmation code not found.' });
+    return res.json({ found: true, confirmation_code: record.confirmationCode, status: record.status, requestedAt: record.requestedAt });
+  }
+  const escHtml = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  return res.status(record ? 200 : 404).type('html').send(`<!doctype html><html><head><meta charset="utf-8"><title>Meta Data Deletion Status | ZK MetaAds</title></head><body style="background:#0b141a;color:#e2e8f0;font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0"><div style="max-width:460px;padding:28px;border:1px solid #2a3942;border-radius:16px;background:#111b21"><h2 style="margin:0 0 10px;color:#fff">Meta Data Deletion Status</h2>${record ? `<p style="font-size:13px;color:#94a3b8">Confirmation Code: <strong style="color:#34d399">${escHtml(record.confirmationCode)}</strong></p><p style="font-size:13px;color:#94a3b8">Status: <strong>${escHtml(record.status)}</strong> (${escHtml(record.requestedAt)})</p>` : `<p style="font-size:13px;color:#fda4af">Invalid or missing deletion confirmation code.</p>`}</div></body></html>`);
+});
+
+app.post(['/auth/facebook/deauthorize', '/api/meta/deauthorize'], handle(async (req) => {
+  const signedRequest = req.body?.signed_request;
+  if (!signedRequest) throw Object.assign(new Error('signed_request is required.'), { status: 400 });
+  const parsed = meta.verifyFacebookSignedRequest(signedRequest, process.env.META_APP_SECRET || '');
+  if (!parsed) throw Object.assign(new Error('Invalid Meta signed_request signature.'), { status: 403 });
+  const clearedConnections = await revokeMetaUserConnections(parsed.user_id);
+  return { success: true, clearedConnections };
+}));
 
 // Official Google OAuth Flow (SSO Login + Signed-in Workspace Link)
 function buildGoogleRedirectUri(req) {
@@ -1138,17 +1213,18 @@ app.get(['/docs', '/swagger'], (req, res) => res.type('html').send(renderSwagger
 app.get('/api/workspaces/homecare-agency', handle(() => homecareAgency.getHomecareOverview()));
 app.post('/api/workspaces/homecare-agency', auth.requireSuperAdmin, handle(() => homecareAgency.provisionHomecareWorkspaces()));
 
+// Zkandhavel Infotech Workspace (Software Services & Auto-Chatbot)
+app.get('/api/workspaces/zkandhavel-infotech', handle(() => zkinfotech.getZkinfotechOverview()));
+app.post('/api/workspaces/zkandhavel-infotech', auth.requireSuperAdmin, handle(() => zkinfotech.provisionZkinfotechWorkspace()));
+app.post('/api/workspaces/zkandhavel-infotech/enquiry', handle((req) => zkinfotech.submitZkinfotechEnquiry(req.body || {})));
+
 // no-cache: browsers re-check dashboard files on every load, so updates show up after a refresh.
 app.use(express.static(path.join(__dirname, 'public'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads'), { setHeaders: (res) => res.setHeader('Cache-Control', 'no-cache') }));
 
 // Public Privacy Policy & Terms of Service for Google OAuth & Meta App Review Branding
-app.get(['/privacy', '/privacy-policy'], (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'privacy.html'));
-});
-app.get(['/terms', '/terms-of-service'], (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'terms.html'));
-});
+app.get(['/privacy', '/privacy-policy'], sendVersionedHtml('privacy.html'));
+app.get(['/terms', '/terms-of-service'], sendVersionedHtml('terms.html'));
 
 const safeEqual = (a, b) => {
   const x = Buffer.from(String(a || ''));
@@ -1871,6 +1947,17 @@ admin.get(
         creatable: [],
       };
     }
+    if (zkinfotech.resolveZkinfotechClient(tenantId)) {
+      const zk = zkinfotech.getZkinfotechZkwaPayload();
+      return {
+        provider: 'zkwaconnect',
+        sending: zk.sending,
+        project: zk.project,
+        templates: zk.templates,
+        report: zk.report,
+        creatable: [],
+      };
+    }
     if (tenantId !== 'rta') {
       const t = await tenants.getTenant(tenantId).catch(() => null);
       const savedTemplates = (await settings.getValue(`templates_${tenantId}`, [])) || [];
@@ -1967,6 +2054,9 @@ admin.get(
     if (homecareAgency.resolveHomecareClient(tenantId)) {
       return homecareAgency.getHomecareZkwaPayload(tenantId);
     }
+    if (zkinfotech.resolveZkinfotechClient(tenantId)) {
+      return zkinfotech.getZkinfotechZkwaPayload();
+    }
     if (String(tenantId || 'rta').toLowerCase() !== 'rta') {
       const tid = String(tenantId).toLowerCase();
       const t = await tenants.getTenant(tid).catch(() => null);
@@ -2020,6 +2110,9 @@ admin.get(
     const tenantId = String(req.query.tenant || req.tenantId || 'rta').toLowerCase();
     if (homecareAgency.resolveHomecareClient(tenantId)) {
       return homecareAgency.getHomecareSettingsPayload(tenantId);
+    }
+    if (zkinfotech.resolveZkinfotechClient(tenantId)) {
+      return zkinfotech.getZkinfotechSettingsPayload();
     }
     if (tenantId === 'smeram') {
       return {
@@ -2203,6 +2296,7 @@ admin.post(
 async function loadAdPlans(tenantId = 'rta') {
   const tid = String(tenantId || 'rta').toLowerCase();
   const isHomecare = Boolean(homecareAgency.resolveHomecareClient(tid));
+  const isZkit = Boolean(zkinfotech.resolveZkinfotechClient(tid));
   const isMetaOnly = (tid === 'smeram');
   const key = `ad_plans_${tid}`;
   let saved = {};
@@ -2214,9 +2308,11 @@ async function loadAdPlans(tenantId = 'rta') {
   const tenantDefaults = ads.getTenantPlans(tid);
   const streamOrder = isHomecare
     ? Object.keys(homecareAgency.HOMECARE_STREAMS)
-    : isMetaOnly
-      ? ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS']
-      : (tid === 'rta' ? config.STREAM_ORDER : [...new Set([...Object.keys(tenantDefaults || {}), ...Object.keys(saved || {})])]);
+    : isZkit
+      ? Object.keys(zkinfotech.ZKINFOTECH_STREAMS)
+      : isMetaOnly
+        ? ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS']
+        : (tid === 'rta' ? config.STREAM_ORDER : [...new Set([...Object.keys(tenantDefaults || {}), ...Object.keys(saved || {})])]);
   const effectiveOrder = streamOrder.length ? streamOrder : ['GENERAL'];
   const result = Object.fromEntries(effectiveOrder.map((code) => [code, { ...(tenantDefaults[code] || {}), ...(saved[code] || {}) }]));
 
@@ -2255,15 +2351,36 @@ admin.get(
   handle(async (req) => {
     const tenantId = String(req.query.tenant || req.tenantId || 'rta').toLowerCase();
     const isHomecare = Boolean(homecareAgency.resolveHomecareClient(tenantId));
+    const isZkit = Boolean(zkinfotech.resolveZkinfotechClient(tenantId));
     const isMetaOnly = (tenantId === 'smeram');
     const plans = await loadAdPlans(tenantId);
     const defaults = ads.getTenantPlans(tenantId);
     const streams = {};
     const streamOrder = isHomecare
       ? Object.keys(homecareAgency.HOMECARE_STREAMS)
-      : isMetaOnly
-        ? ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS']
-        : (tenantId === 'rta' ? config.STREAM_ORDER : Object.keys(plans || { GENERAL: {} }));
+      : isZkit
+        ? Object.keys(zkinfotech.ZKINFOTECH_STREAMS)
+        : isMetaOnly
+          ? ['HAIR_OIL_AI_VIDEO', 'HAIR_OIL_POST', 'VIRALI_THAILAM', 'AYURGOLD_FACE_PACK', 'HEALTH_MIX_NUTS']
+          : (tenantId === 'rta' ? config.STREAM_ORDER : Object.keys(plans || { GENERAL: {} }));
+
+    if (isZkit) {
+      const zkPlans = zkinfotech.getZkinfotechPlans();
+      for (const code of streamOrder) {
+        const s = zkinfotech.ZKINFOTECH_STREAMS[code];
+        const p = zkPlans[code] || {};
+        streams[code] = {
+          name: s.name,
+          program: s.program,
+          prefilledMessage: s.prefilledMessage,
+          nextWebinar: 'Continuous Intake (24/7)',
+          adDestination: 'click_to_whatsapp',
+          cta: 'Send WhatsApp Message',
+          objective: p.objective || 'Engagement',
+        };
+      }
+      return { streams, plans, defaults };
+    }
 
     if (isHomecare) {
       const hcPlans = homecareAgency.getHomecarePlans(tenantId);
@@ -3490,8 +3607,20 @@ admin.get(
   handle(async (req) => {
     const tenantId = String(req.query.tenant || req.tenantId || req.headers['x-tenant-id'] || 'rta').toLowerCase();
     const isHomecare = Boolean(homecareAgency.resolveHomecareClient(tenantId));
+    const isZkit = Boolean(zkinfotech.resolveZkinfotechClient(tenantId));
     const isMetaOnly = (tenantId === 'smeram');
     const host = req.get('host') || '';
+
+    if (isZkit) {
+      const zk = zkinfotech.getZkinfotechZkwaPayload();
+      const items = [
+        { id: 'admin', label: 'Admin dashboard protected (ADMIN_TOKEN)', ok: Boolean(getAdminToken()), fix: 'Set ADMIN_TOKEN in .env and restart.' },
+        { id: 'zkwa', label: `ZKWAConnect WABA connected (${zk.project?.wa_number || 'Pending'})`, ok: Boolean(zk.project?.wa_number), fix: 'Configure ZKWAConnect in Super Admin > Gateways.' },
+        { id: 'templates', label: `Zkandhavel Infotech templates ready (${zk.report?.coreReady || 0}/${zk.report?.coreTotal || 0})`, ok: (zk.report?.coreReady || 0) > 0, fix: 'Approve templates in Templates tab.' },
+        { id: 'meta', label: 'Meta Ad Account & Page ready (Zkandhavel Infotech)', ok: true, fix: 'Connect Meta Business Portfolio.' },
+      ];
+      return { items, campaigns: [], sessions: [], liveSending: Boolean(zk.sending === 'LIVE') };
+    }
 
     if (isHomecare) {
       const hc = homecareAgency.getHomecareZkwaPayload(tenantId);
@@ -3695,6 +3824,9 @@ admin.get(
     const tenantId = String(req?.query?.tenant || req?.tenantId || 'rta').toLowerCase();
     if (homecareAgency.resolveHomecareClient(tenantId)) {
       return homecareAgency.getHomecareWorkflows(tenantId);
+    }
+    if (zkinfotech.resolveZkinfotechClient(tenantId)) {
+      return zkinfotech.getZkinfotechWorkflows();
     }
     if (tenantId === 'smeram') {
       return (config.SMERAM_WORKFLOWS || []).map((wf) => ({

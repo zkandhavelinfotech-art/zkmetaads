@@ -2725,7 +2725,7 @@ function adsRender() {
           <div class="flex items-center justify-between text-xs text-slate-400 bg-slate-950/60 p-2 rounded-lg border border-slate-800">
             <span>Quick Presets:</span>
             <div class="flex gap-2">
-              <button type="button" onclick="const days = Math.max(1, parseInt(ADS.plans['${code}'].durationDays, 10) || 7); ADS.plans['${code}'].dailyBudget = parseFloat((999.99 / days).toFixed(2)); adsMarkDirty(); adsRender();" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-600 hover:bg-emerald-900">₹999.99 (Starter)</button>
+              <button type="button" onclick="const days = Math.max(1, parseInt(ADS.plans['${code}'].durationDays, 10) || 7); ADS.plans['${code}'].dailyBudget = Math.max(90, parseFloat((999.99 / days).toFixed(2))); adsMarkDirty(); adsRender();" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-600 hover:bg-emerald-900">₹999.99 (Starter)</button>
               <button type="button" onclick="const days = Math.max(1, parseInt(ADS.plans['${code}'].durationDays, 10) || 7); ADS.plans['${code}'].dailyBudget = parseFloat((2499 / days).toFixed(2)); adsMarkDirty(); adsRender();" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-800">₹2,499</button>
               <button type="button" onclick="const days = Math.max(1, parseInt(ADS.plans['${code}'].durationDays, 10) || 7); ADS.plans['${code}'].dailyBudget = parseFloat((4999 / days).toFixed(2)); adsMarkDirty(); adsRender();" class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-slate-900 text-slate-300 border border-slate-700 hover:bg-slate-800">₹4,999</button>
             </div>
@@ -9770,8 +9770,11 @@ window.saveWizCampaignAd = async function(targetStatus = 'Draft') {
       headline: headline,
       primaryText: primaryText,
       adDestination: directUrl,
+      adDestinationType: /^https?:\/\//i.test(directUrl) ? 'website' : (p.adDestination || 'website'),
+      destinationUrl: directUrl,
       ctaRecommended: directCta,
       budget: budget,
+      dailyBudget: budget,
       campaignObjective: objective,
       locations: p.locations || p.targetLocations || 'India (Pan-India)',
       targetLocations: p.locations || p.targetLocations || 'India (Pan-India)',
