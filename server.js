@@ -1361,6 +1361,10 @@ app.post('/api/meta/campaigns/sync', handle(async (req) => {
   return { ok: true, tenantId, source, warning, count: final.length, campaigns: final };
 }));
 
+app.get('/api/meta-ads/pixel-health', auth.requireAuth, handle((req) => (
+  meta.checkPixelPurchaseHealth({ tenantId: auth.getTenantId(req), pixelId: req.query.pixelId || null })
+)));
+
 // Google Ads Engine APIs (Readiness, Setup, Presets, Sync & Campaign Creation)
 app.get('/api/google-ads/readiness', handle((req) => {
   const tenantId = String(req.query?.tenant || req.tenantId || 'rta').toLowerCase();
