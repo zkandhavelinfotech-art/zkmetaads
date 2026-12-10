@@ -51,6 +51,7 @@ const { createDomainRouter, getRequestProto, normalizeBasePath, prefixAppPath } 
 const homecareAgency = require('./lib/homecare-agency');
 const zkinfotech = require('./lib/zkandhavel-infotech');
 const campaignBestPractices = require('./lib/campaign-best-practices');
+const googleAds = require('./lib/google-ads');
 const apiRateLimiter = require('./lib/api-rate-limiter');
 
 const VERSION = '1.6.0';
@@ -625,7 +626,10 @@ app.get('/auth/google', (req, res, next) => {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
   const redirectUri = buildGoogleRedirectUri(req);
-  const scopes = 'openid email profile';
+  const isGoogleAdsScope = String(req.query.scope || '').toLowerCase() === 'google_ads';
+  const scopes = isGoogleAdsScope
+    ? 'openid email profile https://www.googleapis.com/auth/adwords'
+    : 'openid email profile';
 
   // Mode 1: Workspace Connect from inside signed-in Settings (requires auth + tenant scope)
   if (mode === 'connect') {
@@ -634,7 +638,7 @@ app.get('/auth/google', (req, res, next) => {
       if (!clientId) {
         return res.send(renderGoogleSetupHtml(redirectUri, tid));
       }
-      const state = auth.signJwt({ purpose: 'google_workspace_connect', tenantId: tid, actorId: req.user?.id || null }, 600);
+      const state = auth.signJwt({ purpose: 'google_workspace_connect', tenantId: tid, actorId: req.user?.id || null, googleAdsScope: isGoogleAdsScope }, 600);
       const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${encodeURIComponent(scopes)}&state=${encodeURIComponent(state)}&access_type=offline&prompt=consent`;
       return res.redirect(url);
     }));
@@ -668,6 +672,8 @@ app.get('/auth/google/callback', async (req, res) => {
   }
 
   let googleProfile = null;
+  let googleAccessToken = '';
+  let googleRefreshToken = '';
   if (code && process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
     try {
       const axios = require('axios');
@@ -680,6 +686,8 @@ app.get('/auth/google/callback', async (req, res) => {
         grant_type: 'authorization_code'
       });
       const accessToken = tokenRes.data?.access_token;
+      googleAccessToken = accessToken || '';
+      googleRefreshToken = tokenRes.data?.refresh_token || '';
       if (accessToken) {
         const profileRes = await axios.get('https://www.googleapis.com/oauth2/v2/userinfo', {
           headers: { Authorization: `Bearer ${accessToken}` }
@@ -741,6 +749,14 @@ app.get('/auth/google/callback', async (req, res) => {
   let connected = false;
   if (googleProfile?.email) {
     await metalogin.connectGoogle({ tenantId: tid, gmail: googleProfile.email, userName: googleProfile.name });
+    if (stateClaims.googleAdsScope || googleAccessToken) {
+      await googleAds.saveGoogleAdsConfig(tid, {
+        googleEmail: googleProfile.email,
+        ...(googleAccessToken ? { accessToken: googleAccessToken } : {}),
+        ...(googleRefreshToken ? { refreshToken: googleRefreshToken } : {}),
+        hasAdwordsScope: Boolean(stateClaims.googleAdsScope),
+      }).catch(() => {});
+    }
     connected = true;
   }
   const safeTid = JSON.stringify(tid).replace(/</g, '\\u003c');
@@ -1343,6 +1359,43 @@ app.post('/api/meta/campaigns/sync', handle(async (req) => {
 
   await settings.setValue(key, final).catch(() => {});
   return { ok: true, tenantId, source, warning, count: final.length, campaigns: final };
+}));
+
+// Google Ads Engine APIs (Readiness, Setup, Presets, Sync & Campaign Creation)
+app.get('/api/google-ads/readiness', handle((req) => {
+  const tenantId = String(req.query?.tenant || req.tenantId || 'rta').toLowerCase();
+  return googleAds.getGoogleAdsReadiness(tenantId);
+}));
+
+app.post('/api/google-ads/config', handle((req) => {
+  const tenantId = String(req.body?.tenantId || req.query?.tenant || req.tenantId || 'rta').toLowerCase();
+  return googleAds.saveGoogleAdsConfig(tenantId, req.body || {});
+}));
+
+app.get('/api/google-ads/customers', handle((req) => {
+  const tenantId = String(req.query?.tenant || req.tenantId || 'rta').toLowerCase();
+  return googleAds.listAccessibleCustomers(tenantId);
+}));
+
+app.get('/api/google-ads/presets', handle(() => ({
+  ok: true,
+  presets: googleAds.listGoogleAdsPresets(),
+})));
+
+app.get('/api/google-ads/campaigns', handle(async (req) => {
+  const tenantId = String(req.query?.tenant || req.tenantId || 'rta').toLowerCase();
+  const campaigns = await googleAds.listGoogleCampaigns(tenantId);
+  return { ok: true, tenantId, campaigns };
+}));
+
+app.post('/api/google-ads/campaigns/sync', handle((req) => {
+  const tenantId = String(req.body?.tenantId || req.query?.tenant || req.tenantId || 'rta').toLowerCase();
+  return googleAds.syncGoogleCampaigns(tenantId);
+}));
+
+app.post('/api/google-ads/campaigns/create', handle((req) => {
+  const tenantId = String(req.body?.tenantId || req.query?.tenant || req.tenantId || 'rta').toLowerCase();
+  return googleAds.createGoogleAdsCampaign(tenantId, req.body || {});
 }));
 
 // no-cache: browsers re-check dashboard files on every load, so updates show up after a refresh.

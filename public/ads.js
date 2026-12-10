@@ -9850,7 +9850,80 @@ if (typeof window !== 'undefined') {
   window.adsRenderWizard = adsRenderWizard;
   window.renderSmeramCampaignsDashboard = renderSmeramCampaignsDashboard;
 
-  window.ZK_BEST_PRACTICE_CACHE = window.ZK_BEST_PRACTICE_CACHE || { presets: [], synced: [] };
+  window.ZK_BEST_PRACTICE_CACHE = window.ZK_BEST_PRACTICE_CACHE || {
+    activePlatform: 'META',
+    presets: [],
+    synced: [],
+    googlePresets: [],
+    googleReadiness: null,
+    googleCampaigns: [],
+  };
+
+  window.selectAdPlatformBox = function (platform, tenantId) {
+    window.ZK_BEST_PRACTICE_CACHE.activePlatform = platform === 'GOOGLE' ? 'GOOGLE' : 'META';
+    const el = $('#ads-campaigns-section');
+    if (el) window.mountBestPracticeSyncPanel(el, tenantId);
+  };
+
+  window.syncGoogleCampaignsForTenant = async function (tenantId) {
+    const tid = tenantId || ((typeof getCurrentTenantId === 'function') ? getCurrentTenantId() : 'rta');
+    try {
+      const res = await fetch(`/api/google-ads/campaigns/sync?tenant=${encodeURIComponent(tid)}`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Google Ads sync requires OAuth (adwords scope), Developer Token, and Customer ID.');
+      window.ZK_BEST_PRACTICE_CACHE.googleCampaigns = data.campaigns || [];
+      if (typeof toast === 'function') toast(`Synced ${data.count || 0} Google Ads campaign(s) for ${tid}`);
+      const el = $('#ads-campaigns-section');
+      if (el) window.mountBestPracticeSyncPanel(el, tid);
+    } catch (err) {
+      if (typeof toast === 'function') toast(err.message, false);
+    }
+  };
+
+  window.saveGoogleAdsSetupForTenant = async function (tenantId, panel) {
+    const tid = tenantId || ((typeof getCurrentTenantId === 'function') ? getCurrentTenantId() : 'rta');
+    const developerToken = panel.querySelector('#gads-dev-token')?.value?.trim() || '';
+    const loginCustomerId = panel.querySelector('#gads-mcc-id')?.value?.trim() || '';
+    const customerId = panel.querySelector('#gads-customer-id')?.value?.trim() || '';
+    try {
+      const res = await fetch(`/api/google-ads/config?tenant=${encodeURIComponent(tid)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tenantId: tid, developerToken, loginCustomerId, customerId }),
+      });
+      if (!res.ok) throw new Error('Failed to save Google Ads setup.');
+      window.ZK_BEST_PRACTICE_CACHE.googleReadiness = await fetch(`/api/google-ads/readiness?tenant=${encodeURIComponent(tid)}`).then((r) => r.json());
+      if (typeof toast === 'function') toast('Google Ads setup saved.');
+      const el = $('#ads-campaigns-section');
+      if (el) window.mountBestPracticeSyncPanel(el, tid);
+    } catch (err) {
+      if (typeof toast === 'function') toast(err.message, false);
+    }
+  };
+
+  window.createGoogleAdsCampaignForTenant = async function (tenantId, panel) {
+    const tid = tenantId || ((typeof getCurrentTenantId === 'function') ? getCurrentTenantId() : 'rta');
+    const presetId = panel.querySelector('#gads-preset-select')?.value || 'PERFORMANCE_MAX_SALES';
+    const name = panel.querySelector('#gads-camp-name')?.value?.trim() || `${tid.toUpperCase()} — ${presetId.replace(/_/g, ' ')}`;
+    const dailyBudgetInr = Number(panel.querySelector('#gads-camp-budget')?.value || 1000);
+    const finalUrl = panel.querySelector('#gads-camp-url')?.value?.trim() || (tid === 'smeram' ? 'https://smeram-naturals.in/' : 'https://zkads.in/');
+    const keywords = panel.querySelector('#gads-camp-keywords')?.value?.trim() || '';
+    try {
+      const res = await fetch(`/api/google-ads/campaigns/create?tenant=${encodeURIComponent(tid)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tenantId: tid, presetId, name, dailyBudgetInr, finalUrl, keywords, publishLive: false }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not create Google Ads campaign.');
+      window.ZK_BEST_PRACTICE_CACHE.googleCampaigns.unshift(data.campaign);
+      if (typeof toast === 'function') toast(`Google Ads campaign "${data.campaign.name}" created (PAUSED / Score: ${data.campaign.audit?.score || 100}/100).`);
+      const el = $('#ads-campaigns-section');
+      if (el) window.mountBestPracticeSyncPanel(el, tid);
+    } catch (err) {
+      if (typeof toast === 'function') toast(err.message, false);
+    }
+  };
 
   window.syncMetaCampaignsForTenant = async function (tenantId, manualDraft = null) {
     const tid = tenantId || ((typeof getCurrentTenantId === 'function') ? getCurrentTenantId() : 'rta');
@@ -9913,67 +9986,178 @@ if (typeof window !== 'undefined') {
         window.ZK_BEST_PRACTICE_CACHE.synced = sy.campaigns || [];
       } catch (_) {}
     }
+    if (!window.ZK_BEST_PRACTICE_CACHE.googlePresets.length) {
+      try {
+        const gp = await fetch('/api/google-ads/presets').then((r) => r.json());
+        window.ZK_BEST_PRACTICE_CACHE.googlePresets = gp.presets || [];
+      } catch (_) {}
+    }
+    if (!window.ZK_BEST_PRACTICE_CACHE.googleReadiness) {
+      try {
+        window.ZK_BEST_PRACTICE_CACHE.googleReadiness = await fetch(`/api/google-ads/readiness?tenant=${encodeURIComponent(tid)}`).then((r) => r.json());
+      } catch (_) {}
+    }
+    if (!window.ZK_BEST_PRACTICE_CACHE.googleCampaigns.length) {
+      try {
+        const gc = await fetch(`/api/google-ads/campaigns?tenant=${encodeURIComponent(tid)}`).then((r) => r.json());
+        window.ZK_BEST_PRACTICE_CACHE.googleCampaigns = gc.campaigns || [];
+      } catch (_) {}
+    }
 
     let panel = container.querySelector('#zk-best-practice-sync-panel');
     if (!panel) {
       panel = document.createElement('div');
       panel.id = 'zk-best-practice-sync-panel';
-      panel.className = 'mt-6 rounded-2xl border border-emerald-500/30 bg-slate-900/90 p-5 text-slate-100 shadow-lg';
+      panel.className = 'mt-4 mb-6 rounded-2xl border border-slate-700 bg-slate-900/95 p-5 text-slate-100 shadow-xl space-y-5';
       container.prepend(panel);
     }
 
-    const presets = window.ZK_BEST_PRACTICE_CACHE.presets || [];
-    const synced = window.ZK_BEST_PRACTICE_CACHE.synced || [];
-    const presetOptions = presets.map((p) => `<option value="${esc(p.id)}">${esc(p.adSetTypeName)} — ${esc(p.recommendedFor)}</option>`).join('');
+    const activePlatform = window.ZK_BEST_PRACTICE_CACHE.activePlatform || 'META';
+    const isMetaActive = activePlatform === 'META';
+    const gReadiness = window.ZK_BEST_PRACTICE_CACHE.googleReadiness || { ready: false, checks: [] };
+    const metaReady = Boolean(window.metaAdsReadiness?.ready);
 
-    const syncedCards = synced.map((c, idx) => {
-      const audit = c.audit || {};
-      const score = Number(audit.score ?? 100);
-      const badgeCls = score >= 90 ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : score >= 75 ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-rose-500/20 text-rose-300 border-rose-500/40';
-      const issuesHtml = (audit.issues || []).map((iss) => `
-        <li class="text-xs text-slate-300 flex items-start gap-2">
-          <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold">${esc(iss.level)}</span>
-          <span><b>${esc(iss.title)}</b> — ${esc(iss.detail)}</span>
-        </li>`).join('');
-      return `
-        <div class="rounded-xl border border-slate-700 bg-slate-800/70 p-4 space-y-2">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div class="font-bold text-white text-sm">${esc(c.name || 'Meta Campaign')}</div>
-              <div class="text-xs text-slate-400">Objective: ${esc(c.objective || 'N/A')} · Budget: ₹${esc(c.dailyBudget || 0)}/day · Status: ${esc(c.effectiveStatus || c.rawStatus || 'DRAFT')}</div>
+    const platformSelectorHtml = `
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <button type="button" id="zk-box-meta-ads" class="text-left rounded-2xl p-4 border transition ${isMetaActive ? 'border-blue-500 bg-blue-950/40 ring-2 ring-blue-500/30' : 'border-slate-700 bg-slate-800/60 hover:border-slate-500'}">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center text-base font-bold">1</span>
+              <div>
+                <div class="font-extrabold text-white text-sm">Meta Ads</div>
+                <div class="text-[11px] text-slate-400">Facebook, Instagram, Reels &amp; Click-to-WhatsApp</div>
+              </div>
             </div>
-            <div class="flex items-center gap-2">
-              <span class="px-2.5 py-1 rounded-full text-xs font-bold border ${badgeCls}">Score: ${score}/100 (${esc(audit.grade || 'OK')})</span>
-              <button type="button" data-fix-idx="${idx}" class="zk-fix-campaign-btn px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">1-Click Fix to Sales Best-Practice</button>
-            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${metaReady ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'}">${metaReady ? 'READY' : 'SETUP'}</span>
           </div>
-          ${issuesHtml ? `<ul class="space-y-1.5 pt-2 border-t border-slate-700/70">${issuesHtml}</ul>` : `<div class="text-xs text-emerald-300">All Meta Best-Practice checks passed (100/100).</div>`}
-        </div>`;
-    }).join('');
+          <div class="mt-2 text-[11px] text-slate-300">Setup Wizard &rarr; Meta Ads Manager &rarr; Sales / CTWA / AI Video Campaign</div>
+        </button>
 
-    panel.innerHTML = `
-      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div>
-          <h3 class="text-base font-extrabold text-white">Meta Best-Practice Campaign Setup &amp; Live Sync (${esc(tid.toUpperCase())})</h3>
-          <p class="text-xs text-slate-400">Universal for all clients: choose an Ad Set Type preset or sync live/draft Meta campaigns to audit Score &amp; auto-fix issues.</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" id="zk-sync-meta-btn" class="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">Sync Meta → ZKAds</button>
-          <button type="button" id="zk-analyze-draft-btn" class="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold">Analyze "AI Video -Traffic Campaign"</button>
-        </div>
+        <button type="button" id="zk-box-google-ads" class="text-left rounded-2xl p-4 border transition ${!isMetaActive ? 'border-emerald-500 bg-emerald-950/30 ring-2 ring-emerald-500/30' : 'border-slate-700 bg-slate-800/60 hover:border-slate-500'}">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-base font-bold">2</span>
+              <div>
+                <div class="font-extrabold text-white text-sm">Google Ads</div>
+                <div class="text-[11px] text-slate-400">Google Search, Performance Max &amp; YouTube</div>
+              </div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${gReadiness.ready ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'}">${gReadiness.ready ? 'READY' : 'SETUP'}</span>
+          </div>
+          <div class="mt-2 text-[11px] text-slate-300">Google Ads Setup Wizard &rarr; Google Ad Manager &rarr; Create Search / PMax Campaign</div>
+        </button>
       </div>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
-        <div class="md:col-span-2">
-          <label class="block text-[11px] font-semibold text-slate-300 mb-1">Ad Set / Campaign Type Preset (Applies to All Clients)</label>
-          <select id="zk-best-practice-preset-select" class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white">${presetOptions}</select>
-        </div>
-        <div class="flex items-end">
-          <button type="button" id="zk-create-preset-btn" class="w-full px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Create / Apply Best-Practice Setup</button>
-        </div>
-      </div>
-      <div class="space-y-3">${syncedCards || '<div class="text-xs text-slate-400">No synced Meta campaigns yet. Click <b>Sync Meta → ZKAds</b> or <b>Analyze "AI Video -Traffic Campaign"</b> above.</div>'}</div>
     `;
 
+    let bodyHtml = '';
+    if (isMetaActive) {
+      const presets = window.ZK_BEST_PRACTICE_CACHE.presets || [];
+      const synced = window.ZK_BEST_PRACTICE_CACHE.synced || [];
+      const presetOptions = presets.map((p) => `<option value="${esc(p.id)}">${esc(p.adSetTypeName)} — ${esc(p.recommendedFor)}</option>`).join('');
+      const syncedCards = synced.map((c, idx) => {
+        const audit = c.audit || {};
+        const score = Number(audit.score ?? 100);
+        const badgeCls = score >= 90 ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : score >= 75 ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-rose-500/20 text-rose-300 border-rose-500/40';
+        const issuesHtml = (audit.issues || []).map((iss) => `
+          <li class="text-xs text-slate-300 flex items-start gap-2">
+            <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-semibold">${esc(iss.level)}</span>
+            <span><b>${esc(iss.title)}</b> — ${esc(iss.detail)}</span>
+          </li>`).join('');
+        return `
+          <div class="rounded-xl border border-slate-700 bg-slate-800/70 p-4 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="font-bold text-white text-sm">${esc(c.name || 'Meta Campaign')}</div>
+                <div class="text-xs text-slate-400">Objective: ${esc(c.objective || 'N/A')} · Budget: ₹${esc(c.dailyBudget || 0)}/day · Status: ${esc(c.effectiveStatus || c.rawStatus || 'DRAFT')}</div>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-1 rounded-full text-xs font-bold border ${badgeCls}">Score: ${score}/100 (${esc(audit.grade || 'OK')})</span>
+                <button type="button" data-fix-idx="${idx}" class="zk-fix-campaign-btn px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">1-Click Fix to Sales Best-Practice</button>
+              </div>
+            </div>
+            ${issuesHtml ? `<ul class="space-y-1.5 pt-2 border-t border-slate-700/70">${issuesHtml}</ul>` : `<div class="text-xs text-emerald-300">All Meta Best-Practice checks passed (100/100).</div>`}
+          </div>`;
+      }).join('');
+
+      bodyHtml = `
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800">
+          <div>
+            <h3 class="text-sm font-extrabold text-white">Meta Ads Manager &amp; Best-Practice Sync (${esc(tid.toUpperCase())})</h3>
+            <p class="text-xs text-slate-400">Choose an Ad Set Type preset or sync live/draft Meta campaigns to audit Score &amp; auto-fix issues.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="zk-meta-setup-wizard-btn" class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">Meta Setup Wizard</button>
+            <button type="button" id="zk-sync-meta-btn" class="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">Sync Meta &rarr; ZKAds</button>
+            <button type="button" id="zk-analyze-draft-btn" class="px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold">Analyze "AI Video -Traffic Campaign"</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div class="md:col-span-2">
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Ad Set / Campaign Type Preset (All Clients)</label>
+            <select id="zk-best-practice-preset-select" class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white">${presetOptions}</select>
+          </div>
+          <div class="flex items-end">
+            <button type="button" id="zk-create-preset-btn" class="w-full px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Create / Apply Best-Practice Setup</button>
+          </div>
+        </div>
+        <div class="space-y-3">${syncedCards || '<div class="text-xs text-slate-400">No synced Meta campaigns yet. Click <b>Sync Meta &rarr; ZKAds</b> or <b>Analyze "AI Video -Traffic Campaign"</b> above.</div>'}</div>
+      `;
+    } else {
+      const gPresets = window.ZK_BEST_PRACTICE_CACHE.googlePresets || [];
+      const gCampaigns = window.ZK_BEST_PRACTICE_CACHE.googleCampaigns || [];
+      const gPresetOptions = gPresets.map((p) => `<option value="${esc(p.id)}">${esc(p.adSetTypeName)} — ${esc(p.recommendedFor)}</option>`).join('');
+      const gChecksHtml = (gReadiness.checks || []).map((ch) => `
+        <div class="rounded-lg border ${ch.ready ? 'border-emerald-800 bg-emerald-950/30' : 'border-amber-800 bg-amber-950/30'} px-3 py-2 text-xs">
+          <div class="font-bold ${ch.ready ? 'text-emerald-300' : 'text-amber-300'}">${esc(ch.label)}</div>
+          <div class="text-[11px] text-slate-300">${esc(ch.detail)}</div>
+        </div>`).join('');
+      const gCampHtml = gCampaigns.map((c) => `
+        <div class="rounded-xl border border-slate-700 bg-slate-800/70 p-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-white text-sm">${esc(c.name)}</div>
+            <div class="text-xs text-slate-400">Channel: ${esc(c.channelType)} · Budget: ₹${esc(c.dailyBudgetInr || 0)}/day · Status: ${esc(c.status || 'PAUSED')}</div>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-xs font-bold border border-emerald-500/40 bg-emerald-500/20 text-emerald-300">Score: ${esc(c.audit?.score ?? 100)}/100</span>
+        </div>`).join('');
+
+      bodyHtml = `
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800">
+          <div>
+            <h3 class="text-sm font-extrabold text-white">Google Ads Setup Wizard &amp; Ad Manager (${esc(tid.toUpperCase())})</h3>
+            <p class="text-xs text-slate-400">Connect Google Ads OAuth (adwords scope), Developer Token &amp; Customer ID, then create Search / Performance Max / YouTube campaigns.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <a href="${esc(gReadiness.oauthUrl || `/auth/google?mode=connect&scope=google_ads&tenant=${encodeURIComponent(tid)}`)}" class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">Connect Google Ads (OAuth)</a>
+            <button type="button" id="zk-sync-gads-btn" class="px-3 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">Sync Google Ads</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-2">${gChecksHtml}</div>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+          <input id="gads-dev-token" type="password" placeholder="Developer Token" class="rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white" />
+          <input id="gads-mcc-id" type="text" placeholder="MCC Login Customer ID (optional)" value="${esc(gReadiness.loginCustomerId || '')}" class="rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white" />
+          <input id="gads-customer-id" type="text" placeholder="Customer ID (10 digits)" value="${esc(gReadiness.customerId || '')}" class="rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white" />
+          <button type="button" id="zk-save-gads-btn" class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">Save Google Ads Setup</button>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-800">
+          <select id="gads-preset-select" class="md:col-span-2 rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white">${gPresetOptions}</select>
+          <input id="gads-camp-name" type="text" placeholder="Campaign Name" class="rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white" />
+          <input id="gads-camp-budget" type="number" value="1000" placeholder="Daily Budget ₹" class="rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white" />
+          <button type="button" id="zk-create-gads-btn" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Create Google Campaign</button>
+          <input id="gads-camp-url" type="url" placeholder="https://... Final Product URL" class="md:col-span-3 rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white" />
+          <input id="gads-camp-keywords" type="text" placeholder="Keywords (comma-separated, for Search)" class="md:col-span-2 rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white" />
+        </div>
+        <div class="space-y-2">${gCampHtml || '<div class="text-xs text-slate-400">No Google Ads campaigns yet. Create one above or click <b>Sync Google Ads</b>.</div>'}</div>
+      `;
+    }
+
+    panel.innerHTML = `${platformSelectorHtml}${bodyHtml}`;
+
+    panel.querySelector('#zk-box-meta-ads')?.addEventListener('click', () => window.selectAdPlatformBox('META', tid));
+    panel.querySelector('#zk-box-google-ads')?.addEventListener('click', () => window.selectAdPlatformBox('GOOGLE', tid));
+    panel.querySelector('#zk-meta-setup-wizard-btn')?.addEventListener('click', () => {
+      if (typeof openMetaAuthConnectModal === 'function') openMetaAuthConnectModal();
+      else if (typeof showTab === 'function') showTab('meta-login');
+    });
     panel.querySelector('#zk-sync-meta-btn')?.addEventListener('click', () => window.syncMetaCampaignsForTenant(tid));
     panel.querySelector('#zk-analyze-draft-btn')?.addEventListener('click', () => {
       window.syncMetaCampaignsForTenant(tid, {
@@ -10002,9 +10186,12 @@ if (typeof window !== 'undefined') {
     panel.querySelectorAll('.zk-fix-campaign-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const idx = Number(btn.getAttribute('data-fix-idx'));
-        const camp = synced[idx];
+        const camp = (window.ZK_BEST_PRACTICE_CACHE.synced || [])[idx];
         if (camp) window.applyBestPracticePresetToCampaign(tid, camp.audit?.recommendedPresetId || 'NEW_PRODUCT_LAUNCH_SALES', camp);
       });
     });
+    panel.querySelector('#zk-sync-gads-btn')?.addEventListener('click', () => window.syncGoogleCampaignsForTenant(tid));
+    panel.querySelector('#zk-save-gads-btn')?.addEventListener('click', () => window.saveGoogleAdsSetupForTenant(tid, panel));
+    panel.querySelector('#zk-create-gads-btn')?.addEventListener('click', () => window.createGoogleAdsCampaignForTenant(tid, panel));
   };
 }
