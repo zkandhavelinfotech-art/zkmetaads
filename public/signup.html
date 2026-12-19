@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Client Onboarding &amp; Registration | ZKMetaAds SaaS Platform</title>
   <link rel="stylesheet" href="/css/app-tailwind.css" />
+  <link rel="stylesheet" href="/css/rta-education-scenario.css" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -44,7 +45,7 @@
           <i class="fa-solid fa-rocket"></i>
         </div>
         <h1 class="text-2xl font-black text-white">Onboard Your Business</h1>
-        <p class="text-xs text-slate-400">Launch dynamic Meta Graph API marketing for any domain industry.</p>
+        <p class="text-xs text-slate-400">Create your workspace first. Connect Meta or Google Ads when you are ready.</p>
       </div>
 
       <form id="signup-form" class="space-y-4">
@@ -58,13 +59,43 @@
             <label class="block text-xs font-semibold text-slate-300 mb-1">Domain Industry</label>
             <select id="industry" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500 transition cursor-pointer">
               <option value="D2C_ECOMMERCE">D2C E-Commerce &amp; Retail</option>
-              <option value="EDTECH_COACHING">EdTech &amp; Career Coaching</option>
+              <option value="EDTECH_COACHING">Education / Online Learning (RTA funnel)</option>
               <option value="REAL_ESTATE">Real Estate &amp; Construction</option>
               <option value="HEALTHCARE_WELLNESS">Healthcare, Clinics &amp; Wellness</option>
               <option value="HOMECARE_AGENCY">Home Care &amp; Home Nursing Agency</option>
               <option value="B2B_SAAS_AGENCY">B2B SaaS &amp; Agency</option>
             </select>
           </div>
+
+        <div id="education-scenario-preview" class="hidden sm:col-span-2 overflow-hidden rounded-2xl border border-blue-500/30 bg-gradient-to-br from-blue-950 via-slate-950 to-indigo-950 p-4 shadow-lg">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div><span class="text-[10px] font-bold uppercase tracking-wider text-blue-300">RTA project scenario</span><h2 class="mt-1 text-base font-black text-white">Online Career Development Platform</h2><p class="mt-1 text-[11px] text-slate-300">Generate qualified leads. Nurture them with automation. Turn them into enrolled students.</p></div>
+            <span class="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-bold text-emerald-200"><i class="fa-brands fa-whatsapp mr-1"></i> Meta + WhatsApp funnel</span>
+          </div>
+          <div class="mt-4 grid gap-2 sm:grid-cols-2">
+            <div class="rounded-xl border border-white/10 bg-white/5 p-3"><div class="text-xs font-bold text-white"><i class="fa-solid fa-user-graduate mr-1.5 text-sky-300"></i>Freshers / Students</div><p class="mt-1 text-[10px] leading-relaxed text-slate-300">Career development, job readiness and recruitment opportunities.</p></div>
+            <div class="rounded-xl border border-white/10 bg-white/5 p-3"><div class="text-xs font-bold text-white"><i class="fa-solid fa-briefcase mr-1.5 text-amber-300"></i>Experienced Professionals / Job Seekers</div><p class="mt-1 text-[10px] leading-relaxed text-slate-300">Career growth, skill development and better employment opportunities.</p></div>
+          </div>
+          <div class="mt-4"><div class="mb-2 text-[10px] font-bold uppercase tracking-wider text-blue-200">Lead-to-enrollment funnel</div><div class="scenario-funnel flex gap-2 overflow-x-auto pb-2">
+            <div class="scenario-funnel-step flex flex-col items-center rounded-xl border border-white/10 bg-slate-900/70 p-2 text-center"><span class="mb-1 flex h-7 w-7 items-center justify-center rounded-full bg-blue-500/20 text-blue-200 text-[10px] font-black">1</span><span class="text-[9px] font-semibold leading-tight text-slate-200">Meta Ads</span></div>
+            <div class="flex min-w-[112px] flex-1 flex-col items-center rounded-xl border border-white/10 bg-slate-900/70 p-2 text-center"><span class="mb-1 flex h-7 w-7 items-center justify-center rounded-full bg-blue-500/20 text-blue-200 text-[10px] font-black">2</span><span class="text-[9px] font-semibold leading-tight text-slate-200">Lead Generation</span></div>
+            <div class="flex min-w-[112px] flex-1 flex-col items-center rounded-xl border border-white/10 bg-slate-900/70 p-2 text-center"><span class="mb-1 flex h-7 w-7 items-center justify-center rounded-full bg-blue-500/20 text-blue-200 text-[10px] font-black">3</span><span class="text-[9px] font-semibold leading-tight text-slate-200">WhatsApp</span></div>
+            <div class="flex min-w-[112px] flex-1 flex-col items-center rounded-xl border border-white/10 bg-slate-900/70 p-2 text-center"><span class="mb-1 flex h-7 w-7 items-center justify-center rounded-full bg-fuchsia-500/15 text-fuchsia-200 text-[10px] font-black">4</span><span class="text-[9px] font-semibold leading-tight text-slate-200">AI Agency Automation</span></div>
+            <div class="flex min-w-[112px] flex-1 flex-col items-center rounded-xl border border-white/10 bg-slate-900/70 p-2 text-center"><span class="mb-1 flex h-7 w-7 items-center justify-center rounded-full bg-fuchsia-500/15 text-fuchsia-200 text-[10px] font-black">5</span><span class="text-[9px] font-semibold leading-tight text-slate-200">Qualification</span></div>
+            <div class="flex min-w-[112px] flex-1 flex-col items-center rounded-xl border border-white/10 bg-slate-900/70 p-2 text-center"><span class="mb-1 flex h-7 w-7 items-center justify-center rounded-full bg-fuchsia-500/15 text-fuchsia-200 text-[10px] font-black">6</span><span class="text-[9px] font-semibold leading-tight text-slate-200">Free Webinar Registration</span></div>
+            <div class="flex min-w-[112px] flex-1 flex-col items-center rounded-xl border border-white/10 bg-slate-900/70 p-2 text-center"><span class="mb-1 flex h-7 w-7 items-center justify-center rounded-full bg-fuchsia-500/15 text-fuchsia-200 text-[10px] font-black">7</span><span class="text-[9px] font-semibold leading-tight text-slate-200">Webinar Reminders</span></div>
+            <div class="flex min-w-[112px] flex-1 flex-col items-center rounded-xl border border-white/10 bg-slate-900/70 p-2 text-center"><span class="mb-1 flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-200 text-[10px] font-black">8</span><span class="text-[9px] font-semibold leading-tight text-slate-200">Webinar Attendance</span></div>
+            <div class="flex min-w-[112px] flex-1 flex-col items-center rounded-xl border border-white/10 bg-slate-900/70 p-2 text-center"><span class="mb-1 flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-200 text-[10px] font-black">9</span><span class="text-[9px] font-semibold leading-tight text-slate-200">Nurturing / Follow-up</span></div>
+            <div class="flex min-w-[112px] flex-1 flex-col items-center rounded-xl border border-white/10 bg-slate-900/70 p-2 text-center"><span class="mb-1 flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-200 text-[10px] font-black">10</span><span class="text-[9px] font-semibold leading-tight text-slate-200">Counselling</span></div>
+            <div class="flex min-w-[112px] flex-1 flex-col items-center rounded-xl border border-white/10 bg-slate-900/70 p-2 text-center"><span class="mb-1 flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-200 text-[10px] font-black">11</span><span class="text-[9px] font-semibold leading-tight text-slate-200">Course Enrollment</span></div>
+          </div></div>
+          <p class="mt-2 text-[10px] text-slate-400">This selection seeds two starter campaigns, one for each audience segment. Connect your own Meta assets and WhatsApp number to run them.</p>
+        </div>
+        </div>
+
+        <div>
+          <label for="full-name" class="block text-xs font-semibold text-slate-300 mb-1">Your name</label>
+          <input id="full-name" type="text" autocomplete="name" maxlength="100" placeholder="Your full name" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500 transition" />
         </div>
 
         <!-- Email & Phone -->
@@ -108,8 +139,10 @@
 
         <!-- SaaS Plan Selection -->
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1">Select SaaS Plan</label>
-          <div class="grid grid-cols-3 gap-2 text-xs text-center">
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Choose a workspace plan</label>
+          <p class="mb-2 text-[10px] text-slate-500">Plans, pricing, limits, and trial length are loaded from the active subscription catalog. Workspace creation does not launch ads.</p>
+          <div id="signup-plan-options" class="grid gap-2 sm:grid-cols-2 text-xs text-center" aria-live="polite"><p class="text-xs text-slate-400">Loading current plans…</p></div>
+          <div class="hidden grid grid-cols-3 gap-2 text-xs text-center">
             <label class="border border-slate-800 p-2 rounded-xl cursor-pointer hover:border-slate-700 transition bg-slate-950 block">
               <input type="radio" name="planCode" value="STARTER" class="hidden" />
               <div class="font-bold text-white text-[11px]">Starter</div>
@@ -131,7 +164,7 @@
         <div id="signup-err" class="text-xs text-rose-400 hidden"></div>
 
         <button id="btn-submit" type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-black text-xs py-3.5 rounded-xl transition shadow-lg flex items-center justify-center gap-2">
-          <span>Create Dedicated Workspace &amp; Launch</span> <i class="fa-solid fa-arrow-right text-[11px]"></i>
+          <span>Create workspace</span> <i class="fa-solid fa-arrow-right text-[11px]"></i>
         </button>
       </form>
 
@@ -154,24 +187,54 @@
   </footer>
 
   <script>
-    // Handle URL parameters like ?plan=PRO
+    // The public signup always consumes the same active plan catalog as billing.
     const urlParams = new URLSearchParams(window.location.search);
     const prePlan = urlParams.get('plan');
-    if (prePlan) {
-      const radio = document.querySelector(`input[name="planCode"][value="${prePlan}"]`);
-      if (radio) {
-        document.querySelectorAll('input[name="planCode"]').forEach(r => r.parentElement.className = 'border border-slate-800 p-2 rounded-xl cursor-pointer hover:border-slate-700 transition bg-slate-950 block');
-        radio.checked = true;
-        radio.parentElement.className = 'border-2 border-emerald-500 p-2 rounded-xl cursor-pointer bg-emerald-950/30 block relative';
-      }
-    }
-
-    document.querySelectorAll('input[name="planCode"]').forEach(radio => {
-      radio.addEventListener('change', () => {
-        document.querySelectorAll('input[name="planCode"]').forEach(r => r.parentElement.className = 'border border-slate-800 p-2 rounded-xl cursor-pointer hover:border-slate-700 transition bg-slate-950 block');
-        radio.parentElement.className = 'border-2 border-emerald-500 p-2 rounded-xl cursor-pointer bg-emerald-950/30 block relative';
+    let currentPlanCatalog = [];
+    const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const formatPrice = (value) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(Number(value || 0));
+    const planHost = document.getElementById('signup-plan-options');
+    const renderPlanOptions = (plans) => {
+      currentPlanCatalog = plans.filter(plan => plan.active !== false);
+      const requested = String(prePlan || '').toUpperCase();
+      const chosen = currentPlanCatalog.find(plan => plan.planCode === requested) || currentPlanCatalog.find(plan => plan.planCode === 'FREE') || currentPlanCatalog[0];
+      if (!chosen) throw new Error('No signup plans are available. Please contact support.');
+      planHost.innerHTML = currentPlanCatalog.map(plan => {
+        const selected = plan.planCode === chosen.planCode;
+        const trial = Number(plan.trialDays || 0) ? `${Number(plan.trialDays)}-day trial` : 'No trial';
+        return `<label class="cursor-pointer rounded-xl border ${selected ? 'border-emerald-500 bg-emerald-950/30' : 'border-slate-800 bg-slate-950'} p-3 text-left transition hover:border-emerald-700"><input type="radio" name="planCode" value="${escapeHtml(plan.planCode)}" ${selected ? 'checked' : ''} class="sr-only"><span class="block font-bold text-white">${escapeHtml(plan.name)}</span><span class="mt-1 block text-[10px] text-emerald-300">${formatPrice(plan.monthlyPriceINR)}/mo · ${escapeHtml(trial)}</span><span class="mt-1 block text-[10px] text-slate-400">${Number(plan.maxUsers || 0)} users · ${Number(plan.maxClients || 0)} clients · ${Number(plan.maxAdAccounts || 0)} ad accounts</span></label>`;
+      }).join('');
+      planHost.addEventListener('change', (event) => {
+        if (event.target.name !== 'planCode') return;
+        planHost.querySelectorAll('label').forEach(label => label.classList.remove('border-emerald-500', 'bg-emerald-950/30'));
+        event.target.closest('label')?.classList.add('border-emerald-500', 'bg-emerald-950/30');
       });
-    });
+    };
+    fetch('/api/saas/plans').then(async response => {
+      const data = await response.json();
+      if (!response.ok || !Array.isArray(data.plans)) throw new Error(data.error || 'Could not load current workspace plans.');
+      renderPlanOptions(data.plans);
+    }).catch(error => { planHost.innerHTML = `<p class="rounded-lg border border-rose-900 bg-rose-950/30 p-3 text-left text-xs text-rose-200">${escapeHtml(error.message)} Use the Pricing page or contact support before creating a workspace.</p>`; });
+
+    const inviteEmail = urlParams.get('email');
+    const inviteName = urlParams.get('name');
+    if (inviteEmail) document.getElementById('email').value = inviteEmail;
+    if (inviteName) document.getElementById('full-name').value = inviteName;
+
+    const industrySelect = document.getElementById('industry');
+    const educationScenarioPreview = document.getElementById('education-scenario-preview');
+    const clientTypeOptions = Array.from(document.querySelectorAll('input[name="clientType"]'));
+    const syncIndustryScenario = () => {
+      const isEducation = industrySelect?.value === 'EDTECH_COACHING';
+      educationScenarioPreview?.classList.toggle('hidden', !isEducation);
+      clientTypeOptions.forEach((option) => { option.disabled = isEducation && option.value === 'META_ADS_ONLY'; });
+      if (isEducation) {
+        const whatsappOption = clientTypeOptions.find((option) => option.value === 'META_ADS_WHATSAPP');
+        if (whatsappOption) whatsappOption.checked = true;
+      }
+    };
+    industrySelect?.addEventListener('change', syncIndustryScenario);
+    syncIndustryScenario();
 
     document.getElementById('signup-form').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -179,21 +242,29 @@
       const btn = document.getElementById('btn-submit');
       errEl.classList.add('hidden');
       btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Provisioning Client Workspace...';
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating your workspace…';
 
       const brandName = document.getElementById('brand-name').value.trim();
+      const fullName = document.getElementById('full-name').value.trim();
       const industry = document.getElementById('industry').value;
       const email = document.getElementById('email').value.trim();
       const phone = document.getElementById('phone').value.trim();
       const password = document.getElementById('password').value.trim();
       const clientType = document.querySelector('input[name="clientType"]:checked')?.value || 'META_ADS_ONLY';
-      const planCode = document.querySelector('input[name="planCode"]:checked')?.value || 'PRO';
+      const planCode = document.querySelector('#signup-plan-options input[name="planCode"]:checked')?.value || 'FREE';
+      if (!currentPlanCatalog.some(plan => plan.planCode === planCode)) {
+        errEl.textContent = 'Choose one of the currently available plans.';
+        errEl.classList.remove('hidden');
+        btn.disabled = false;
+        btn.innerHTML = 'Create workspace <i class="fa-solid fa-arrow-right text-[11px]"></i>';
+        return;
+      }
 
       try {
         const res = await fetch('/api/saas/signup', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ brandName, industry, email, phone, password, clientType, planCode })
+          body: JSON.stringify({ brandName, fullName, industry, email, phone, password, clientType, planCode })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Registration failed');
@@ -212,7 +283,7 @@
         errEl.textContent = err.message;
         errEl.classList.remove('hidden');
         btn.disabled = false;
-        btn.innerHTML = 'Create Dedicated Workspace & Launch <i class="fa-solid fa-arrow-right text-[11px]"></i>';
+        btn.innerHTML = 'Create workspace <i class="fa-solid fa-arrow-right text-[11px]"></i>';
       }
     });
   </script>

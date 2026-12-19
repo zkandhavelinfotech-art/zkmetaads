@@ -4545,6 +4545,14 @@ function adsRenderCampaigns() {
 
   el.innerHTML = `
     <div class="bg-slate-900/70 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
+      ${ADS.clientScenario?.id === 'RTA_EDUCATION_ONLINE_LEARNING' ? `
+        <div class="border-b border-blue-500/20 bg-gradient-to-br from-blue-950 via-slate-950 to-indigo-950 p-4 sm:p-5">
+          <div class="flex flex-wrap items-start justify-between gap-3"><div><span class="text-[10px] font-bold uppercase tracking-wider text-blue-300">RTA education scenario</span><h2 class="mt-1 text-base font-black text-white">${esc(ADS.clientScenario.name)}</h2><p class="mt-1 text-[11px] text-slate-300">${esc(ADS.clientScenario.summary)}</p></div><span class="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-bold text-emerald-200">${(ADS.clientScenario.audienceSegments || []).length} audience tracks</span></div>
+          <div class="mt-3 grid gap-2 sm:grid-cols-2">${(ADS.clientScenario.audienceSegments || []).map((segment, idx) => `<div class="rounded-xl border border-white/10 bg-white/5 p-2.5"><div class="text-xs font-bold text-white"><i class="fa-solid ${idx === 0 ? 'fa-user-graduate text-sky-300' : 'fa-briefcase text-amber-300'} mr-1.5"></i>${esc(segment.name)}</div><p class="mt-1 text-[10px] text-slate-300">${esc(segment.description)}</p></div>`).join('')}</div>
+          <div class="scenario-funnel mt-3 flex gap-2 overflow-x-auto pb-1">${(ADS.clientScenario.funnel || []).map((stage, idx) => `<div class="scenario-funnel-step flex flex-col items-center rounded-xl border border-white/10 bg-slate-900/70 p-2 text-center"><span class="mb-1 flex h-6 w-6 items-center justify-center rounded-full ${idx < 3 ? 'bg-blue-500/20 text-blue-200' : idx < 7 ? 'bg-fuchsia-500/15 text-fuchsia-200' : 'bg-emerald-500/15 text-emerald-200'} text-[10px] font-black">${idx + 1}</span><span class="text-[9px] font-semibold leading-tight text-slate-200">${esc(stage.label)}</span><span class="mt-1 text-[8px] text-slate-500">${esc(stage.workflow || '')}</span></div>`).join('')}</div>
+          <p class="mt-2 text-[9px] text-slate-500">Scenario template and workflow mapping. Delivery requires connected Meta and WhatsApp assets and active workflow configuration.</p>
+        </div>
+      ` : ''}
       <!-- Tenant Meta Ad Account & Analytics Sync Banner -->
       <div class="px-4 py-2.5 bg-slate-950/85 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex flex-wrap items-center gap-2.5">
@@ -5767,6 +5775,7 @@ async function loadAds() {
 
   ADS.data = adsData;
   ADS.campaigns = (campData && campData.campaigns) || [];
+  ADS.clientScenario = campData?.scenario || null;
   ADS.metaSync = campData?.lastMetaSync || null;
   ADS.metaAdAccountId = campData?.adAccountId || '';
   ADS.metaConnected = Boolean(campData?.metaConnected);
@@ -9747,13 +9756,11 @@ window.saveWizCampaignAd = async function(targetStatus = 'Draft') {
       });
       if (!campaign.success || campaign.mode !== 'LIVE') throw new Error('Meta did not confirm a live campaign creation. No simulation or local-only success is reported.');
       if (targetStatus === 'Active') {
-        try {
-          await api(`/api/meta-ads/campaigns/${encodeURIComponent(campaign.campaignId)}/activate`, { method: 'POST', body: {} });
-        } catch (activationError) {
-          toast(`Campaign was created in Meta but remains paused because activation failed: ${activationError.message}`, false);
-          await window.refreshMetaAdsWorkspace({ campaigns: true });
-          return campaign;
-        }
+        await api('/api/approvals/submit', { method: 'POST', body: { campaignId: campaign.campaignId } });
+        toast('Campaign was created paused and sent for workspace approval. A separate administrator must approve activation.');
+        await window.loadCampaignApprovals?.();
+        await window.refreshMetaAdsWorkspace({ campaigns: true });
+        return campaign;
       }
       toast(targetStatus === 'Active' ? 'Campaign created and activated by Meta.' : 'Campaign created in Meta and left paused for review.');
       if (typeof window.refreshMetaAdsWorkspace === 'function') await window.refreshMetaAdsWorkspace({ campaigns: true });
@@ -9870,7 +9877,7 @@ if (typeof window !== 'undefined') {
     try {
       const res = await fetch(`/api/google-ads/campaigns/sync?tenant=${encodeURIComponent(tid)}`, { method: 'POST' });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Google Ads sync requires OAuth (adwords scope), Developer Token, and Customer ID.');
+      if (!res.ok) throw new Error(data.error || 'Google Ads sync requires verified OAuth Ads access and an authorized Customer ID.');
       window.ZK_BEST_PRACTICE_CACHE.googleCampaigns = data.campaigns || [];
       if (typeof toast === 'function') toast(`Synced ${data.count || 0} Google Ads campaign(s) for ${tid}`);
       const el = $('#ads-campaigns-section');
@@ -9882,14 +9889,13 @@ if (typeof window !== 'undefined') {
 
   window.saveGoogleAdsSetupForTenant = async function (tenantId, panel) {
     const tid = tenantId || ((typeof getCurrentTenantId === 'function') ? getCurrentTenantId() : 'rta');
-    const developerToken = panel.querySelector('#gads-dev-token')?.value?.trim() || '';
     const loginCustomerId = panel.querySelector('#gads-mcc-id')?.value?.trim() || '';
     const customerId = panel.querySelector('#gads-customer-id')?.value?.trim() || '';
     try {
       const res = await fetch(`/api/google-ads/config?tenant=${encodeURIComponent(tid)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tenantId: tid, developerToken, loginCustomerId, customerId }),
+        body: JSON.stringify({ tenantId: tid, loginCustomerId, customerId }),
       });
       if (!res.ok) throw new Error('Failed to save Google Ads setup.');
       window.ZK_BEST_PRACTICE_CACHE.googleReadiness = await fetch(`/api/google-ads/readiness?tenant=${encodeURIComponent(tid)}`).then((r) => r.json());
@@ -10124,7 +10130,7 @@ if (typeof window !== 'undefined') {
         <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800">
           <div>
             <h3 class="text-sm font-extrabold text-white">Google Ads Setup Wizard &amp; Ad Manager (${esc(tid.toUpperCase())})</h3>
-            <p class="text-xs text-slate-400">Connect Google Ads OAuth (adwords scope), Developer Token &amp; Customer ID, then create Search / Performance Max / YouTube campaigns.</p>
+            <p class="text-xs text-slate-400">Google Ads is a separate connection. Live publishing currently supports paused Search campaigns only; other channel types are not available here yet.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <a href="${esc(gReadiness.oauthUrl || `/auth/google?mode=connect&scope=google_ads&tenant=${encodeURIComponent(tid)}`)}" class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">Connect Google Ads (OAuth)</a>
@@ -10132,8 +10138,7 @@ if (typeof window !== 'undefined') {
           </div>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-2">${gChecksHtml}</div>
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-800">
-          <input id="gads-dev-token" type="password" placeholder="Developer Token" class="rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white" />
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 bg-slate-950/60 p-3 rounded-xl border border-slate-800">
           <input id="gads-mcc-id" type="text" placeholder="MCC Login Customer ID (optional)" value="${esc(gReadiness.loginCustomerId || '')}" class="rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white" />
           <input id="gads-customer-id" type="text" placeholder="Customer ID (10 digits)" value="${esc(gReadiness.customerId || '')}" class="rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white" />
           <button type="button" id="zk-save-gads-btn" class="px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">Save Google Ads Setup</button>
@@ -10142,7 +10147,7 @@ if (typeof window !== 'undefined') {
           <select id="gads-preset-select" class="md:col-span-2 rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white">${gPresetOptions}</select>
           <input id="gads-camp-name" type="text" placeholder="Campaign Name" class="rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white" />
           <input id="gads-camp-budget" type="number" value="1000" placeholder="Daily Budget ₹" class="rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white" />
-          <button type="button" id="zk-create-gads-btn" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Create Google Campaign</button>
+          <button type="button" id="zk-create-gads-btn" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Save Local Draft</button>
           <input id="gads-camp-url" type="url" placeholder="https://... Final Product URL" class="md:col-span-3 rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white" />
           <input id="gads-camp-keywords" type="text" placeholder="Keywords (comma-separated, for Search)" class="md:col-span-2 rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-white" />
         </div>

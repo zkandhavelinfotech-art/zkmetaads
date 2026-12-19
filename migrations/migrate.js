@@ -110,6 +110,7 @@ async function runMigration() {
           name VARCHAR(150) NOT NULL,
           code VARCHAR(50) UNIQUE NOT NULL,
           agency_id VARCHAR(50) NULL,
+          industry VARCHAR(60) DEFAULT 'D2C_ECOMMERCE',
           contact_person VARCHAR(100),
           email VARCHAR(150),
           phone VARCHAR(20),
@@ -148,6 +149,7 @@ async function runMigration() {
           name VARCHAR(150) NOT NULL,
           code VARCHAR(50) UNIQUE NOT NULL,
           agency_id VARCHAR(50) NULL,
+          industry VARCHAR(60) DEFAULT 'D2C_ECOMMERCE',
           contact_person VARCHAR(100),
           email VARCHAR(150),
           phone VARCHAR(20),
@@ -183,6 +185,7 @@ async function runMigration() {
   } else {
     // Check and add any missing columns in tenants
     await ensureColumn('tenants', 'agency_id', `VARCHAR(50) NULL`);
+    await ensureColumn('tenants', 'industry', `VARCHAR(60) DEFAULT 'D2C_ECOMMERCE'`);
     await ensureColumn('tenants', 'whatsapp_provider', `VARCHAR(30) DEFAULT 'aisensy'`);
     await ensureColumn('tenants', 'zkwa_status', `VARCHAR(50) DEFAULT 'READY_TO_CONNECT'`);
     await ensureColumn('tenants', 'zkwa_api_url', `VARCHAR(255) DEFAULT 'http://localhost:3000'`);
@@ -224,6 +227,7 @@ async function runMigration() {
           full_name VARCHAR(100) NOT NULL,
           role VARCHAR(30) NOT NULL DEFAULT 'CLIENT_ADMIN',
           status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+          mfa_secret VARCHAR(512) NULL, mfa_enabled BOOLEAN NOT NULL DEFAULT FALSE, mfa_enrolled_at DATETIME(3) NULL, mfa_last_counter BIGINT NULL,
           last_login_at DATETIME(3) NULL,
           created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
           updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
@@ -240,6 +244,7 @@ async function runMigration() {
           full_name VARCHAR(100) NOT NULL,
           role VARCHAR(30) NOT NULL DEFAULT 'CLIENT_ADMIN',
           status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+          mfa_secret VARCHAR(512) NULL, mfa_enabled BOOLEAN NOT NULL DEFAULT FALSE, mfa_enrolled_at TIMESTAMPTZ NULL, mfa_last_counter BIGINT NULL,
           last_login_at TIMESTAMPTZ NULL,
           created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
@@ -250,6 +255,10 @@ async function runMigration() {
     await ensureColumn('admin_users', 'tenant_id', `VARCHAR(50) NULL`);
     await ensureColumn('admin_users', 'role', `VARCHAR(30) NOT NULL DEFAULT 'CLIENT_ADMIN'`);
     await ensureColumn('admin_users', 'status', `VARCHAR(20) NOT NULL DEFAULT 'ACTIVE'`);
+    await ensureColumn('admin_users', 'mfa_secret', `VARCHAR(512) NULL`);
+    await ensureColumn('admin_users', 'mfa_enabled', `BOOLEAN NOT NULL DEFAULT FALSE`);
+    await ensureColumn('admin_users', 'mfa_enrolled_at', db.client === 'mysql' ? `DATETIME(3) NULL` : `TIMESTAMPTZ NULL`);
+    await ensureColumn('admin_users', 'mfa_last_counter', `BIGINT NULL`);
   }
 
   // 3. Ensure leads table columns
@@ -553,6 +562,11 @@ async function runMigration() {
   await db.query(supportRequestTable);
 
   const operationalTables = isMySql ? [
+    `CREATE TABLE IF NOT EXISTS leadsflow_records (
+      id VARCHAR(100) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, phone VARCHAR(32) NOT NULL, payload_json LONGTEXT NOT NULL,
+      created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+      UNIQUE KEY uq_leadsflow_tenant_phone (tenant_id,phone), INDEX idx_leadsflow_tenant_created (tenant_id,created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     `CREATE TABLE IF NOT EXISTS job_locks (lock_key VARCHAR(120) PRIMARY KEY, owner_id VARCHAR(64) NOT NULL, locked_until DATETIME(3) NOT NULL, updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), INDEX idx_job_locks_locked_until (locked_until)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
     `CREATE TABLE IF NOT EXISTS rate_limit_buckets (
       bucket_key VARCHAR(160) PRIMARY KEY, window_start BIGINT NOT NULL, request_count INT NOT NULL, updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), INDEX idx_rate_limit_updated (updated_at)
@@ -568,6 +582,12 @@ async function runMigration() {
       last_seen_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), acknowledged_at DATETIME(3), UNIQUE KEY uq_platform_alert_key (alert_key), INDEX idx_platform_alerts_status (status, last_seen_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
   ] : [
+    `CREATE TABLE IF NOT EXISTS leadsflow_records (
+      id VARCHAR(100) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+      phone VARCHAR(32) NOT NULL, payload_json TEXT NOT NULL, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, UNIQUE (tenant_id,phone)
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_leadsflow_tenant_created ON leadsflow_records (tenant_id,created_at)`,
     `CREATE TABLE IF NOT EXISTS job_locks (lock_key VARCHAR(120) PRIMARY KEY, owner_id VARCHAR(64) NOT NULL, locked_until TIMESTAMPTZ NOT NULL, updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP)`,
     `CREATE TABLE IF NOT EXISTS rate_limit_buckets (bucket_key VARCHAR(160) PRIMARY KEY, window_start BIGINT NOT NULL, request_count INT NOT NULL, updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP)`,
     `CREATE INDEX IF NOT EXISTS idx_rate_limit_updated ON rate_limit_buckets (updated_at)`,
@@ -586,6 +606,128 @@ async function runMigration() {
     `CREATE INDEX IF NOT EXISTS idx_platform_alerts_status ON platform_alerts (status, last_seen_at)`,
   ];
   for (const sql of operationalTables) await db.query(sql);
+
+  const approvalTable = isMySql
+    ? `CREATE TABLE IF NOT EXISTS campaign_approval_requests (
+        id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, campaign_id VARCHAR(100) NOT NULL, ad_account_id VARCHAR(100) NOT NULL,
+        status VARCHAR(24) NOT NULL DEFAULT 'PENDING', requester_id VARCHAR(100) NOT NULL, requester_email VARCHAR(255),
+        reviewer_id VARCHAR(100), reviewer_email VARCHAR(255), reviewer_note TEXT,
+        requested_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), reviewed_at DATETIME(3),
+        INDEX idx_campaign_approval_tenant_status (tenant_id,status,requested_at), INDEX idx_campaign_approval_campaign (tenant_id,campaign_id,status)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+    : `CREATE TABLE IF NOT EXISTS campaign_approval_requests (
+        id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        campaign_id VARCHAR(100) NOT NULL, ad_account_id VARCHAR(100) NOT NULL, status VARCHAR(24) NOT NULL DEFAULT 'PENDING',
+        requester_id VARCHAR(100) NOT NULL, requester_email VARCHAR(255), reviewer_id VARCHAR(100), reviewer_email VARCHAR(255), reviewer_note TEXT,
+        requested_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, reviewed_at TIMESTAMPTZ
+      )`;
+  await db.query(approvalTable);
+  if (!isMySql) {
+    await db.query('CREATE INDEX IF NOT EXISTS idx_campaign_approval_tenant_status ON campaign_approval_requests (tenant_id,status,requested_at)');
+    await db.query('CREATE INDEX IF NOT EXISTS idx_campaign_approval_campaign ON campaign_approval_requests (tenant_id,campaign_id,status)');
+  }
+
+  const googleAdsPublishRequestsTable = isMySql
+    ? `CREATE TABLE IF NOT EXISTS google_ads_publish_requests (
+        id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, idempotency_key VARCHAR(128) NOT NULL,
+        status VARCHAR(24) NOT NULL, response_json LONGTEXT, error_text TEXT,
+        created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+        UNIQUE KEY uq_google_ads_publish_tenant_key (tenant_id,idempotency_key), INDEX idx_google_ads_publish_status (tenant_id,status,updated_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+    : `CREATE TABLE IF NOT EXISTS google_ads_publish_requests (
+        id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        idempotency_key VARCHAR(128) NOT NULL, status VARCHAR(24) NOT NULL, response_json TEXT, error_text TEXT,
+        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (tenant_id,idempotency_key)
+      )`;
+  await db.query(googleAdsPublishRequestsTable);
+  if (!isMySql) await db.query('CREATE INDEX IF NOT EXISTS idx_google_ads_publish_status ON google_ads_publish_requests (tenant_id,status,updated_at)');
+
+  const googleApprovalTable = isMySql
+    ? `CREATE TABLE IF NOT EXISTS google_campaign_approval_requests (
+        id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, customer_id VARCHAR(10) NOT NULL, campaign_id VARCHAR(64) NOT NULL,
+        status VARCHAR(24) NOT NULL DEFAULT 'PENDING', requester_id VARCHAR(100) NOT NULL, requester_email VARCHAR(255),
+        reviewer_id VARCHAR(100), reviewer_email VARCHAR(255), reviewer_note TEXT,
+        requested_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), reviewed_at DATETIME(3),
+        INDEX idx_google_campaign_approval_tenant_status (tenant_id,status,requested_at), INDEX idx_google_campaign_approval_campaign (tenant_id,customer_id,campaign_id,status)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+    : `CREATE TABLE IF NOT EXISTS google_campaign_approval_requests (
+        id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+        customer_id VARCHAR(10) NOT NULL, campaign_id VARCHAR(64) NOT NULL, status VARCHAR(24) NOT NULL DEFAULT 'PENDING',
+        requester_id VARCHAR(100) NOT NULL, requester_email VARCHAR(255), reviewer_id VARCHAR(100), reviewer_email VARCHAR(255), reviewer_note TEXT,
+        requested_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, reviewed_at TIMESTAMPTZ
+      )`;
+  await db.query(googleApprovalTable);
+  if (!isMySql) {
+    await db.query('CREATE INDEX IF NOT EXISTS idx_google_campaign_approval_tenant_status ON google_campaign_approval_requests (tenant_id,status,requested_at)');
+    await db.query('CREATE INDEX IF NOT EXISTS idx_google_campaign_approval_campaign ON google_campaign_approval_requests (tenant_id,customer_id,campaign_id,status)');
+  }
+
+  const billingWebhookEventsTable = isMySql
+    ? `CREATE TABLE IF NOT EXISTS billing_webhook_events (
+        event_id VARCHAR(128) PRIMARY KEY, event_type VARCHAR(80) NOT NULL, payload_sha256 CHAR(64) NOT NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'PROCESSING', attempts INT NOT NULL DEFAULT 1, last_error TEXT,
+        received_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), processed_at DATETIME(3),
+        INDEX idx_billing_webhooks_state (status,updated_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+    : `CREATE TABLE IF NOT EXISTS billing_webhook_events (
+        event_id VARCHAR(128) PRIMARY KEY, event_type VARCHAR(80) NOT NULL, payload_sha256 CHAR(64) NOT NULL,
+        status VARCHAR(20) NOT NULL DEFAULT 'PROCESSING', attempts INTEGER NOT NULL DEFAULT 1, last_error TEXT,
+        received_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, processed_at TIMESTAMPTZ
+      )`;
+  await db.query(billingWebhookEventsTable);
+  if (!isMySql) await db.query('CREATE INDEX IF NOT EXISTS idx_billing_webhooks_state ON billing_webhook_events (status,updated_at)');
+
+  const mfaChallengesTable = isMySql
+    ? `CREATE TABLE IF NOT EXISTS user_mfa_challenges (
+        jti VARCHAR(64) PRIMARY KEY, user_id VARCHAR(100) NOT NULL, expires_at DATETIME(3) NOT NULL, used_at DATETIME(3), created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+        INDEX idx_user_mfa_challenge_expiry (expires_at,used_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+    : `CREATE TABLE IF NOT EXISTS user_mfa_challenges (
+        jti VARCHAR(64) PRIMARY KEY, user_id VARCHAR(100) NOT NULL, expires_at TIMESTAMPTZ NOT NULL, used_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+      )`;
+  await db.query(mfaChallengesTable);
+  if (!isMySql) await db.query('CREATE INDEX IF NOT EXISTS idx_user_mfa_challenge_expiry ON user_mfa_challenges (expires_at,used_at)');
+
+  const mfaRecoveryCodesTable = isMySql
+    ? `CREATE TABLE IF NOT EXISTS user_mfa_recovery_codes (
+        id VARCHAR(64) PRIMARY KEY, user_id VARCHAR(100) NOT NULL, code_hash CHAR(64) NOT NULL UNIQUE,
+        used_at DATETIME(3), created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), INDEX idx_user_mfa_recovery_user (user_id,used_at)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+    : `CREATE TABLE IF NOT EXISTS user_mfa_recovery_codes (
+        id VARCHAR(64) PRIMARY KEY, user_id VARCHAR(100) NOT NULL, code_hash CHAR(64) NOT NULL UNIQUE,
+        used_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+      )`;
+  await db.query(mfaRecoveryCodesTable);
+  if (!isMySql) await db.query('CREATE INDEX IF NOT EXISTS idx_user_mfa_recovery_user ON user_mfa_recovery_codes (user_id,used_at)');
+
+  if (isMySql) {
+    await db.query(`CREATE TABLE IF NOT EXISTS campaign_automation_rules (
+      id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, ad_account_id VARCHAR(100) NOT NULL,
+      campaign_id VARCHAR(100) NOT NULL, spend_threshold NUMERIC(12,2) NOT NULL, enabled BOOLEAN NOT NULL DEFAULT FALSE,
+      created_by VARCHAR(100), created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+      INDEX idx_campaign_rules_tenant (tenant_id,enabled)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+    await db.query(`CREATE TABLE IF NOT EXISTS campaign_automation_executions (
+      id VARCHAR(64) PRIMARY KEY, rule_id VARCHAR(64) NOT NULL, tenant_id VARCHAR(50) NOT NULL,
+      idempotency_key VARCHAR(200) NOT NULL UNIQUE, status VARCHAR(24) NOT NULL, metrics_json LONGTEXT,
+      message TEXT, executed_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), INDEX idx_campaign_rule_exec_tenant (tenant_id,executed_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
+  } else {
+    await db.query(`CREATE TABLE IF NOT EXISTS campaign_automation_rules (
+      id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+      ad_account_id VARCHAR(100) NOT NULL, campaign_id VARCHAR(100) NOT NULL, spend_threshold NUMERIC(12,2) NOT NULL,
+      enabled BOOLEAN NOT NULL DEFAULT FALSE, created_by VARCHAR(100), created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    )`);
+    await db.query('CREATE INDEX IF NOT EXISTS idx_campaign_rules_tenant ON campaign_automation_rules (tenant_id,enabled)');
+    await db.query(`CREATE TABLE IF NOT EXISTS campaign_automation_executions (
+      id VARCHAR(64) PRIMARY KEY, rule_id VARCHAR(64) NOT NULL REFERENCES campaign_automation_rules(id) ON DELETE CASCADE,
+      tenant_id VARCHAR(50) NOT NULL, idempotency_key VARCHAR(200) NOT NULL UNIQUE, status VARCHAR(24) NOT NULL,
+      metrics_json TEXT, message TEXT, executed_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    )`);
+    await db.query('CREATE INDEX IF NOT EXISTS idx_campaign_rule_exec_tenant ON campaign_automation_executions (tenant_id,executed_at)');
+  }
 
   const invitationTables = isMySql ? [
     `CREATE TABLE IF NOT EXISTS team_invitations (
@@ -615,6 +757,21 @@ async function runMigration() {
     `CREATE INDEX IF NOT EXISTS idx_user_ad_account ON user_ad_account_access (user_id,ad_account_id)`,
   ];
   for (const sql of invitationTables) await db.query(sql);
+
+  const googleAccountAccessTable = isMySql
+    ? `CREATE TABLE IF NOT EXISTS user_google_account_access (
+        id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, user_id VARCHAR(100) NOT NULL, customer_id VARCHAR(10) NOT NULL,
+        can_read BOOLEAN NOT NULL DEFAULT TRUE, can_edit BOOLEAN NOT NULL DEFAULT FALSE, can_publish BOOLEAN NOT NULL DEFAULT FALSE,
+        created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
+        UNIQUE KEY uq_user_google_asset (tenant_id,user_id,customer_id), INDEX idx_user_google_account (user_id,customer_id)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`
+    : `CREATE TABLE IF NOT EXISTS user_google_account_access (
+        id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE, user_id VARCHAR(100) NOT NULL, customer_id VARCHAR(10) NOT NULL,
+        can_read BOOLEAN NOT NULL DEFAULT TRUE, can_edit BOOLEAN NOT NULL DEFAULT FALSE, can_publish BOOLEAN NOT NULL DEFAULT FALSE,
+        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, UNIQUE (tenant_id,user_id,customer_id)
+      )`;
+  await db.query(googleAccountAccessTable);
+  if (!isMySql) await db.query('CREATE INDEX IF NOT EXISTS idx_user_google_account ON user_google_account_access (user_id,customer_id)');
 
   // 7. Seed Default Tenants & Default Admin Users Idempotently
   // Demo identities are useful locally but must never be provisioned into a

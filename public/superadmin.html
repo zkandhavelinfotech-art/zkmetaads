@@ -6,6 +6,7 @@
   <meta name="robots" content="noindex" />
   <title>SaaS Super Admin | ZK MetaAds Engine</title>
   <link rel="stylesheet" href="/css/app-tailwind.css" />
+  <link rel="stylesheet" href="/css/rta-education-scenario.css" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -135,7 +136,7 @@
       <div class="rounded-xl border border-slate-800 p-3"><h3 class="text-sm font-bold text-white">Runtime error log</h3><div id="platform-runtime-errors" class="mt-2 max-h-48 overflow-auto space-y-2 text-xs text-slate-400">Loadingâ€¦</div></div>
       <div class="rounded-xl border border-slate-800 p-3 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-sm font-bold text-white">Customer support queue</h3><p class="text-[10px] text-slate-500">Tickets submitted from authenticated client workspaces.</p></div><select id="support-status-filter" class="rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-xs text-white"><option value="">All statuses</option><option>OPEN</option><option>IN_PROGRESS</option><option>WAITING_ON_CUSTOMER</option><option>RESOLVED</option><option>CLOSED</option></select></div><div id="platform-support-requests" class="overflow-x-auto text-xs text-slate-400">Loadingâ€¦</div><p id="platform-operations-feedback" class="hidden rounded-lg px-3 py-2 text-xs"></p></div>
       <div class="rounded-xl border border-slate-800 p-3"><h3 class="text-sm font-bold text-white">Persistent Meta alerts</h3><div id="platform-alerts" class="mt-2 max-h-48 overflow-auto space-y-2 text-xs text-slate-400">Loading…</div></div>
-      <p class="text-[10px] text-slate-500">Credential presence is separate from live connection verification. Google Ads remains unavailable until its API integration is implemented and authorized.</p>
+      <p class="text-[10px] text-slate-500">Google Ads has a separate Search campaign workflow. Publishing requires Google OAuth with Ads scope, a configured developer token, and a customer account verified live; broader campaign types and normalized reporting are still incomplete.</p>
     </section>
 
     <!-- Super Admin Client Impersonation & Pre-filled Demo Logins Hub -->
@@ -398,6 +399,7 @@
       <p id="ads-report-generated-at" class="text-[10px] text-slate-500"></p>
       <div class="rounded-xl border border-slate-800 bg-slate-950/40 p-4 space-y-3">
         <div><h3 class="text-sm font-bold text-white">Scheduled report generation</h3><p class="text-[10px] text-slate-500">Generate and retain the previous day, week, or monthâ€™s Meta report. Schedules use India Standard Time.</p></div>
+        <p class="mb-3 text-[11px] text-amber-200">Schedules generate an in-app report for download. Automatic email delivery is not configured yet.</p>
         <form id="ads-report-schedule-form" class="grid sm:grid-cols-2 xl:grid-cols-6 gap-2 items-end">
           <input id="ads-report-schedule-name" placeholder="Schedule name" class="bg-slate-950 border border-wa rounded-lg px-2.5 py-2 text-xs text-white">
           <select id="ads-report-schedule-client" class="bg-slate-950 border border-wa rounded-lg px-2.5 py-2 text-xs text-white"><option value="all">All clients</option></select>
@@ -408,7 +410,7 @@
         </form>
         <div id="ads-report-schedules" class="space-y-2 text-xs"></div>
       </div>
-      <p class="text-[10px] text-slate-500">Google Ads is not connected yet and is excluded from these totals. Facebook and Instagram are shown as Meta placement breakdowns. Campaign insights can be delayed or limited by Metaâ€™s permissions and account attribution settings.</p>
+      <p class="text-[10px] text-slate-500">This report is Meta only. Google Ads has a separate Search publishing workflow and stays outside these totals until normalized reporting is implemented. Facebook and Instagram are shown as Meta placement breakdowns. Campaign insights can be delayed or limited by Meta permissions and account attribution settings.</p>
     </section>
 
     <!-- Customer Orders & Subscription Billing -->
@@ -612,6 +614,24 @@
         <div>
           <label class="block font-semibold text-slate-300 mb-1">Academy / Business Name</label>
           <input id="new-cli-name" required placeholder="e.g. Smeram Naturals / Apex Tech Academy" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-300 mb-1">Client industry / project template</label>
+          <select id="new-cli-industry" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white">
+            <option value="">General business</option>
+            <option value="EDTECH_COACHING">Education / Online Learning — RTA funnel</option>
+            <option value="D2C_ECOMMERCE">D2C E-Commerce &amp; Retail</option>
+            <option value="REAL_ESTATE">Real Estate &amp; Property</option>
+            <option value="HEALTHCARE_WELLNESS">Healthcare &amp; Wellness</option>
+            <option value="HOMECARE_AGENCY">Home Care &amp; Home Nursing</option>
+            <option value="B2B_SAAS_AGENCY">B2B SaaS &amp; Agency</option>
+          </select>
+        </div>
+        <div id="new-cli-rta-scenario" class="hidden rounded-xl border border-blue-500/30 bg-gradient-to-r from-blue-950 to-indigo-950 p-3">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-blue-300">RTA project scenario template</div>
+          <div class="mt-1 text-sm font-bold text-white">Online Career Development Platform</div>
+          <p class="mt-1 text-[10px] text-slate-300">Seeds separate Freshers / Students and Experienced Professionals / Job Seekers campaigns, with the Meta-to-WhatsApp webinar and course-enrollment funnel.</p>
+          <div class="mt-2 flex gap-1 overflow-x-auto pb-1"><span class="shrink-0 rounded-md border border-white/10 bg-white/5 px-1.5 py-1 text-[9px] text-slate-200">1. Meta Ads</span><span class="shrink-0 rounded-md border border-white/10 bg-white/5 px-1.5 py-1 text-[9px] text-slate-200">2. Lead</span><span class="shrink-0 rounded-md border border-white/10 bg-white/5 px-1.5 py-1 text-[9px] text-slate-200">3. WhatsApp</span><span class="shrink-0 rounded-md border border-white/10 bg-white/5 px-1.5 py-1 text-[9px] text-slate-200">4. Automation</span><span class="shrink-0 rounded-md border border-white/10 bg-white/5 px-1.5 py-1 text-[9px] text-slate-200">5. Qualification</span><span class="shrink-0 rounded-md border border-white/10 bg-white/5 px-1.5 py-1 text-[9px] text-slate-200">6. Webinar</span><span class="shrink-0 rounded-md border border-white/10 bg-white/5 px-1.5 py-1 text-[9px] text-slate-200">7. Reminders</span><span class="shrink-0 rounded-md border border-white/10 bg-white/5 px-1.5 py-1 text-[9px] text-slate-200">8. Attendance</span><span class="shrink-0 rounded-md border border-white/10 bg-white/5 px-1.5 py-1 text-[9px] text-slate-200">9. Nurture</span><span class="shrink-0 rounded-md border border-white/10 bg-white/5 px-1.5 py-1 text-[9px] text-slate-200">10. Counselling</span><span class="shrink-0 rounded-md border border-white/10 bg-white/5 px-1.5 py-1 text-[9px] text-slate-200">11. Enrollment</span></div>
         </div>
         <div>
           <label class="block font-semibold text-slate-300 mb-1">Client Solution Tier / Architecture</label>

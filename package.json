@@ -6,6 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
+    "test": "node --test test/security-boundaries.test.js",
+    "accept:ads": "node scripts/accept-live-ads.js",
     "db:setup": "node init-db.js",
     "db:reset": "node init-db.js --reset",
     "db:migrate": "node migrations/migrate.js",

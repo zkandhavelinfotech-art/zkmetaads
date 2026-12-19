@@ -888,6 +888,7 @@ document.getElementById('form-new-client')?.addEventListener('submit', async (e)
   e.preventDefault();
   const payload = {
     name: document.getElementById('new-cli-name').value.trim(),
+    industry: document.getElementById('new-cli-industry')?.value || '',
     clientType: document.getElementById('new-cli-type')?.value || 'META_ADS_WHATSAPP',
     facebookPage: document.getElementById('new-cli-fb-page')?.value.trim() || '',
     instagramHandle: document.getElementById('new-cli-ig-handle')?.value.trim() || '',
@@ -909,10 +910,18 @@ document.getElementById('form-new-client')?.addEventListener('submit', async (e)
     await fetchApi('/api/superadmin/clients', { method: 'POST', body: JSON.stringify(payload) });
     document.getElementById('modal-client').classList.add('hidden');
     document.getElementById('form-new-client').reset();
+    document.getElementById('new-cli-industry')?.dispatchEvent(new Event('change'));
     await loadOverview();
   } catch (err) {
     alert('Failed to provision client: ' + err.message);
   }
+});
+
+document.getElementById('new-cli-industry')?.addEventListener('change', (event) => {
+  const isEducation = event.target.value === 'EDTECH_COACHING';
+  document.getElementById('new-cli-rta-scenario')?.classList.toggle('hidden', !isEducation);
+  const clientType = document.getElementById('new-cli-type');
+  if (isEducation && clientType) clientType.value = 'META_ADS_WHATSAPP';
 });
 
 document.getElementById('btn-add-order')?.addEventListener('click', () => {

@@ -926,13 +926,13 @@
         <div>
           <div class="inline-flex items-center gap-2 text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700">
             <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-            LIVE DYNAMIC TELEMETRY &bull; REAL-TIME POLLING (10s)
+            CONNECTION CHECKS &bull; CAMPAIGN METRICS NOT VERIFIED
           </div>
           <h2 class="text-xl font-black text-white mt-1 flex items-center gap-2">
             <i class="fa-solid fa-server text-emerald-400"></i>
-            Live Platform Connection Status &amp; Integration Health
+            Platform Connection Status &amp; Integration Checks
           </h2>
-          <p class="text-xs text-slate-400">Automated diagnostic health poller connecting directly to Meta Marketing API, CAPI, WABA Cloud, and Database</p>
+          <p class="text-xs text-slate-400">Shows configured credentials separately from verified connections. Campaign and conversion metrics are not shown here.</p>
         </div>
         <div class="flex items-center gap-2">
           <button type="button" onclick="refreshDynamicHealth()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition font-medium">
@@ -945,20 +945,20 @@
       <!-- Live Health 6-Card Grid -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
         
-        <!-- 1. Meta Marketing API v21.0 -->
+        <!-- 1. Meta Marketing API -->
         <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-3">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2 font-bold text-white">
               <i class="fa-brands fa-meta text-sky-400 text-sm"></i>
-              <span>Meta Marketing API v21.0</span>
+              <span>Meta Marketing API</span>
             </div>
-            <span id="stat-meta-status" class="bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded text-[10px] font-bold font-mono">ACTIVE (LIVE)</span>
+            <span id="stat-meta-status" class="bg-slate-900 text-slate-300 border border-slate-700 px-2 py-0.5 rounded text-[10px] font-bold font-mono">Not connected</span>
           </div>
           <div class="space-y-1.5 font-mono text-[11px] text-slate-300">
-            <div class="flex justify-between"><span class="text-slate-400">System User Token:</span> <span id="stat-meta-token" class="text-emerald-400 font-bold">Valid (58 Days)</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">API Scopes:</span> <span class="text-slate-200">ads_management, leads</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">Rate Limit Usage:</span> <span id="stat-meta-ratelimit" class="text-sky-300 font-bold">14% (Safe)</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">Ad Account ID:</span> <span class="text-slate-400">act_109283746592019</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Credentials:</span> <span id="stat-meta-token" class="text-slate-300 font-bold">Not configured</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">API version:</span> <span id="stat-meta-version" class="text-slate-300">—</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Authorized ad accounts:</span> <span id="stat-meta-accounts" class="text-slate-300">—</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Rate limit:</span> <span id="stat-meta-ratelimit" class="text-slate-300">Not available</span></div>
           </div>
         </div>
 
@@ -969,13 +969,13 @@
               <i class="fa-solid fa-cloud-arrow-up text-purple-400 text-sm"></i>
               <span>Server-Side CAPI Engine</span>
             </div>
-            <span id="stat-capi-status" class="bg-purple-950 text-purple-300 border border-purple-800 px-2 py-0.5 rounded text-[10px] font-bold font-mono">CONNECTED</span>
+            <span id="stat-capi-status" class="bg-slate-900 text-slate-300 border border-slate-700 px-2 py-0.5 rounded text-[10px] font-bold font-mono">Not checked</span>
           </div>
           <div class="space-y-1.5 font-mono text-[11px] text-slate-300">
-            <div class="flex justify-between"><span class="text-slate-400">Event Latency:</span> <span id="stat-capi-latency" class="text-emerald-400 font-bold">42 ms</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">Dedup Match Rate:</span> <span id="stat-capi-match" class="text-purple-300 font-bold">96.4%</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">Last Conversion Event:</span> <span class="text-slate-200 font-semibold">LeadQualified</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">Hub Server:</span> <span class="text-slate-400">ap-south-1 (Mumbai)</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Event latency:</span> <span id="stat-capi-latency" class="text-slate-300">—</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Dedup match rate:</span> <span id="stat-capi-match" class="text-slate-300">—</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Recent events:</span> <span class="text-slate-300">Not queried</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Verification:</span> <span class="text-slate-300">Credentials only</span></div>
           </div>
         </div>
 
@@ -986,13 +986,13 @@
               <i class="fa-brands fa-whatsapp text-emerald-400 text-sm"></i>
               <span>WABA Quality &amp; Tier</span>
             </div>
-            <span id="stat-waba-quality" class="bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded text-[10px] font-bold font-mono">TIER_100K &bull; GREEN</span>
+            <span id="stat-waba-quality" class="bg-slate-900 text-slate-300 border border-slate-700 px-2 py-0.5 rounded text-[10px] font-bold font-mono">Not checked</span>
           </div>
           <div class="space-y-1.5 font-mono text-[11px] text-slate-300">
-            <div class="flex justify-between"><span class="text-slate-400">24h Messaging Limit:</span> <span class="text-emerald-300 font-bold">100,000 / day</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">Phone Quality:</span> <span class="text-emerald-400 font-bold"><i class="fa-solid fa-circle text-[8px]"></i> High (GREEN)</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">Display Phone:</span> <span class="text-slate-200">+91 77957 83535</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">Daily Quota Utilized:</span> <span class="text-sky-300 font-bold">4.8%</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">24h Messaging Limit:</span> <span class="text-slate-300">Not queried</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Phone Quality:</span> <span class="text-slate-300">Not queried</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Display Phone:</span> <span class="text-slate-300">Not queried</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Daily Quota Utilized:</span> <span class="text-slate-300">Not queried</span></div>
           </div>
         </div>
 
@@ -1007,9 +1007,9 @@
           </div>
           <div class="space-y-1.5 font-mono text-[11px] text-slate-300">
             <div class="flex justify-between"><span class="text-slate-400">Query Ping:</span> <span id="stat-db-ping" class="text-emerald-400 font-bold">1.2 ms</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">Active Pool:</span> <span class="text-slate-200">2 active / 8 idle (Total 10)</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">Isolated Workspaces:</span> <span class="text-purple-300 font-bold">rta, smeram, talenthire</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">Client Isolation:</span> <span class="text-slate-400">Tenant-ID Scoped</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Connection pool:</span> <span class="text-slate-300">Not exposed</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Workspace count:</span> <span class="text-slate-300">Not queried</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">CRM storage:</span> <span class="text-slate-400">Tenant-scoped records</span></div>
           </div>
         </div>
 
@@ -1020,13 +1020,13 @@
               <i class="fa-solid fa-users-gear text-teal-400 text-sm"></i>
               <span>ZKLeadsFlow CRM Engine</span>
             </div>
-            <span class="bg-teal-950 text-teal-300 border border-teal-800 px-2 py-0.5 rounded text-[10px] font-bold font-mono">SYNCHRONIZED</span>
+            <span class="bg-slate-900 text-slate-300 border border-slate-700 px-2 py-0.5 rounded text-[10px] font-bold font-mono">DATABASE STORAGE</span>
           </div>
           <div class="space-y-1.5 font-mono text-[11px] text-slate-300">
-            <div class="flex justify-between"><span class="text-slate-400">Lead Scoring Engine:</span> <span class="text-emerald-400 font-bold">100-Pt AI Active</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">Sales Rep Routing:</span> <span class="text-teal-300 font-bold">Round-Robin &amp; Territory</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">Active Reps:</span> <span class="text-slate-200">4 Online</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">Unassigned Queue:</span> <span class="text-slate-400">0 leads</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Lead scoring:</span> <span class="text-slate-300">Deterministic rules</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Sales rep routing:</span> <span class="text-slate-300">Unassigned until team setup</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Active Reps:</span> <span class="text-slate-300">Not queried</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Unassigned Queue:</span> <span class="text-slate-300">Not queried</span></div>
           </div>
         </div>
 
@@ -1042,18 +1042,18 @@
           <div class="grid grid-cols-2 gap-2 text-center pt-1 font-mono">
             <div class="bg-slate-900/80 p-2 rounded-lg border border-slate-800">
               <div class="text-[10px] text-slate-400">Raw CPL (Total)</div>
-              <div id="stat-cpl" class="text-base font-black text-slate-200 mt-0.5">â‚¹64.20</div>
-              <div class="text-[9px] text-slate-500">591 inquiries</div>
+              <div id="stat-cpl" class="text-base font-black text-slate-200 mt-0.5">—</div>
+              <div class="text-[9px] text-slate-500">No verified campaign attribution</div>
             </div>
             <div class="bg-emerald-950/60 p-2 rounded-lg border border-emerald-800/80">
               <div class="text-[10px] text-emerald-300 font-bold">CPQL (Qualified)</div>
-              <div id="stat-cpql" class="text-base font-black text-emerald-400 mt-0.5">â‚¹148.50</div>
-              <div class="text-[9px] text-emerald-400">Score &ge; 60 pts</div>
+              <div id="stat-cpql" class="text-base font-black text-emerald-400 mt-0.5">—</div>
+              <div class="text-[9px] text-emerald-400">No verified qualification attribution</div>
             </div>
           </div>
           <div class="flex justify-between text-[11px] font-mono text-slate-400 pt-1 border-t border-slate-800/60">
             <span>Qualification Ratio:</span>
-            <span id="stat-qual-ratio" class="text-emerald-400 font-bold">42.0% (248 / 591)</span>
+            <span id="stat-qual-ratio" class="text-slate-300 font-bold">—</span>
           </div>
         </div>
 
@@ -1067,13 +1067,13 @@
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
         <div>
           <div class="inline-flex items-center gap-2 text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-rose-950 text-rose-300 border border-rose-800">
-            <i class="fa-solid fa-bug"></i> REAL-TIME TELEMETRY STREAM
+            <i class="fa-solid fa-bug"></i> VOLATILE PROCESS LOG BUFFER
           </div>
           <h2 class="text-xl font-black text-white mt-1 flex items-center gap-2">
             <i class="fa-solid fa-terminal text-slate-400"></i>
-            Live Diagnostic, Audit &amp; Error Logs Console
+            Diagnostic Log Buffer
           </h2>
-          <p class="text-xs text-slate-400">Real-time log buffer capturing Meta Graph API rate limits, CAPI webhook events, WABA delivery callbacks, and lead scoring actions</p>
+          <p class="text-xs text-slate-400">Process-local diagnostic entries only. These logs are volatile and are not a durable audit trail.</p>
         </div>
 
         <div class="flex items-center gap-2 flex-wrap">
@@ -1097,7 +1097,7 @@
       <!-- Logs Console Window -->
       <div class="bg-black/80 rounded-xl border border-slate-800 p-4 font-mono text-xs overflow-y-auto max-h-72 custom-scrollbar space-y-2" id="logs-container">
         <!-- Injected dynamically via fetchLiveLogs() -->
-        <div class="text-slate-500 text-center py-4">Streaming live log telemetry from /api/system/error-logsâ€¦</div>
+        <div class="text-slate-500 text-center py-4">No diagnostic events recorded.</div>
       </div>
     </div>
 
@@ -1932,25 +1932,33 @@
         // Update Meta API
         if (d.metaMarketingApi) {
           const el = document.getElementById('stat-meta-status');
-          if (el) el.textContent = `ACTIVE (${d.metaMarketingApi.mode})`;
+          if (el) el.textContent = d.metaMarketingApi.liveConnectionVerified
+            ? 'LIVE API VERIFIED'
+            : (d.metaMarketingApi.credentialsConfigured ? 'CREDENTIALS CONFIGURED' : 'NOT CONNECTED');
           const tok = document.getElementById('stat-meta-token');
-          if (tok) tok.textContent = `Valid (${d.metaMarketingApi.tokenExpiresInDays} Days)`;
+          if (tok) tok.textContent = d.metaMarketingApi.credentialsConfigured ? 'Configured; token validity not checked' : 'Not configured';
+          const version = document.getElementById('stat-meta-version');
+          if (version) version.textContent = d.metaMarketingApi.apiVersion || 'Not set';
+          const accounts = document.getElementById('stat-meta-accounts');
+          if (accounts) accounts.textContent = d.metaMarketingApi.liveConnectionVerified ? String(d.metaMarketingApi.authorizedAdAccountCount) : 'Not verified';
           const rl = document.getElementById('stat-meta-ratelimit');
-          if (rl) rl.textContent = `${d.metaMarketingApi.rateLimitUsagePct}% (Safe)`;
+          if (rl) rl.textContent = 'Not queried';
         }
 
         // Update CAPI
         if (d.metaConversionsApi) {
           const lat = document.getElementById('stat-capi-latency');
-          if (lat) lat.textContent = `${d.metaConversionsApi.eventLatencyMs} ms`;
+          if (lat) lat.textContent = '—';
           const match = document.getElementById('stat-capi-match');
-          if (match) match.textContent = `${d.metaConversionsApi.dedupMatchRatePct}%`;
+          if (match) match.textContent = '—';
+          const status = document.getElementById('stat-capi-status');
+          if (status) status.textContent = d.metaConversionsApi.status || 'Not checked';
         }
 
         // Update WABA
         if (d.whatsappWaba) {
           const wq = document.getElementById('stat-waba-quality');
-          if (wq) wq.textContent = `${d.whatsappWaba.messagingTier} &bull; ${d.whatsappWaba.qualityRating}`;
+          if (wq) wq.textContent = d.whatsappWaba.status || 'Not checked';
         }
 
         // Update DB
@@ -1958,17 +1966,17 @@
           const dbst = document.getElementById('stat-db-status');
           if (dbst) dbst.textContent = d.database.status;
           const dbp = document.getElementById('stat-db-ping');
-          if (dbp) dbp.textContent = `${d.database.pingLatencyMs} ms`;
+          if (dbp) dbp.textContent = d.database.pingLatencyMs >= 0 ? `${d.database.pingLatencyMs} ms` : 'Unavailable';
         }
 
         // Update Lead Economics
-        if (d.leadEconomics) {
+        if (d.leadEconomics?.available) {
           const cpl = document.getElementById('stat-cpl');
           if (cpl) cpl.textContent = d.leadEconomics.costPerLeadInr;
           const cpql = document.getElementById('stat-cpql');
           if (cpql) cpql.textContent = d.leadEconomics.costPerQualifiedLeadInr;
           const qr = document.getElementById('stat-qual-ratio');
-          if (qr) qr.textContent = `${d.leadEconomics.qualificationRatePct} (${d.leadEconomics.qualifiedLeads} / ${d.leadEconomics.totalLeadsCaptured})`;
+          if (qr) qr.textContent = d.leadEconomics.available ? `${d.leadEconomics.qualificationRatePct}` : 'Unavailable';
         }
 
         const pollTime = document.getElementById('health-last-polled');
@@ -1994,7 +2002,7 @@
 
         const filtered = logs.filter(l => currentLogFilter === 'ALL' || l.level === currentLogFilter);
         if (!filtered.length) {
-          container.innerHTML = '<div class="text-slate-500 text-center py-4">No log events recorded matching filter.</div>';
+          container.innerHTML = '<div class="text-slate-500 text-center py-4">No process-local diagnostic events recorded matching filter. Durable audit logging is not configured.</div>';
           return;
         }
 

@@ -7,6 +7,7 @@
   <meta name="robots" content="noindex" />
   <title>Meta Ads Campaign &amp; Marketing Suite</title>
   <link rel="stylesheet" href="/css/app-tailwind.css" />
+  <link rel="stylesheet" href="/css/rta-education-scenario.css" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -215,6 +216,19 @@
               <span class="truncate">Overview</span>
             </div>
           </button>
+          <button data-tab="agency-clients" id="nav-tab-agency-clients" class="sidebar-nav-item hidden" title="Create and open your agency client workspaces">
+            <div class="flex items-center gap-2.5 truncate">
+              <i class="fa-solid fa-briefcase w-4 text-center text-sky-400"></i>
+              <span class="truncate">Client Workspaces</span>
+            </div>
+            <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-slate-500"></i>
+          </button>
+          <button data-tab="project-scope" id="nav-tab-project-scope" class="sidebar-nav-item" title="Client-specific project scope and assets">
+            <div class="flex items-center gap-2.5 truncate">
+              <i class="fa-solid fa-clipboard-list w-4 text-center text-sky-400"></i>
+              <span class="truncate">Project Scope</span>
+            </div>
+          </button>
           <button data-tab="golive" id="nav-tab-golive" class="sidebar-nav-item text-amber-300"
             title="Pre-flight compliance check before activating ad spend">
             <div class="flex items-center gap-2.5 truncate">
@@ -230,12 +244,12 @@
 
       <!-- 2. META MARKETING SUITE -->
       <div id="sidebar-group-meta">
-        <div class="sidebar-group-title">Meta Marketing Suite</div>
+        <div class="sidebar-group-title">Advertising</div>
         <div class="space-y-0.5">
-          <button data-tab="meta-login" id="nav-tab-meta-login" class="sidebar-nav-item" title="Meta Account Profile, Gmail Linkage & Ad Account Authentication">
+          <button data-tab="meta-login" id="nav-tab-meta-login" class="sidebar-nav-item" title="Connect and assign Meta and Google Ads accounts">
             <div class="flex items-center gap-2.5 truncate">
               <i class="fa-brands fa-facebook w-4 text-center text-[#1877F2]"></i>
-              <span class="truncate font-semibold text-white">Meta Account Profile</span>
+              <span class="truncate font-semibold text-white">Connections &amp; Accounts</span>
             </div>
             <span id="sidebar-meta-auth-badge"
               class="text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-800 font-mono font-bold">AUTH</span>
@@ -439,7 +453,7 @@
               <span class="truncate">Copy &amp; Schedule Editor</span>
             </div>
           </button>
-          <button data-tab="tools" class="sidebar-nav-item" title="Simulators, diagnostics & database downloads">
+          <button data-tab="tools" id="nav-tab-tools" class="sidebar-nav-item" title="Simulators, diagnostics & database downloads">
             <div class="flex items-center gap-2.5 truncate">
               <i class="fa-solid fa-sliders w-4 text-center text-slate-400"></i>
               <span class="truncate">Simulators &amp; Tools</span>
@@ -461,7 +475,7 @@
             <span
               class="text-[9px] bg-purple-950 text-purple-300 px-1.5 py-0.2 rounded border border-purple-800 font-mono">v1.0.0</span>
           </button>
-          <button data-tab="roadmap" class="sidebar-nav-item text-sky-300 font-semibold"
+          <button data-tab="roadmap" id="nav-tab-roadmap" class="sidebar-nav-item text-sky-300 font-semibold"
             title="Project Gap Analysis & Engineering Roadmap Matrix">
             <div class="flex items-center gap-2.5 truncate">
               <i class="fa-solid fa-list-check w-4 text-center text-sky-400"></i>
@@ -674,6 +688,22 @@
 
       <!-- Overview -->
       <section data-panel="overview" class="space-y-6">
+        <section id="zkads-setup-checklist" class="rounded-2xl border border-sky-800/50 bg-gradient-to-br from-slate-900 via-slate-950 to-indigo-950/60 p-4 sm:p-5 shadow-xl" aria-labelledby="zkads-setup-title">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div><div class="text-[10px] font-bold uppercase tracking-[.18em] text-sky-300">ZKAds setup</div><h2 id="zkads-setup-title" class="mt-1 text-lg font-black text-white">From client workspace to campaign results</h2><p class="mt-1 max-w-3xl text-xs text-slate-400">Complete the steps in order. Meta connection status reflects a live permission and asset check; a saved credential alone is not proof of access.</p></div>
+            <button type="button" data-setup-go="agency-clients" id="setup-manage-clients" class="hidden rounded-lg border border-sky-700 bg-sky-950/50 px-3 py-2 text-xs font-bold text-sky-200 hover:bg-sky-900">Manage agency clients</button>
+          </div>
+          <div class="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            <article class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">01 · Workspace</span><span data-setup-status="workspace" class="text-[9px] text-emerald-300">READY</span></div><p class="mt-1 text-xs font-bold text-white">Choose the client</p><button type="button" data-setup-go="agency-clients" class="mt-2 text-[10px] text-sky-300 hover:text-white">Existing or new client →</button></article>
+            <article class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">02 · Connection</span><span data-setup-status="meta" class="text-[9px] text-amber-300">CHECKING</span></div><p class="mt-1 text-xs font-bold text-white">Verify Meta access</p><button type="button" data-setup-go="meta-login" class="mt-2 text-[10px] text-sky-300 hover:text-white">Connect account assets →</button></article>
+            <article class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">03 · Plan</span><span class="text-[9px] text-slate-500">NEXT</span></div><p class="mt-1 text-xs font-bold text-white">Select a campaign template</p><button type="button" data-setup-go="ads" class="mt-2 text-[10px] text-sky-300 hover:text-white">Browse campaign setup →</button></article>
+            <article class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">04 · Campaign</span><span class="text-[9px] text-slate-500">PAUSE FIRST</span></div><p class="mt-1 text-xs font-bold text-white">Review and create paused</p><button type="button" data-setup-go="ads" class="mt-2 text-[10px] text-sky-300 hover:text-white">Open Meta campaigns →</button></article>
+            <article class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">05 · Follow-up</span><span class="text-[9px] text-slate-500">TEMPLATE</span></div><p class="mt-1 text-xs font-bold text-white">Build a client journey</p><button type="button" data-setup-go="workflow-builder" class="mt-2 text-[10px] text-sky-300 hover:text-white">Open visual workflow →</button></article>
+            <article class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">06 · Outcomes</span><span data-setup-status="outcomes" class="text-[9px] text-slate-500">LIVE DATA ONLY</span></div><p class="mt-1 text-xs font-bold text-white">Review recorded results</p><button type="button" data-setup-go="ads" class="mt-2 text-[10px] text-sky-300 hover:text-white">Open campaign analytics →</button></article>
+            <article class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">07 · Reports</span><span class="text-[9px] text-slate-500">CLIENT SAFE</span></div><p class="mt-1 text-xs font-bold text-white">Share a client report</p><a id="setup-client-report-link" href="/client/ads" class="mt-2 inline-block text-[10px] text-sky-300 hover:text-white">Open client report view →</a><button id="setup-agency-report-link" type="button" data-setup-go="agency-clients" class="hidden mt-2 text-[10px] text-sky-300 hover:text-white">Choose a client workspace first →</button></article>
+          </div>
+          <p id="zkads-setup-live-note" class="mt-3 text-[10px] text-slate-500" aria-live="polite">Checking live connection status… Demo journey templates are planning aids; they are not live campaign results.</p>
+        </section>
         <!-- RTA Omnichannel Funnel & WhatsApp Suite (Hidden for Smeram Meta-only workspace) -->
         <div id="overview-rta-funnel" class="space-y-6">
           <div id="kpis" class="grid grid-cols-2 md:grid-cols-6 gap-3"></div>
@@ -1159,6 +1189,25 @@
         </div>
       </section>
 
+      <section data-panel="agency-clients" class="hidden space-y-5">
+        <div class="rounded-2xl border border-sky-800/50 bg-gradient-to-r from-slate-900 to-indigo-950/70 p-5">
+          <div class="flex flex-wrap items-start justify-between gap-3"><div><p class="text-[10px] font-bold uppercase tracking-[.18em] text-sky-300">Agency workspaces</p><h1 class="mt-1 text-xl font-black text-white">Existing client or new client</h1><p class="mt-1 max-w-2xl text-xs text-slate-400">Each client gets a separate workspace, campaign context, journey, and report view. Connect or authorize the client’s advertising assets inside that client workspace.</p></div><div class="flex items-center gap-2"><button id="agency-return-button" type="button" class="hidden rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-[10px] text-slate-200 hover:bg-slate-800">← Return to agency</button><span id="agency-client-count" class="rounded-full border border-slate-700 bg-slate-950 px-3 py-1 text-xs text-slate-300">Loading…</span></div></div>
+        </div>
+        <div class="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(300px,.8fr)]">
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4"><div class="flex items-center justify-between gap-2"><div><h2 class="text-sm font-bold text-white">Your client workspaces</h2><p class="mt-1 text-[10px] text-slate-400">Open a client to manage its campaigns and reporting.</p></div><button type="button" id="agency-clients-refresh" class="rounded-lg border border-slate-700 px-3 py-2 text-[10px] text-slate-200 hover:bg-slate-800">Refresh</button></div><div id="agency-client-list" class="mt-3 grid gap-2 sm:grid-cols-2"><p class="text-xs text-slate-500">Loading your agency clients…</p></div></div>
+          <form id="agency-client-create-form" class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4"><h2 class="text-sm font-bold text-white">Create a client workspace</h2><p class="mt-1 text-[10px] text-slate-400">Start with a client profile and industry. Connect Meta after entering that workspace.</p><div class="mt-3 space-y-2"><label class="block text-[10px] text-slate-300">Client / brand name<input id="agency-client-name" required maxlength="120" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white" placeholder="e.g. Muruga HomeCare"></label><label class="block text-[10px] text-slate-300">Industry<select id="agency-client-industry" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"><option value="D2C_ECOMMERCE">Ecommerce</option><option value="EDTECH_COACHING">Education / Online learning</option><option value="HOMECARE_AGENCY">Homecare agency</option><option value="REAL_ESTATE">Real estate</option><option value="TOURISM_TRAVEL">Tourism / travel</option><option value="HEALTHCARE_WELLNESS">Healthcare / wellness</option><option value="B2B_SAAS_AGENCY">B2B / SaaS</option></select></label><label class="block text-[10px] text-slate-300">Client contact name<input id="agency-client-contact" maxlength="100" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white" placeholder="Optional"></label><label class="block text-[10px] text-slate-300">Contact email<input id="agency-client-email" type="email" maxlength="254" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white" placeholder="Optional"></label><label class="block text-[10px] text-slate-300">Phone<input id="agency-client-phone" type="tel" maxlength="40" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white" placeholder="Optional"></label><button id="agency-client-create-button" class="w-full rounded-lg bg-sky-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-sky-500">Create workspace</button><p id="agency-client-feedback" class="hidden text-[10px]" aria-live="polite"></p></div></form>
+        </div>
+      </section>
+
+      <!-- Client-specific scope lives in its own section; workspace Overview remains unchanged. -->
+      <section data-panel="project-scope" class="hidden space-y-5">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div><div class="text-[10px] font-bold uppercase tracking-[0.18em] text-sky-300">Client workspace</div><h1 class="mt-1 text-2xl font-black text-white">Project Scope</h1><p class="mt-1 text-sm text-slate-400">Client-specific goals, workflows and attached project images.</p></div>
+          <span id="project-scope-client" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-300"></span>
+        </div>
+        <div id="workspace-project-scope" class="space-y-4"></div>
+      </section>
+
       <!-- Go live -->
       <section data-panel="golive" class="space-y-4 hidden">
         <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4">
@@ -1211,17 +1260,18 @@
             </div>
             <div>
               <div class="flex items-center gap-2.5 flex-wrap">
-                <h1 class="font-extrabold text-white text-base sm:text-lg">Meta Account Profile &amp; Ad Account Authentication</h1>
+                <h1 class="font-extrabold text-white text-base sm:text-lg">Advertising connections &amp; accounts</h1>
                 <span id="meta-panel-auth-badge" class="text-[10px] bg-amber-950 text-amber-300 px-3 py-0.5 rounded-full border border-amber-800 font-mono font-bold flex items-center gap-1.5">
                   <span class="w-2 h-2 rounded-full bg-amber-400"></span> NOT CONNECTED
                 </span>
                 <span class="text-[10px] bg-blue-950 text-sky-300 px-2.5 py-0.5 rounded-full border border-blue-800 font-mono">
-                  Graph API v23.0
+                  Meta OAuth
                 </span>
               </div>
               <p class="text-xs text-slate-300 mt-1">
-                Unified Meta for Business authentication, Google Workspace / Gmail linkage, Facebook Ad Account verification, and Page permissions.
+                Connect Meta and Google Ads independently, verify authorized ad accounts, then assign them to the right client workspace.
               </p>
+              <p class="mt-2 max-w-3xl rounded-lg border border-slate-700 bg-slate-950/70 px-3 py-2 text-[10px] text-slate-300">Google sign-in only authenticates your ZKAds user. Google Ads access is optional and requires a separate authorization below. Meta OAuth is also separate.</p>
             </div>
           </div>
           <div class="flex items-center gap-2.5 flex-wrap">
@@ -1249,7 +1299,7 @@
                 </div>
                 <div>
                   <h3 class="font-bold text-white text-xs sm:text-sm">Connect via Google / Gmail Account</h3>
-                  <div class="text-[11px] text-slate-400">Authenticate Meta Business Account via Google Workspace</div>
+                  <div class="text-[11px] text-slate-400">Legacy Google account link; this does not authorize Google Ads.</div>
                 </div>
               </div>
               <span id="meta-profile-gmail-status" class="text-[9px] bg-amber-950 text-amber-300 px-2 py-0.5 rounded font-mono font-bold border border-amber-800 flex items-center gap-1">
@@ -1794,7 +1844,7 @@
             <div id="meta-ads-readiness" class="space-y-2" aria-live="polite"><p class="text-xs text-slate-400">Loading live setup statusâ€¦</p></div>
             <div class="border-t border-slate-800 pt-3 flex flex-wrap gap-2">
               <button type="button" onclick="openMetaAuthConnectModal()" class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold"><i class="fa-brands fa-meta mr-1"></i>Connect Meta</button>
-              <button type="button" onclick="if(typeof showTab==='function') showTab('meta-login')" class="px-3 py-2 rounded-lg bg-indigo-600/80 hover:bg-indigo-500 text-white text-xs font-semibold"><i class="fa-solid fa-id-card mr-1"></i>Meta Account Profile</button>
+              <button type="button" onclick="if(typeof showTab==='function') showTab('meta-login')" class="px-3 py-2 rounded-lg bg-indigo-600/80 hover:bg-indigo-500 text-white text-xs font-semibold"><i class="fa-solid fa-id-card mr-1"></i>Connections &amp; Accounts</button>
               <button type="button" onclick="discoverDirectMetaAssets()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">Discover assets</button>
               <button type="button" onclick="selectDiscoveredMetaAssets()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">Save selection</button>
             </div>
@@ -1817,6 +1867,35 @@
             </div>
             <div id="meta-live-campaign-list" class="overflow-x-auto" aria-live="polite"><p class="text-xs text-slate-400 py-6 text-center">Connect Meta and select an authorized ad account to load live campaigns.</p></div>
           </div>
+        </section>
+
+        <section class="rounded-2xl border border-amber-800/60 bg-amber-950/15 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-sm font-bold text-white">Campaign activation approvals</h3><p class="mt-1 text-[11px] text-slate-400">A different workspace administrator must approve a campaign before it can be activated.</p></div><button type="button" onclick="loadCampaignApprovals()" class="rounded-lg bg-slate-800 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 hover:bg-slate-700"><i class="fa-solid fa-rotate mr-1"></i>Refresh queue</button></div>
+          <div id="campaign-approval-queue" class="space-y-2" aria-live="polite"><p class="text-xs text-slate-500">Loading workspace approval requests…</p></div>
+        </section>
+
+        <section id="google-ads-connection-card" class="rounded-2xl border border-sky-800/60 bg-slate-950/60 p-4 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3"><div><div class="flex items-center gap-2"><h3 class="text-sm font-bold text-white">Google Ads · Search</h3><span class="rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 text-[9px] font-bold text-slate-300">SEPARATE PLATFORM</span></div><p id="google-ads-state" class="mt-1 text-[11px] text-slate-400">Google credentials and customer access have not been checked.</p></div><div class="flex gap-2"><a href="/auth/google?mode=connect&amp;scope=google_ads" class="rounded-lg bg-blue-700 px-3 py-2 text-[11px] font-bold text-white hover:bg-blue-600"><i class="fa-brands fa-google mr-1"></i>Connect Google Ads</a><button type="button" onclick="refreshGoogleAdsWorkspace()" class="rounded-lg bg-slate-800 px-3 py-2 text-[11px] font-semibold text-sky-200 hover:bg-slate-700">Check</button></div></div>
+          <div id="google-ads-readiness" class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" aria-live="polite"></div>
+          <section class="rounded-xl border border-amber-800/50 bg-amber-950/10 p-3"><div class="flex items-center justify-between gap-2"><div><h4 class="text-xs font-bold text-white">Google campaign activation approvals</h4><p class="mt-1 text-[10px] text-slate-400">A different workspace administrator must approve activation of paused campaigns.</p></div><button type="button" onclick="loadGoogleCampaignApprovals()" class="rounded bg-slate-800 px-2 py-1 text-[10px] text-amber-200">Refresh</button></div><div id="google-campaign-approval-queue" class="mt-2 space-y-2" aria-live="polite"></div></section>
+          <div class="grid gap-3 md:grid-cols-[1fr_auto]">
+            <label class="text-[11px] text-slate-300">Authorized Google Ads customer<select id="google-ads-customer" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white" disabled><option value="">Discover accounts after OAuth</option></select></label>
+            <button id="google-ads-select-customer" type="button" onclick="selectGoogleAdsCustomer()" disabled class="self-end rounded-lg bg-sky-700 px-3 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">Verify &amp; select account</button>
+          </div>
+          <form id="google-search-campaign-form" onsubmit="publishGoogleSearchCampaign(event)" class="grid gap-3 rounded-xl border border-slate-800 bg-slate-900/50 p-3 md:grid-cols-2">
+            <div class="md:col-span-2"><h4 class="text-xs font-bold text-white">Create paused Search campaign</h4><p class="mt-1 text-[10px] text-slate-400">Live creation is available only after Google OAuth, developer token, and customer verification. New campaigns remain paused.</p></div>
+            <label class="text-[11px] text-slate-300">Campaign name<input id="gads-name" required maxlength="255" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"></label>
+            <label class="text-[11px] text-slate-300">Daily budget (<span id="gads-currency-label">account currency</span>)<input id="gads-budget" type="number" min="1" step="0.01" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"></label>
+            <label class="text-[11px] text-slate-300">Maximum CPC (<span class="gads-currency-label">account currency</span>)<input id="gads-max-cpc" type="number" min="0.01" step="0.01" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"></label>
+            <div class="text-[11px] text-slate-300">Locations<input id="gads-geo-search" type="search" autocomplete="off" placeholder="Search a city, region or country" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"><div id="gads-geo-suggestions" class="mt-1 max-h-40 space-y-1 overflow-auto" role="listbox" aria-label="Google Ads location suggestions"></div><div id="gads-geo-selected" class="mt-2 flex flex-wrap gap-1.5" aria-live="polite"></div><input id="gads-geos" type="hidden"><span class="mt-1 block text-[10px] text-slate-500">Choose locations from Google Ads’ current target list.</span></div>
+            <label class="text-[11px] text-slate-300">Search keywords<input id="gads-keywords" required placeholder="keyword one, keyword two" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"></label>
+            <label class="text-[11px] text-slate-300">HTTPS final URL<input id="gads-final-url" type="url" required placeholder="https://example.com/landing" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"></label>
+            <label class="text-[11px] text-slate-300">Responsive Search Ad headlines (3–15, comma separated)<textarea id="gads-headlines" required rows="2" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"></textarea></label>
+            <label class="text-[11px] text-slate-300">Descriptions (2–4, comma separated)<textarea id="gads-descriptions" required rows="2" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"></textarea></label>
+            <label class="text-[11px] text-slate-300">EU political advertising declaration<select id="gads-eu-political" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"><option value="">Select declaration</option><option value="DOES_NOT_CONTAIN_EU_POLITICAL_ADVERTISING">Does not contain EU political advertising</option><option value="CONTAINS_EU_POLITICAL_ADVERTISING">Contains EU political advertising</option></select></label>
+            <div class="flex items-end justify-end"><button id="gads-create-button" type="submit" disabled class="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">Create Search campaign paused</button></div>
+          </form>
+          <div><div class="mb-2 flex items-center justify-between gap-2"><h4 class="text-xs font-bold text-white">Google Ads campaigns</h4><button type="button" onclick="syncGoogleAdsCampaigns()" class="rounded bg-slate-800 px-2 py-1 text-[10px] text-sky-200">Sync from Google Ads</button></div><div id="google-ads-campaign-list" class="space-y-2"><p class="text-[11px] text-slate-500">Connect and verify Google Ads to load campaign records.</p></div></div>
         </section>
 
         <div id="meta-adset-editor" class="hidden fixed inset-0 z-[80] bg-black/75 backdrop-blur-sm flex items-center justify-center p-3">
@@ -6531,21 +6610,28 @@
           <i class="fa-solid fa-shield-halved"></i>
         </div>
         <div>
-          <h3 class="font-extrabold text-white text-base">Automated Stop-Loss &amp; Scale Rules Engine</h3>
-          <p class="text-xs text-slate-400">Autonomous media buying guardrails protecting spend and scaling winners</p>
+          <h3 class="font-extrabold text-white text-base">Campaign stop-loss automation</h3>
+          <p class="text-xs text-slate-400">Workspace-owned rules use live Meta insights and are disabled until you enable them.</p>
         </div>
       </div>
 
       <div class="space-y-3 text-xs">
         <div class="flex items-center justify-between p-3 bg-slate-950 border border-slate-800 rounded-xl">
           <div>
-            <div class="font-bold text-white text-xs">Autonomous Rule Guardrails Status</div>
-            <div class="text-[11px] text-slate-400">Evaluates CPA caps, zero-conversion limits, and ROAS scaling every 15 mins</div>
+            <div class="font-bold text-white text-xs">Live Meta stop-loss</div>
+            <div class="text-[11px] text-slate-400">Pauses a selected active campaign after its 7-day spend reaches your threshold with zero tracked conversions. Runs every 15 minutes.</div>
           </div>
           <button type="button" onclick="evaluateRulesLive()" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow transition flex items-center gap-1.5">
-            <i class="fa-solid fa-bolt"></i> Run Evaluation Now
+            <i class="fa-solid fa-bolt"></i> Check live rules
           </button>
         </div>
+
+        <form id="campaign-stoploss-form" class="grid gap-2 rounded-xl border border-slate-800 bg-slate-950 p-3 sm:grid-cols-2" onsubmit="createCampaignStopLossRule(event)">
+          <label class="text-[11px] text-slate-400">Meta ad account ID<input id="stoploss-account-id" required inputmode="numeric" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white" placeholder="act_123456789"></label>
+          <label class="text-[11px] text-slate-400">Meta campaign ID<input id="stoploss-campaign-id" required inputmode="numeric" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white" placeholder="123456789"></label>
+          <label class="text-[11px] text-slate-400">7-day spend threshold (account currency)<input id="stoploss-threshold" type="number" min="100" step="100" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white" placeholder="1000"></label>
+          <button class="mt-4 rounded-lg bg-sky-600 px-3 py-2 text-xs font-bold text-white hover:bg-sky-500" type="submit"><i class="fa-solid fa-plus mr-1"></i> Save paused rule</button>
+        </form>
 
         <!-- Rules List -->
         <div id="automated-rules-list" class="space-y-2 max-h-72 overflow-y-auto pr-1">

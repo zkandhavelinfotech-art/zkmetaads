@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -47,7 +47,7 @@
           <i class="fa-solid fa-lock"></i>
         </div>
         <h1 class="text-2xl font-extrabold text-white">Client Workspace Sign In</h1>
-        <p class="text-xs text-slate-400">Sign in with your username or email &amp; password, or continue with Google.</p>
+        <p class="text-xs text-slate-400">Sign in to your ZKAds account with email and password or Google. Advertising accounts are connected separately inside your workspace.</p>
       </div>
 
       <!-- Client Username / Email & Password Form (No OAuth2 blockers) -->
@@ -68,7 +68,7 @@
             </button>
           </div>
         </div>
-        <div id="login-err" class="text-xs text-rose-300 bg-rose-950/60 border border-rose-800/80 rounded-xl px-3 py-2 hidden"></div>
+        <div id="login-mfa" class="hidden"><label for="mfa-code" class="block text-xs font-semibold text-slate-300 mb-1">Authenticator code</label><input id="mfa-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="Enter your 6-digit code" class="w-full bg-slate-950 border border-wa rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-500"></div>        <div id="login-err" class="text-xs text-rose-300 bg-rose-950/60 border border-rose-800/80 rounded-xl px-3 py-2 hidden"></div>
         <div id="login-info" class="text-xs text-sky-200 bg-sky-950/60 border border-sky-800/80 rounded-xl px-3 py-2 hidden"></div>
         <button id="btn-submit" type="submit" class="w-full bg-wa-green hover:bg-[#008069] text-white font-bold text-xs py-3 rounded-xl transition shadow flex items-center justify-center gap-2">
           <span>Sign In to Dashboard</span> <i class="fa-solid fa-arrow-right text-[11px]"></i>
@@ -89,7 +89,7 @@
             <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
             <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
           </svg>
-          <span class="font-bold">Continue with Google</span>
+          <span class="font-bold">Continue with Google to sign in</span>
         </button>
       </div>
 
@@ -210,6 +210,21 @@
       doLogin(p);
     }
 
+    let loginMfaStep = false;
+
+    function showMfaLoginStep() {
+      loginMfaStep = true;
+      const section = document.getElementById('login-mfa');
+      const code = document.getElementById('mfa-code');
+      section.classList.remove('hidden');
+      code.required = true;
+      document.getElementById('password').disabled = true;
+      document.getElementById('login-info').textContent = 'Enter the six-digit code from your authenticator app to finish signing in.';
+      document.getElementById('login-info').classList.remove('hidden');
+      document.getElementById('btn-submit').innerHTML = '<span>Verify and Sign In</span> <i class="fa-solid fa-arrow-right text-[11px]"></i>';
+      code.focus();
+    }
+
     async function doLogin(profileType = null) {
       const errEl = document.getElementById('login-err');
       const infoEl = document.getElementById('login-info');
@@ -223,13 +238,18 @@
       const password = document.getElementById('password').value.trim();
 
       try {
-        const res = await fetch('/api/auth/login', {
+        const res = await fetch(loginMfaStep ? '/api/auth/mfa/verify-login' : '/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ identifier, email: identifier, password, profile: profileType })
+          body: JSON.stringify(loginMfaStep ? { code: document.getElementById('mfa-code').value } : { identifier, email: identifier, password, profile: profileType })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Authentication failed');
+        if (data.mfaRequired) {
+          showMfaLoginStep();
+          btn.disabled = false;
+          return;
+        }
         if (data.token) {
           localStorage.setItem('adminToken', data.token);
           localStorage.setItem('rtaAdminToken', data.token);
@@ -248,7 +268,7 @@
         errEl.textContent = err.message || 'Invalid username/email or password';
         errEl.classList.remove('hidden');
         btn.disabled = false;
-        btn.innerHTML = '<span>Sign In to Dashboard</span> <i class="fa-solid fa-arrow-right text-[11px]"></i>';
+        btn.innerHTML = loginMfaStep ? '<span>Verify and Sign In</span> <i class="fa-solid fa-arrow-right text-[11px]"></i>' : '<span>Sign In to Dashboard</span> <i class="fa-solid fa-arrow-right text-[11px]"></i>';
       }
     }
 
@@ -286,6 +306,7 @@
     (function handleInitialParams() {
       const urlParams = new URLSearchParams(window.location.search);
       const errMsg = urlParams.get('error');
+      if (urlParams.get('mfa') === 'required') showMfaLoginStep();
       const unreg = urlParams.get('google_unregistered');
       const gEmail = urlParams.get('email');
       const gName = urlParams.get('name');

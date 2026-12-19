@@ -94,3 +94,9 @@ Set `APP_ENV=production` only after configuring `JWT_SECRET`,
 failed Meta publishes; it never returns simulated campaign IDs as successful
 live advertisements. Run `npm run db:migrate` before enabling customer traffic
 to create the Meta remote-object, sync-job, and audit-event tables.
+
+Credential key rotation: set `CREDENTIAL_ENCRYPTION_KEY` to the new active key and temporarily set `CREDENTIAL_ENCRYPTION_KEY_PREVIOUS` to the prior key (multiple prior keys may be comma-separated). Encrypted credentials are re-enveloped with the active key as their tenant settings are read or saved. Keep the prior key until every tenant/provider has been exercised and the stored credentials have been migrated; losing every key that encrypted a live token requires reconnecting that provider.
+
+Scheduled report delivery: set `RESEND_API_KEY` and a verified `REPORTS_FROM_EMAIL` to enable emailed PDF reports. Without these settings, schedules still generate downloadable workspace reports. Delivery attempts and provider errors appear beside each schedule. Client report downloads support CSV, Excel-compatible SpreadsheetML (`.xls`), and generated PDF files.
+
+Live advertising acceptance: run `npm run accept:ads -- --tenant=<workspace-id>` after that workspace has completed Meta OAuth and Google Ads OAuth, selected a verified ad/customer account, and configured the Google Ads developer token. This command is read-only: it verifies Meta asset/Insights reads and Google customer/campaign sync without creating or activating campaigns. Creating an actual campaign still requires an explicitly designated test ad account and separate provider-side approval.
