@@ -40,6 +40,7 @@ const optimizer = require('./lib/algorithmic-optimizer');
 const enterpriseAnalytics = require('./lib/enterprise-analytics');
 const smeramEngine = require('./lib/smeram-engine');
 const saasOnboarding = require('./lib/saas-onboarding');
+const guidedOnboarding = require('./lib/guided-onboarding');
 const apiCampaignLifecycle = require('./lib/api-campaign-lifecycle');
 const runtime = require('./lib/runtime');
 const metaReconciler = require('./lib/meta-reconciler');
@@ -2054,6 +2055,13 @@ app.post('/api/smeram/publish/carousel', handle((req) => smeramEngine.publishCar
 app.get('/api/saas/plans', handle(() => saasOnboarding.getPlans()));
 app.get('/api/saas/industries', handle(() => saasOnboarding.getIndustries()));
 app.post('/api/saas/signup', handle((req) => saasOnboarding.registerClient(req.body || {})));
+app.get('/api/onboarding/progress', auth.requireAuth, handle((req) => guidedOnboarding.getProgress(auth.getTenantId(req), req.user)));
+app.post('/api/onboarding/progress/complete', auth.requireAuth, handle((req) => {
+  if (!['SUPERADMIN', 'AGENCY_OWNER', 'AGENCY_ADMIN', 'CLIENT_ADMIN'].includes(String(req.user?.role || '').toUpperCase())) {
+    throw Object.assign(new Error('Workspace administrator access is required to update onboarding.'), { status: 403 });
+  }
+  return guidedOnboarding.completeStep(auth.getTenantId(req), req.body?.stepId, req.user);
+}));
 
 // Developer API Campaign Lifecycle & Meta Template Approval Module (Strictly RTA / Omnichannel)
 app.get('/api/lifecycle/campaigns', handle((req) => apiCampaignLifecycle.listCampaigns(req.query.tenantId || req.tenantId || 'rta')));

@@ -705,6 +705,7 @@ async function runMigration() {
     await db.query(`CREATE TABLE IF NOT EXISTS campaign_automation_rules (
       id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL, ad_account_id VARCHAR(100) NOT NULL,
       campaign_id VARCHAR(100) NOT NULL, spend_threshold NUMERIC(12,2) NOT NULL, enabled BOOLEAN NOT NULL DEFAULT FALSE,
+      conditions_json LONGTEXT, condition_operator VARCHAR(8) NOT NULL DEFAULT 'AND',
       created_by VARCHAR(100), created_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3), updated_at DATETIME(3) DEFAULT CURRENT_TIMESTAMP(3),
       INDEX idx_campaign_rules_tenant (tenant_id,enabled)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
@@ -717,6 +718,7 @@ async function runMigration() {
     await db.query(`CREATE TABLE IF NOT EXISTS campaign_automation_rules (
       id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(50) NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
       ad_account_id VARCHAR(100) NOT NULL, campaign_id VARCHAR(100) NOT NULL, spend_threshold NUMERIC(12,2) NOT NULL,
+      conditions_json TEXT, condition_operator VARCHAR(8) NOT NULL DEFAULT 'AND',
       enabled BOOLEAN NOT NULL DEFAULT FALSE, created_by VARCHAR(100), created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     )`);
@@ -728,6 +730,11 @@ async function runMigration() {
     )`);
     await db.query('CREATE INDEX IF NOT EXISTS idx_campaign_rule_exec_tenant ON campaign_automation_executions (tenant_id,executed_at)');
   }
+
+  // Existing installations keep the original stop-loss columns and receive
+  // additive condition fields so old rules remain readable and executable.
+  await ensureColumn('campaign_automation_rules', 'conditions_json', isMySql ? 'LONGTEXT NULL' : 'TEXT NULL');
+  await ensureColumn('campaign_automation_rules', 'condition_operator', "VARCHAR(8) NOT NULL DEFAULT 'AND'");
 
   const invitationTables = isMySql ? [
     `CREATE TABLE IF NOT EXISTS team_invitations (

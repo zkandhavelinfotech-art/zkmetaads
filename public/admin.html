@@ -384,7 +384,7 @@
               <span class="truncate font-medium">Contacts</span>
             </div>
             <span id="sidebar-contacts-count"
-              class="text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.2 rounded-full border border-emerald-800 font-mono">591</span>
+              class="text-[9px] bg-slate-900 text-slate-400 px-1.5 py-0.2 rounded-full border border-slate-800 font-mono">0</span>
           </button>
           <button data-tab="leads" class="sidebar-nav-item" title="Inbound lead pipeline">
             <div class="flex items-center gap-2.5 truncate">
@@ -636,7 +636,7 @@
                 <span id="popover-meta-status" class="text-[9px] text-emerald-400 font-mono bg-emerald-950 px-1.5 py-0.2 rounded border border-emerald-800">CONNECTED</span>
               </div>
               <div class="text-[10px] text-slate-400 font-mono space-y-0.5">
-                <div>ID: <span id="popover-meta-account-id" class="text-slate-200 font-semibold">act_1668276348359388</span></div>
+                <div>ID: <span id="popover-meta-account-id" class="text-slate-200 font-semibold">No account connected</span></div>
                 <div>Pixel: <span id="popover-meta-pixel-id" class="text-sky-300">109283746592019</span></div>
                 <div class="flex items-center justify-between text-emerald-300 font-semibold pt-1 border-t border-[#1a252d]">
                   <span>Available Ad Credit:</span>
@@ -690,18 +690,21 @@
       <section data-panel="overview" class="space-y-6">
         <section id="zkads-setup-checklist" class="rounded-2xl border border-sky-800/50 bg-gradient-to-br from-slate-900 via-slate-950 to-indigo-950/60 p-4 sm:p-5 shadow-xl" aria-labelledby="zkads-setup-title">
           <div class="flex flex-wrap items-start justify-between gap-3">
-            <div><div class="text-[10px] font-bold uppercase tracking-[.18em] text-sky-300">ZKAds setup</div><h2 id="zkads-setup-title" class="mt-1 text-lg font-black text-white">From client workspace to campaign results</h2><p class="mt-1 max-w-3xl text-xs text-slate-400">Complete the steps in order. Meta connection status reflects a live permission and asset check; a saved credential alone is not proof of access.</p></div>
+            <div><div class="text-[10px] font-bold uppercase tracking-[.18em] text-sky-300">Workspace setup checklist</div><h2 id="zkads-setup-title" class="mt-1 text-lg font-black text-white">Set up this client workspace</h2><p class="mt-1 max-w-3xl text-xs text-slate-400">Progress saves to this workspace and resumes when you return. Meta credentials and live access are checked separately; campaign setup stays paused until authorization and assets are verified.</p><div class="mt-3 flex flex-wrap gap-2 text-[10px]"><span class="rounded-full border border-slate-700 bg-slate-950/70 px-2.5 py-1 text-slate-300">Meta app: <strong data-onboarding-app-status class="ml-1 text-amber-300">Checking</strong></span><span class="rounded-full border border-slate-700 bg-slate-950/70 px-2.5 py-1 text-slate-300">Live Meta access: <strong data-onboarding-live-status class="ml-1 text-amber-300">Not verified</strong></span><span id="zkads-onboarding-count" class="rounded-full border border-sky-800 bg-sky-950/50 px-2.5 py-1 text-sky-200">0 of 9 complete</span></div></div>
             <button type="button" data-setup-go="agency-clients" id="setup-manage-clients" class="hidden rounded-lg border border-sky-700 bg-sky-950/50 px-3 py-2 text-xs font-bold text-sky-200 hover:bg-sky-900">Manage agency clients</button>
           </div>
-          <div class="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-            <article class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">01 · Workspace</span><span data-setup-status="workspace" class="text-[9px] text-emerald-300">READY</span></div><p class="mt-1 text-xs font-bold text-white">Choose the client</p><button type="button" data-setup-go="agency-clients" class="mt-2 text-[10px] text-sky-300 hover:text-white">Existing or new client →</button></article>
-            <article class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">02 · Connection</span><span data-setup-status="meta" class="text-[9px] text-amber-300">CHECKING</span></div><p class="mt-1 text-xs font-bold text-white">Verify Meta access</p><button type="button" data-setup-go="meta-login" class="mt-2 text-[10px] text-sky-300 hover:text-white">Connect account assets →</button></article>
-            <article class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">03 · Plan</span><span class="text-[9px] text-slate-500">NEXT</span></div><p class="mt-1 text-xs font-bold text-white">Select a campaign template</p><button type="button" data-setup-go="ads" class="mt-2 text-[10px] text-sky-300 hover:text-white">Browse campaign setup →</button></article>
-            <article class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">04 · Campaign</span><span class="text-[9px] text-slate-500">PAUSE FIRST</span></div><p class="mt-1 text-xs font-bold text-white">Review and create paused</p><button type="button" data-setup-go="ads" class="mt-2 text-[10px] text-sky-300 hover:text-white">Open Meta campaigns →</button></article>
-            <article class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">05 · Follow-up</span><span class="text-[9px] text-slate-500">TEMPLATE</span></div><p class="mt-1 text-xs font-bold text-white">Build a client journey</p><button type="button" data-setup-go="workflow-builder" class="mt-2 text-[10px] text-sky-300 hover:text-white">Open visual workflow →</button></article>
-            <article class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">06 · Outcomes</span><span data-setup-status="outcomes" class="text-[9px] text-slate-500">LIVE DATA ONLY</span></div><p class="mt-1 text-xs font-bold text-white">Review recorded results</p><button type="button" data-setup-go="ads" class="mt-2 text-[10px] text-sky-300 hover:text-white">Open campaign analytics →</button></article>
-            <article class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">07 · Reports</span><span class="text-[9px] text-slate-500">CLIENT SAFE</span></div><p class="mt-1 text-xs font-bold text-white">Share a client report</p><a id="setup-client-report-link" href="/client/ads" class="mt-2 inline-block text-[10px] text-sky-300 hover:text-white">Open client report view →</a><button id="setup-agency-report-link" type="button" data-setup-go="agency-clients" class="hidden mt-2 text-[10px] text-sky-300 hover:text-white">Choose a client workspace first →</button></article>
+          <div id="zkads-onboarding-steps" class="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            <article data-onboarding-step="workspace" class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">01 · Workspace</span><span data-onboarding-status class="text-[9px]">Checking</span></div><p class="mt-1 text-xs font-bold text-white">Create your workspace</p><p data-onboarding-detail class="mt-1 text-[10px] text-slate-400"></p></article>
+            <article data-onboarding-step="client" class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">02 · Client</span><span data-onboarding-status class="text-[9px]">Checking</span></div><p class="mt-1 text-xs font-bold text-white">Choose the client workspace</p><button type="button" data-setup-go="agency-clients" class="mt-2 text-[10px] text-sky-300 hover:text-white">Manage client workspaces →</button><p data-onboarding-detail class="mt-1 text-[10px] text-slate-400"></p></article>
+            <article data-onboarding-step="industry" class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">03 · Project</span><span data-onboarding-status class="text-[9px]">Checking</span></div><p class="mt-1 text-xs font-bold text-white">Choose an industry journey</p><button type="button" data-setup-go="project-scope" class="mt-2 text-[10px] text-sky-300 hover:text-white">Review project scope →</button><p data-onboarding-detail class="mt-1 text-[10px] text-slate-400"></p></article>
+            <article data-onboarding-step="app_credentials" class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">04 · Platform</span><span data-onboarding-status class="text-[9px]">Checking</span></div><p class="mt-1 text-xs font-bold text-white">Check Meta app credentials</p><button type="button" data-setup-go="meta-login" class="mt-2 text-[10px] text-sky-300 hover:text-white">Open Meta connection setup →</button><p data-onboarding-detail class="mt-1 text-[10px] text-slate-400"></p></article>
+            <article data-onboarding-step="meta_oauth" class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">05 · Authorization</span><span data-onboarding-status class="text-[9px]">Checking</span></div><p class="mt-1 text-xs font-bold text-white">Connect Meta with OAuth</p><button type="button" data-setup-go="meta-login" class="mt-2 text-[10px] text-sky-300 hover:text-white">Authorize Meta account →</button><p data-onboarding-detail class="mt-1 text-[10px] text-slate-400"></p></article>
+            <article data-onboarding-step="meta_assets" class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">06 · Assets</span><span data-onboarding-status class="text-[9px]">Checking</span></div><p class="mt-1 text-xs font-bold text-white">Select and verify Meta assets</p><button type="button" data-setup-go="meta-login" class="mt-2 text-[10px] text-sky-300 hover:text-white">Choose portfolio, Page and ad account →</button><p data-onboarding-detail class="mt-1 text-[10px] text-slate-400"></p></article>
+            <article data-onboarding-step="template" class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">07 · Campaign plan</span><span data-onboarding-status class="text-[9px]">Checking</span></div><p class="mt-1 text-xs font-bold text-white">Review a campaign template</p><button type="button" data-setup-go="ads" class="mt-2 text-[10px] text-sky-300 hover:text-white">Browse campaign templates →</button><button type="button" data-onboarding-complete="template" class="mt-2 block rounded-lg border border-slate-700 px-2 py-1 text-[10px] font-bold text-white">Mark template reviewed</button><p data-onboarding-detail class="mt-1 text-[10px] text-slate-400"></p></article>
+            <article data-onboarding-step="paused_campaign" class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">08 · Campaign</span><span data-onboarding-status class="text-[9px]">Checking</span></div><p class="mt-1 text-xs font-bold text-white">Create a paused campaign</p><button type="button" data-setup-go="ads" class="mt-2 text-[10px] text-sky-300 hover:text-white">Create and review in Meta campaigns →</button><p data-onboarding-detail class="mt-1 text-[10px] text-slate-400"></p></article>
+            <article data-onboarding-step="journey_report" class="rounded-xl border border-slate-800 bg-slate-950/70 p-3"><div class="flex items-center justify-between"><span class="text-[10px] font-bold uppercase text-slate-400">09 · Follow-up &amp; reporting</span><span data-onboarding-status class="text-[9px]">Checking</span></div><p class="mt-1 text-xs font-bold text-white">Review journey and reporting</p><button type="button" data-setup-go="workflow-builder" class="mt-2 text-[10px] text-sky-300 hover:text-white">Review the client journey →</button><a id="setup-client-report-link" href="/client/ads" class="mt-2 ml-2 inline-block text-[10px] text-sky-300 hover:text-white">Open client report →</a><a id="setup-agency-report-link" href="/client/ads" class="mt-2 ml-2 hidden text-[10px] text-sky-300 hover:text-white">Open report view →</a><button type="button" data-onboarding-complete="journey_report" class="mt-2 block rounded-lg border border-slate-700 px-2 py-1 text-[10px] font-bold text-white">Mark views reviewed</button><p data-onboarding-detail class="mt-1 text-[10px] text-slate-400"></p></article>
           </div>
+          <div class="h-1.5 overflow-hidden rounded-full bg-slate-800"><div id="zkads-onboarding-progress-bar" class="h-full w-0 rounded-full bg-gradient-to-r from-sky-500 to-emerald-400 transition-all"></div></div>
           <p id="zkads-setup-live-note" class="mt-3 text-[10px] text-slate-500" aria-live="polite">Checking live connection status… Demo journey templates are planning aids; they are not live campaign results.</p>
         </section>
         <!-- RTA Omnichannel Funnel & WhatsApp Suite (Hidden for Smeram Meta-only workspace) -->
@@ -1383,12 +1386,12 @@
             <div class="space-y-3">
               <div class="flex items-center gap-3 bg-slate-950 p-3 rounded-xl border border-slate-800">
                 <div id="meta-profile-avatar" class="w-10 h-10 rounded-xl bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold text-sm shrink-0">
-                  SN
+                  FB
                 </div>
                 <div class="min-w-0 flex-1">
-                  <div id="meta-profile-user-name" class="font-bold text-white text-xs truncate">Smeram Naturals</div>
-                  <div id="meta-profile-role" class="text-[11px] text-slate-400 truncate">Meta Business Portfolio &bull; Nature's Goodness, Tradition's Touch</div>
-                  <div class="text-[10px] text-slate-500 font-mono mt-0.5">UID / BM: <span id="meta-profile-user-id" class="text-slate-300">1668276348359388</span> &bull; Token Expiry: <span class="text-emerald-400">60 days</span></div>
+                  <div id="meta-profile-user-name" class="font-bold text-white text-xs truncate">No Meta account connected</div>
+                  <div id="meta-profile-role" class="text-[11px] text-slate-400 truncate">Connect Meta to load authorized business details</div>
+                  <div class="text-[10px] text-slate-500 font-mono mt-0.5">UID / BM: <span id="meta-profile-user-id" class="text-slate-300">Not authorized</span> &bull; Token Expiry: <span class="text-emerald-400">60 days</span></div>
                 </div>
               </div>
 
@@ -1407,14 +1410,14 @@
                     <div class="text-[9px] text-slate-400 uppercase font-semibold flex items-center gap-1">
                       <i class="fa-brands fa-facebook text-blue-400"></i> Facebook Page
                     </div>
-                    <div id="fb-page-display-name" class="font-bold text-white text-[11px] truncate mt-0.5">Smeram Naturals</div>
-                    <div class="text-[9px] text-emerald-400 font-mono">ID: 1439741722551615</div>
+                    <div id="fb-page-display-name" class="font-bold text-white text-[11px] truncate mt-0.5">No Facebook Page selected</div>
+                    <div class="text-[9px] text-slate-500 font-mono">ID: not connected</div>
                   </div>
                   <div class="p-2 rounded-lg bg-slate-900 border border-slate-800">
                     <div class="text-[9px] text-slate-400 uppercase font-semibold flex items-center gap-1">
                       <i class="fa-brands fa-instagram text-pink-400"></i> Instagram Profile
                     </div>
-                    <div id="ig-handle-display-name" class="font-bold text-white text-[11px] truncate mt-0.5">@smeram_naturals</div>
+                    <div id="ig-handle-display-name" class="font-bold text-white text-[11px] truncate mt-0.5">No Instagram account connected</div>
                     <div class="text-[9px] text-pink-400 font-mono">Professional Account</div>
                   </div>
                 </div>
@@ -1469,8 +1472,7 @@
                 <div class="flex items-center justify-between text-xs">
                   <span class="text-slate-400 font-semibold text-[11px]">Meta Business Portfolio:</span>
                   <select id="meta-portfolio-select" onchange="handlePortfolioSwitch(this.value)" class="bg-slate-900 text-white text-[11px] font-mono rounded-lg px-2 py-1 border border-slate-700 focus:outline-none">
-                    <option value="1668276348359388">Smeram Naturals (D2C Portfolio)</option>
-                    <option value="1668276348359389">Smeram Industries (Corporate Portfolio)</option>
+                    <option value="">Connect Meta to discover portfolios</option>
                   </select>
                 </div>
                 <div class="flex items-center justify-between text-[10px] text-slate-500 font-mono">
@@ -1638,7 +1640,7 @@
 
               <div>
                 <label class="block text-xs font-semibold text-slate-300 mb-1">Facebook Page Name</label>
-                <input id="input-meta-page-name" type="text" placeholder="e.g. Smeram Naturals Ayurvedic Wellness"
+                <input id="input-meta-page-name" type="text" placeholder="e.g. Your Meta business Ayurvedic Wellness"
                   class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:border-emerald-500 focus:outline-none" />
                 <span class="text-[10px] text-slate-400 mt-1 block">Public brand page name</span>
               </div>
@@ -1653,7 +1655,7 @@
 
               <div>
                 <label class="block text-xs font-semibold text-slate-300 mb-1">Authorized User / Sign-In Name</label>
-                <input id="input-meta-auth-name" type="text" placeholder="e.g. Smeram Naturals"
+                <input id="input-meta-auth-name" type="text" placeholder="e.g. Your Meta business"
                   class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:border-emerald-500 focus:outline-none" />
                 <span class="text-[10px] text-slate-400 mt-1 block">Account administrator name</span>
               </div>
@@ -1723,8 +1725,7 @@
               <select id="meta-panel-page-select" onchange="handlePanelPageSelectChange(event)"
                 class="w-full bg-[#090e17] border border-slate-700 hover:border-slate-500 focus:border-emerald-500 rounded-xl px-3 py-2.5 text-white text-xs font-semibold focus:outline-none transition shadow-inner cursor-pointer"
                 style="background-color: #090e17 !important; color: #ffffff !important; -webkit-appearance: menulist !important; appearance: menulist !important;">
-                <option value="1439741722551615" style="background:#090e17; color:#fff;" selected>Smeram Naturals (ID: 1439741722551615)</option>
-                <option value="994120583194013" style="background:#090e17; color:#fff;">Smeram Herbal Remedies Official (ID: 994120583194013)</option>
+                <option value="" selected>Connect Meta to discover Facebook Pages</option>
               </select>
               <div id="active-page-preview-pill" class="mt-1 flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-blue-950/40 border border-blue-900/40 text-blue-300 font-mono text-[11px]">
                 <span class="flex items-center gap-1.5"><i class="fa-brands fa-facebook text-blue-400"></i> <strong id="active-page-preview-text">No live Facebook Page selected</strong></span>
@@ -1776,6 +1777,7 @@
                 </span>
                 <span id="tenant-mode-indicator" class="text-[10px] bg-slate-800/90 text-slate-300 border border-slate-700/80 px-2.5 py-0.5 rounded-full font-mono hidden sm:inline-block">D2C Meta Traffic</span>
               </div>
+              <p class="mt-1 max-w-3xl text-[10px] text-slate-400">Supports live campaign sync and selected Meta actions. Available fields and actions depend on Meta permissions; this is not full Ads Manager parity. Performance and ROAS depend on verified provider data.</p>
               <div class="text-xs text-slate-400 mt-0.5 flex items-center gap-2 flex-wrap">
                 <span id="header-meta-account-pill" class="text-sky-300 font-mono text-[11px] flex items-center gap-1">
                   <i class="fa-solid fa-building text-[10px] text-sky-400"></i> No live ad account selected
@@ -1974,7 +1976,7 @@
           <div class="text-[11px] text-slate-400 font-mono hidden xl:flex items-center gap-2 bg-slate-900/90 px-3 py-1.5 rounded-xl border border-slate-800 shrink-0">
             <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
             <span class="text-slate-500">Stream:</span>
-            <span id="camp-active-stream-badge" class="text-emerald-300 font-bold">ðŸŒ¿ Smeram Traditional Hair Oil (â‚¹349)</span>
+            <span id="camp-active-stream-badge" class="text-emerald-300 font-bold">Select a workspace campaign</span>
           </div>
         </div>
 
@@ -1990,11 +1992,10 @@
                 <div class="font-extrabold text-white text-xs flex items-center gap-2">
                   <span>Meta Login for Business &amp; Facebook Page Permissions</span>
                   <span id="meta-login-badge"
-                    class="text-[9px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded font-mono border border-emerald-800 font-bold">CONNECTED
-                    &bull; REVIEW READY</span>
+                    class="text-[9px] bg-amber-950 text-amber-300 px-2 py-0.5 rounded font-mono border border-amber-800 font-bold">NOT VERIFIED</span>
                 </div>
                 <div class="text-[11px] text-slate-400">Authorized user: <strong id="meta-user-name"
-                    class="text-white">Smeram Naturals (Business Portfolio)</strong> &bull; Designate Facebook Pages &amp;
+                    class="text-white">No Meta account connected</strong> &bull; Connect and verify authorized assets
                   publish campaign posts</div>
               </div>
             </div>
@@ -2022,17 +2023,17 @@
               <div>
                 <div class="font-bold text-white flex items-center gap-2">
                   <span>Facebook Ad Account:</span>
-                  <span id="meta-auth-ad-acc-id" class="text-emerald-300 font-mono font-bold">act_1668276348359388</span>
-                  <span id="meta-auth-status-badge" class="text-[9px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded font-mono font-bold border border-emerald-800">AUTHENTICATED &bull; ACTIVE</span>
+                  <span id="meta-auth-ad-acc-id" class="text-emerald-300 font-mono font-bold">No account connected</span>
+                  <span id="meta-auth-status-badge" class="text-[9px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded font-mono font-bold border border-emerald-800">NOT VERIFIED</span>
                 </div>
                 <div id="meta-auth-details" class="text-[10px] text-slate-400">
-                  Business Manager: <strong id="meta-auth-bm" class="text-slate-300">BM_9921405102 (Smeram Naturals)</strong> &bull; Token Expiry: <strong>60 days remaining</strong>
+                  Business portfolio: <strong id="meta-auth-bm" class="text-slate-300">Not selected</strong> &bull; Token expiry: <strong>Not verified</strong>
                 </div>
               </div>
             </div>
             <div class="flex items-center gap-2 text-[10px] font-mono text-slate-400">
               <span class="bg-slate-900 border border-slate-800 px-2 py-1 rounded text-sky-300">Graph API v21.0</span>
-              <span class="bg-slate-900 border border-slate-800 px-2 py-1 rounded text-emerald-300"><i class="fa-solid fa-bolt text-amber-400 mr-1"></i>CAPI Verified</span>
+              <span class="bg-slate-900 border border-slate-800 px-2 py-1 rounded text-amber-300"><i class="fa-solid fa-circle-exclamation text-amber-400 mr-1"></i>CAPI unverified</span>
             </div>
           </div>
 
@@ -2049,8 +2050,7 @@
               <select id="admin-page-select"
                 class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white text-xs">
                 <!-- Populated dynamically per tenant -->
-                <option value="994120583194012">Smeram Naturals Ayurvedic Wellness (ID: 994120583194012)</option>
-                <option value="994120583194013">Smeram Herbal Remedies Official (ID: 994120583194013)</option>
+                <option value="">Connect Meta to discover authorized Pages</option>
               </select>
               <div class="text-[10px] text-slate-400 flex items-center justify-between pt-0.5">
                 <span>Category: <strong id="meta-page-category" class="text-slate-300">Health &amp; Beauty / D2C Ayurvedic Wellness</strong></span>
@@ -4379,14 +4379,6 @@
           class="flex flex-wrap items-center justify-between gap-3 bg-slate-900/70 border border-slate-800 rounded-xl p-3">
           <!-- Left: Primary Workflow Actions -->
           <div class="flex flex-wrap items-center gap-2">
-            <!-- 1-Click Sync 591 AiSensy Contacts -->
-            <button id="btn-sync-591"
-              class="bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-3.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 shadow transition"
-              title="Automatically populate 591 verified leads from AiSensy into database & register in audience catalog">
-              <i class="fa-brands fa-whatsapp text-white"></i>
-              <span>Sync 591 AiSensy Contacts</span>
-            </button>
-
             <!-- 1-Click Direct Meta Custom Audience Sync (Roadmap v0.7.0) -->
             <button id="btn-sync-meta-graph-audience"
               class="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold px-3.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 shadow-md shadow-blue-950/60 transition"
@@ -4398,7 +4390,7 @@
             <!-- 1-Click Automated Lookalike Generator (Priority 3 - Roadmap v0.7.0) -->
             <button id="btn-generate-lookalikes"
               class="bg-gradient-to-r from-purple-600 via-indigo-600 to-sky-600 hover:from-purple-500 hover:to-sky-500 text-white font-bold px-3.5 py-1.5 rounded-lg text-xs flex items-center gap-1.5 shadow-md shadow-indigo-950/60 transition"
-              title="Automatically generate 1%, 2%, and 3% Lookalike Audiences in India from the 591 verified leads custom audience seed">
+              title="Create lookalike audiences from an eligible, workspace-owned Meta custom audience">
               <i class="fa-solid fa-bullseye text-sky-200"></i>
               <span>Generate 1-3% Lookalikes</span>
               <span class="text-[9px] bg-purple-950 text-purple-200 px-1 py-0.2 rounded font-mono font-bold">1-3%</span>
@@ -4495,7 +4487,7 @@
             <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800">
               <div class="text-[10px] text-slate-400">Active Ad Account</div>
               <div id="capi-card-act" class="font-mono text-sky-300 text-[11px] font-semibold mt-0.5 truncate">
-                act_1668276348359388</div>
+                No account connected</div>
             </div>
             <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800">
               <div class="text-[10px] text-slate-400">Recent Server Events</div>
@@ -4515,7 +4507,7 @@
               <div>
                 <span class="font-semibold text-white">Automated Lookalikes (1-3% India):</span>
                 <span id="capi-lal-status" class="text-slate-400 text-[11px] ml-1">Generate 1-3% high-intent audiences
-                  from 591 verified leads seed</span>
+                  from eligible contacts in the selected workspace</span>
               </div>
             </div>
             <div class="flex items-center gap-1.5 font-mono text-[10px]">
@@ -5215,14 +5207,14 @@
             </div>
 
             <p class="text-xs text-slate-300">
-              Inspects active ad sets inside <span class="font-mono text-sky-300">act_1668276348359388</span> and links
+              Inspects active ad sets inside <span class="font-mono text-sky-300">No account connected</span> and links
               them directly to Fresher, Experienced, and Senior stream routing.
             </p>
 
             <div class="space-y-3 bg-slate-950/70 p-4 rounded-xl border border-slate-800/80 text-xs">
               <div class="flex items-center justify-between">
                 <span class="text-slate-400">Ad Account ID:</span>
-                <span class="font-mono text-white">act_1668276348359388</span>
+                <span class="font-mono text-white">No account connected</span>
               </div>
               <div class="flex items-center justify-between">
                 <span class="text-slate-400">Verified Page ID:</span>
@@ -5233,19 +5225,19 @@
                   class="flex justify-between items-center bg-slate-900 p-2 rounded border border-slate-800 text-[11px]">
                   <span class="text-slate-300">Fresher Ad Set:</span>
                   <span id="badge-adset-fresher"
-                    class="font-mono text-sky-400 truncate max-w-[200px]">act_1668276348359388_adset_fresher</span>
+                    class="font-mono text-sky-400 truncate max-w-[200px]">No account connected_adset_fresher</span>
                 </div>
                 <div
                   class="flex justify-between items-center bg-slate-900 p-2 rounded border border-slate-800 text-[11px]">
                   <span class="text-slate-300">Experienced Ad Set:</span>
                   <span id="badge-adset-experienced"
-                    class="font-mono text-sky-400 truncate max-w-[200px]">act_1668276348359388_adset_experienced</span>
+                    class="font-mono text-sky-400 truncate max-w-[200px]">No account connected_adset_experienced</span>
                 </div>
                 <div
                   class="flex justify-between items-center bg-slate-900 p-2 rounded border border-slate-800 text-[11px]">
                   <span class="text-slate-300">Senior Ad Set:</span>
                   <span id="badge-adset-senior"
-                    class="font-mono text-sky-400 truncate max-w-[200px]">act_1668276348359388_adset_senior</span>
+                    class="font-mono text-sky-400 truncate max-w-[200px]">No account connected_adset_senior</span>
                 </div>
               </div>
               <button id="btn-detect-meta-adsets"
@@ -5480,7 +5472,7 @@
           <div class="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between text-xs">
             <div>
               <div class="text-[10px] text-slate-400">Target Meta Ad Account:</div>
-              <div id="modal-ad-acc-label" class="font-bold text-white font-mono text-xs">act_1668276348359388 (Smeram Naturals)</div>
+              <div id="modal-ad-acc-label" class="font-bold text-white font-mono text-xs">No account connected (Smeram Naturals)</div>
             </div>
             <div class="text-right">
               <div class="text-[10px] text-slate-400">Available Ad Credit:</div>
@@ -5501,7 +5493,7 @@
               <span class="text-[9px] font-mono bg-blue-900 text-sky-200 border border-blue-600 px-2 py-0.5 rounded font-bold">REAL MONEY TO FACEBOOK</span>
             </div>
             <p class="text-[11px] text-slate-300 leading-relaxed">
-              Under RBI &amp; Meta security regulations, adding real funds (UPI / Cards) directly to your Meta Ad Account (<b>act_1668276348359388</b>) must be completed inside Facebook's official payment portal.
+              Under RBI &amp; Meta security regulations, adding real funds (UPI / Cards) directly to your Meta Ad Account (<b>No account connected</b>) must be completed inside Facebook's official payment portal.
             </p>
             <div class="space-y-1 text-[11px] text-slate-300 bg-slate-950/80 p-2.5 rounded-xl border border-slate-800/80">
               <div class="flex items-start gap-1.5"><span class="text-sky-400 font-bold">1.</span><span>Click <b>"Pay on Meta (Facebook Portal)"</b> to launch the official gateway.</span></div>
@@ -5661,7 +5653,7 @@
               <span class="text-[9px] bg-blue-950 text-sky-300 border border-blue-700 px-2 py-0.5 rounded font-mono font-bold">REAL MONEY TO FACEBOOK</span>
             </h4>
             <p class="text-xs text-slate-300 max-w-sm mx-auto">
-              We opened Meta's official billing drawer in a new tab for <strong class="text-white font-mono">act_1668276348359388</strong>.
+              We opened Meta's official billing drawer in a new tab for <strong class="text-white font-mono">No account connected</strong>.
             </p>
           </div>
 
@@ -5725,7 +5717,7 @@
           <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs text-left space-y-1.5 font-mono">
             <div class="flex justify-between text-slate-400"><span>Credited Amount:</span><b id="success-credit-amt" class="text-white">â‚¹1,000.00</b></div>
             <div class="flex justify-between text-slate-400"><span>New Available Ad Credit:</span><b id="success-new-bal" class="text-emerald-300 font-extrabold text-sm">â‚¹1,000.00</b></div>
-            <div class="flex justify-between text-slate-400"><span>Target Ad Account:</span><b id="success-target-acc" class="text-sky-300 truncate">act_1668276348359388</b></div>
+            <div class="flex justify-between text-slate-400"><span>Target Ad Account:</span><b id="success-target-acc" class="text-sky-300 truncate">No account connected</b></div>
             <div class="flex justify-between text-slate-400"><span>Payment Profile:</span><b id="success-pay-method" class="text-slate-200">Google Pay (UPI)</b></div>
             <div class="flex justify-between text-slate-400"><span>Transaction ID:</span><b id="success-txn-id" class="text-slate-300">UPI-992140</b></div>
             <div class="flex justify-between text-slate-400"><span>Status:</span><b class="text-emerald-400 font-bold">RECORDED IN FLIGHT LEDGER</b></div>
@@ -6151,7 +6143,7 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-300 mb-1">Designated Page ID</label>
-            <input type="text" id="meta-modal-page-id" placeholder="1439741722551615" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-blue-500 focus:outline-none" />
+            <input type="text" id="meta-modal-page-id" placeholder="Facebook Page ID after Meta connection" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-blue-500 focus:outline-none" />
           </div>
         </div>
         <div id="meta-token-connect-feedback" class="hidden text-xs p-2.5 rounded-xl font-mono"></div>
@@ -6327,12 +6319,12 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <select id="meta-bs-select-ad-account" onchange="onMetaBsAdAccountChange(this.value)"
                   class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs font-mono focus:border-sky-500 focus:outline-none">
-                  <option value="act_1668276348359388" selected>Smeram Naturals (act_1668276348359388)</option>
+                  <option value="No account connected" selected>Smeram Naturals (No account connected)</option>
                   <option value="act_102938475610293">RTA Learning (act_102938475610293)</option>
                   <option value="custom">+ Enter Custom Ad Account ID</option>
                 </select>
-                <input type="text" id="meta-bs-custom-ad-acc" placeholder="e.g. act_1668276348359388"
-                  value="act_1668276348359388"
+                <input type="text" id="meta-bs-custom-ad-acc" placeholder="e.g. No account connected"
+                  value="No account connected"
                   class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-sky-500 focus:outline-none" />
               </div>
             </div>
@@ -6350,8 +6342,8 @@
                 <button type="button" onclick="setMetaBsPerson('Swaminathan', 'swamymca79-10@gmail.com')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 text-[10px] font-mono transition">
                   Swaminathan (Admin)
                 </button>
-                <button type="button" onclick="setMetaBsPerson('Smeram Naturals Admin', 'info@smeramnaturals.com')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 text-[10px] font-mono transition">
-                  Smeram Naturals Admin
+                <button type="button" onclick="setMetaBsPerson('Workspace administrator', 'admin@example.com')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 text-[10px] font-mono transition">
+                  Workspace administrator
                 </button>
                 <button type="button" onclick="setMetaBsPerson('Priya Sharma', 'priya.sharma@rta.in')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-purple-300 border border-slate-700 text-[10px] font-mono transition">
                   Priya Sharma (RTA)
@@ -6610,16 +6602,16 @@
           <i class="fa-solid fa-shield-halved"></i>
         </div>
         <div>
-          <h3 class="font-extrabold text-white text-base">Campaign stop-loss automation</h3>
-          <p class="text-xs text-slate-400">Workspace-owned rules use live Meta insights and are disabled until you enable them.</p>
+          <h3 class="font-extrabold text-white text-base">Meta campaign automation rules</h3>
+          <p class="text-xs text-slate-400">Build rules from fresh Meta campaign metrics. The current live action pauses a campaign; new rules start disabled and require publish access.</p>
         </div>
       </div>
 
       <div class="space-y-3 text-xs">
         <div class="flex items-center justify-between p-3 bg-slate-950 border border-slate-800 rounded-xl">
           <div>
-            <div class="font-bold text-white text-xs">Live Meta stop-loss</div>
-            <div class="text-[11px] text-slate-400">Pauses a selected active campaign after its 7-day spend reaches your threshold with zero tracked conversions. Runs every 15 minutes.</div>
+            <div class="font-bold text-white text-xs">Live Meta metric rules</div>
+            <div class="text-[11px] text-slate-400">Choose up to five spend, conversion, click, impression, reach, CTR, CPC, or CPM conditions. Match all or any condition. Matching active campaigns are paused. Runs every 15 minutes.</div>
           </div>
           <button type="button" onclick="evaluateRulesLive()" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow transition flex items-center gap-1.5">
             <i class="fa-solid fa-bolt"></i> Check live rules
@@ -6627,10 +6619,14 @@
         </div>
 
         <form id="campaign-stoploss-form" class="grid gap-2 rounded-xl border border-slate-800 bg-slate-950 p-3 sm:grid-cols-2" onsubmit="createCampaignStopLossRule(event)">
-          <label class="text-[11px] text-slate-400">Meta ad account ID<input id="stoploss-account-id" required inputmode="numeric" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white" placeholder="act_123456789"></label>
-          <label class="text-[11px] text-slate-400">Meta campaign ID<input id="stoploss-campaign-id" required inputmode="numeric" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white" placeholder="123456789"></label>
-          <label class="text-[11px] text-slate-400">7-day spend threshold (account currency)<input id="stoploss-threshold" type="number" min="100" step="100" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white" placeholder="1000"></label>
-          <button class="mt-4 rounded-lg bg-sky-600 px-3 py-2 text-xs font-bold text-white hover:bg-sky-500" type="submit"><i class="fa-solid fa-plus mr-1"></i> Save paused rule</button>
+          <label class="text-[11px] text-slate-400">Authorized Meta ad account<select id="stoploss-account-id" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white"><option value="">Loading selected account…</option></select></label>
+          <label class="text-[11px] text-slate-400">Campaign<select id="stoploss-campaign-id" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white"><option value="">Connect Meta to load campaigns</option></select></label>
+          <label class="text-[11px] text-slate-400">Run when conditions match<select id="stoploss-condition-operator" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white"><option value="AND">All conditions (AND)</option><option value="OR">Any condition (OR)</option></select></label>
+          <div class="sm:col-span-2"><div class="mb-1 text-[11px] text-slate-400">Conditions · period: last 7 days</div><div id="stoploss-conditions" class="space-y-2">
+            <div data-rule-condition class="grid grid-cols-[1fr_0.8fr_1fr_auto] gap-2"><select data-condition-metric aria-label="Condition metric" class="min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-white"><option value="spend">Spend</option><option value="conversions">Conversions</option><option value="clicks">Clicks</option><option value="impressions">Impressions</option><option value="reach">Reach</option><option value="ctr">CTR %</option><option value="cpc">CPC</option><option value="cpm">CPM</option></select><select data-condition-comparator aria-label="Condition comparison" class="min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-white"><option value="GTE">≥</option><option value="GT">&gt;</option><option value="LTE">≤</option><option value="LT">&lt;</option><option value="EQ">=</option></select><input data-condition-value type="number" min="0" step="any" value="1000" aria-label="Condition value" required class="min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-white"><button type="button" data-remove-condition aria-label="Remove condition" class="rounded-lg border border-slate-700 px-2 text-slate-300">×</button></div>
+            <div data-rule-condition class="grid grid-cols-[1fr_0.8fr_1fr_auto] gap-2"><select data-condition-metric aria-label="Condition metric" class="min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-white"><option value="spend">Spend</option><option value="conversions" selected>Conversions</option><option value="clicks">Clicks</option><option value="impressions">Impressions</option><option value="reach">Reach</option><option value="ctr">CTR %</option><option value="cpc">CPC</option><option value="cpm">CPM</option></select><select data-condition-comparator aria-label="Condition comparison" class="min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-white"><option value="GTE">≥</option><option value="GT">&gt;</option><option value="LTE">≤</option><option value="LT">&lt;</option><option value="EQ" selected>=</option></select><input data-condition-value type="number" min="0" step="any" value="0" aria-label="Condition value" required class="min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-white"><button type="button" data-remove-condition aria-label="Remove condition" class="rounded-lg border border-slate-700 px-2 text-slate-300">×</button></div>
+          </div><button id="stoploss-add-condition" type="button" class="mt-2 rounded-lg border border-slate-700 px-3 py-1.5 text-[10px] font-bold text-slate-200 hover:bg-slate-800">+ Add condition</button></div>
+          <button class="rounded-lg bg-sky-600 px-3 py-2 text-xs font-bold text-white hover:bg-sky-500 sm:col-span-2" type="submit"><i class="fa-solid fa-plus mr-1"></i> Save paused rule</button>
         </form>
 
         <!-- Rules List -->

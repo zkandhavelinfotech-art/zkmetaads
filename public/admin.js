@@ -2051,16 +2051,11 @@ function applyTenantProfileToUI(tenantId) {
     if (wfLabel) wfLabel.textContent = 'Workspace Workflows';
   }
 
-  // Toggle Overview Panels (Smeram D2C vs RTA / Homecare)
+  // Show customer-specific overview content only inside its owning tenant.
   const rtaFunnel = $('#overview-rta-funnel');
   const smeramD2C = $('#overview-smeram-d2c');
-  if (isMetaOnly) {
-    if (rtaFunnel) rtaFunnel.classList.add('hidden');
-    if (smeramD2C) smeramD2C.classList.remove('hidden');
-  } else {
-    if (rtaFunnel) rtaFunnel.classList.remove('hidden');
-    if (smeramD2C) smeramD2C.classList.add('hidden');
-  }
+  if (rtaFunnel) rtaFunnel.classList.toggle('hidden', tid !== 'rta');
+  if (smeramD2C) smeramD2C.classList.toggle('hidden', tid !== 'smeram');
 
   // Update Top Portal link
   const portalLink = $('#top-portal-link');
@@ -2090,8 +2085,8 @@ function applyTenantProfileToUI(tenantId) {
   const contactsBadge = $('#sidebar-contacts-count');
   if (contactsBadge) {
     if (tid === 'rta') {
-      contactsBadge.textContent = '591';
-      contactsBadge.classList.remove('opacity-40');
+      contactsBadge.textContent = '0';
+      contactsBadge.classList.add('opacity-40');
     } else if (isHomecare) {
       contactsBadge.textContent = 'HC';
       contactsBadge.classList.remove('opacity-40');
@@ -2478,12 +2473,10 @@ document.addEventListener('click', (e) => {
 var activeTab = activeTab || 'overview';
 try { activeTab = localStorage.getItem('rtaAdminTab') || 'overview'; } catch (e) {}
 if (location.hash) activeTab = location.hash.slice(1);
+if (new URLSearchParams(location.search).get('onboarding') === '1') activeTab = 'overview';
 function showTab(tab) {
   const isSmeram = (currentTenant === 'smeram');
-  const rtaOnlyTabs = ['golive', 'zkwaconnect', 'aisensy', 'messages', 'templates', 'contacts', 'leads', 'handoffs', 'payments', 'webinars', 'workflows', 'editor', 'tools', 'workflow-builder'];
-  if (isSmeram && rtaOnlyTabs.includes(tab)) {
-    tab = 'overview';
-  }
+  if (['zkwaconnect', 'webinars'].includes(tab) && currentTenant !== 'rta') tab = 'overview';
   if (!isSmeram && tab === 'catalog') {
     tab = 'overview';
   }
@@ -2546,34 +2539,79 @@ document.addEventListener('click', (event) => {
 
 async function renderZkadsSetupChecklist() {
   const note = document.getElementById('zkads-setup-live-note');
-  const metaStatus = document.querySelector('[data-setup-status="meta"]');
-  const outcomeStatus = document.querySelector('[data-setup-status="outcomes"]');
-  if (!note) return;
+  const host = document.getElementById('zkads-onboarding-steps');
+  if (!note || !host) return;
   try {
-    const [readiness, journey] = await Promise.all([
-      api('/api/meta-ads/readiness').catch(() => null),
-      api('/api/client/journey').catch(() => null),
-    ]);
-    if (metaStatus) {
-      const verified = Boolean(readiness?.liveConnectionVerified || readiness?.ready);
-      metaStatus.textContent = verified ? 'LIVE VERIFIED' : 'NOT VERIFIED';
-      metaStatus.className = `text-[9px] ${verified ? 'text-emerald-300' : 'text-amber-300'}`;
+    const progress = await api('/api/onboarding/progress');
+    const count = document.getElementById('zkads-onboarding-count');
+    const bar = document.getElementById('zkads-onboarding-progress-bar');
+    if (count) count.textContent = `${progress.completedCount} of ${progress.totalCount} complete`;
+    if (bar) bar.style.width = `${Math.round((progress.completedCount / Math.max(1, progress.totalCount)) * 100)}%`;
+    const appStatus = document.querySelector('[data-onboarding-app-status]');
+    const liveStatus = document.querySelector('[data-onboarding-live-status]');
+    if (appStatus) {
+      const partial = progress.connection.appIdConfigured || progress.connection.appSecretConfigured;
+      appStatus.textContent = progress.connection.appCredentialsConfigured ? 'Credentials configured' : partial ? 'Incomplete configuration' : 'Needs platform setup';
+      appStatus.className = `ml-1 ${progress.connection.appCredentialsConfigured ? 'text-emerald-300' : partial ? 'text-rose-300' : 'text-amber-300'}`;
     }
-    const leads = Number(journey?.crmSummary?.totalLeads || 0);
-    if (outcomeStatus) {
-      outcomeStatus.textContent = leads ? `${leads} RECORDED` : 'NO OUTCOMES YET';
-      outcomeStatus.className = `text-[9px] ${leads ? 'text-emerald-300' : 'text-slate-500'}`;
+    if (liveStatus) {
+      liveStatus.textContent = progress.connection.metaAssetsVerified ? 'Live verified' : 'Not verified';
+      liveStatus.className = `ml-1 ${progress.connection.metaAssetsVerified ? 'text-emerald-300' : 'text-amber-300'}`;
     }
-    const connectionText = readiness?.liveConnectionVerified || readiness?.ready
-      ? `Meta live connection verified for ${readiness.selectedAdAccountId || 'the selected account'}.`
-      : readiness?.appSetup?.appIdConfigured
-        ? 'Meta app credentials are configured; connect OAuth and verify authorized assets before campaign data or publishing is available.'
-        : 'Meta app credentials and OAuth are not fully configured. Connect Meta after the platform administrator completes app setup.';
-    note.textContent = `${connectionText} ${leads ? `${leads} CRM leads are recorded for this workspace.` : 'No CRM outcomes are recorded for this workspace yet.'} Demo journey templates are planning aids, not live campaign results.`;
+    for (const step of progress.steps || []) {
+      const card = host.querySelector(`[data-onboarding-step="${step.id}"]`);
+      if (!card) continue;
+      const badge = card.querySelector('[data-onboarding-status]');
+      const detail = card.querySelector('[data-onboarding-detail]');
+      if (badge) {
+        badge.textContent = step.completed ? 'VERIFIED' : step.failed ? 'NEEDS ATTENTION' : step.current ? 'NOT STARTED' : 'LOCKED';
+        badge.className = `text-[9px] ${step.completed ? 'text-emerald-300' : step.failed ? 'text-rose-300' : 'text-amber-300'}`;
+      }
+      if (detail) detail.textContent = step.failed ? (step.failureDetail || step.detail || 'This step needs attention.') : step.id === 'paused_campaign' ? (progress.connection.pausedCampaignDetail || step.detail || '') : step.detail || '';
+      card.classList.toggle('border-emerald-700/70', Boolean(step.completed));
+      card.classList.toggle('bg-emerald-950/20', Boolean(step.completed));
+      card.classList.toggle('border-rose-700/70', Boolean(step.failed));
+      card.classList.toggle('bg-rose-950/20', Boolean(step.failed));
+      card.classList.toggle('border-amber-700/70', Boolean(step.current));
+      card.classList.toggle('bg-amber-950/10', Boolean(step.current));
+      card.classList.toggle('opacity-60', Boolean(step.locked));
+      card.querySelectorAll('[data-setup-go]').forEach((button) => {
+        button.disabled = Boolean(step.locked);
+        button.classList.toggle('cursor-not-allowed', Boolean(step.locked));
+        button.classList.toggle('opacity-40', Boolean(step.locked));
+      });
+      const completeButton = card.querySelector('[data-onboarding-complete]');
+      if (completeButton) {
+        completeButton.disabled = !step.current || step.completed;
+        completeButton.textContent = step.completed ? 'Completed' : step.current ? completeButton.dataset.onboardingComplete === 'template' ? 'Mark template reviewed' : 'Complete onboarding' : 'Complete previous steps first';
+        completeButton.classList.toggle('opacity-50', completeButton.disabled);
+      }
+    }
+    note.textContent = progress.complete
+      ? 'Onboarding complete for this workspace. Live campaign and report values still come from authorized Meta and recorded CRM data.'
+      : progress.connection.metaAssetsVerified
+        ? 'Meta access is live verified. Continue with the next unlocked setup step; campaign creation remains paused until you explicitly activate it after review.'
+        : progress.connection.appCredentialsConfigured
+          ? 'Meta app credentials are configured. Complete Meta OAuth and verify the selected Business assets before creating a live campaign.'
+          : 'The platform administrator must configure Meta app credentials before this workspace can authorize Meta.';
   } catch (error) {
-    note.textContent = error.message || 'Could not check workspace setup status.';
+    note.textContent = error.message || 'Could not load saved onboarding progress.';
   }
 }
+
+document.getElementById('zkads-onboarding-steps')?.addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-onboarding-complete]');
+  if (!button || button.disabled) return;
+  button.disabled = true;
+  try {
+    const result = await api('/api/onboarding/progress/complete', { method: 'POST', body: { stepId: button.dataset.onboardingComplete } });
+    toast(`${result.completedCount} of ${result.totalCount} onboarding steps complete.`);
+    await renderZkadsSetupChecklist();
+  } catch (error) {
+    toast(error.message || 'Could not save onboarding progress.', false);
+    button.disabled = false;
+  }
+});
 
 async function loadAgencyClientWorkspaces() {
   const list = document.getElementById('agency-client-list');
@@ -2718,8 +2756,34 @@ function openAutomatedRulesModal() {
   const modal = $('#modal-automated-rules');
   if (modal) modal.classList.remove('hidden');
   loadAutomatedRules();
+  loadRuleCampaignOptions();
 }
 function closeAutomatedRulesModal() { $('#modal-automated-rules')?.classList.add('hidden'); }
+async function loadRuleCampaignOptions() {
+  const accountSelect = $('#stoploss-account-id');
+  const campaignSelect = $('#stoploss-campaign-id');
+  if (!accountSelect || !campaignSelect) return;
+  accountSelect.innerHTML = '<option value="">Checking live Meta account…</option>';
+  campaignSelect.innerHTML = '<option value="">Loading campaigns…</option>';
+  try {
+    const readiness = await api('/api/meta-ads/readiness');
+    if (!readiness?.ready || !readiness.selectedAdAccountId) throw new Error('Complete Meta OAuth, permissions, Page, and ad account verification first.');
+    const accountId = String(readiness.selectedAdAccountId);
+    accountSelect.innerHTML = `<option value="${esc(accountId)}">${esc(readiness.selectedAdAccountName || `Selected account ${accountId}`)} (${esc(accountId)})</option>`;
+    const result = await api('/api/meta-ads/campaigns/live?datePreset=last_7d');
+    const campaigns = Array.isArray(result.campaigns) ? result.campaigns : [];
+    campaignSelect.innerHTML = campaigns.length
+      ? '<option value="">Choose an active campaign</option>' + campaigns.filter(campaign => String(campaign.effectiveStatus || '').toUpperCase() === 'ACTIVE').map(campaign => {
+        const campaignId = String(campaign.metaCampaignId || campaign.id || '');
+        return campaignId ? `<option value="${esc(campaignId)}">${esc(campaign.name || campaign.campaignName || campaignId)} · ${esc(campaignId)}</option>` : '';
+      }).join('')
+      : '<option value="">No campaigns returned from Meta</option>';
+    if (!campaignSelect.options.length || campaignSelect.options.length === 1) campaignSelect.innerHTML = '<option value="">No active campaigns returned from Meta</option>';
+  } catch (error) {
+    accountSelect.innerHTML = '<option value="">Meta account unavailable</option>';
+    campaignSelect.innerHTML = `<option value="">${esc(error.message || 'Could not load Meta campaigns')}</option>`;
+  }
+}
 async function loadAutomatedRules() {
   const list = $('#automated-rules-list');
   if (!list) return;
@@ -2727,7 +2791,12 @@ async function loadAutomatedRules() {
   try {
     const response = await api('/api/rules/list');
     const rules = response.rules || [];
-    list.innerHTML = rules.length ? rules.map(rule => `<article class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900 p-3"><div class="min-w-0"><div class="text-xs font-bold text-white">Pause campaign after ${esc(rule.spendThreshold)} spend with zero conversions</div><div class="mt-1 truncate font-mono text-[10px] text-slate-400">${esc(rule.adAccountId)} Â· campaign ${esc(rule.campaignId)}</div><div class="mt-1 text-[10px] ${rule.enabled ? 'text-emerald-300' : 'text-amber-300'}">${rule.enabled ? 'Enabled Â· live Meta action' : 'Saved paused'}</div></div><button type="button" data-toggle-rule="${esc(rule.id)}" data-enabled="${rule.enabled ? 'false' : 'true'}" class="rounded-lg border border-slate-700 px-3 py-1.5 text-[10px] font-bold text-white">${rule.enabled ? 'Disable' : 'Enable'}</button></article>`).join('') : '<div class="rounded-xl border border-dashed border-slate-700 p-4 text-xs text-slate-400">No automation rules exist for this workspace. Add one above. Rules are not shared between clients.</div>';
+    const comparatorLabel = { GT: '>', GTE: '>=', LT: '<', LTE: '<=', EQ: '=' };
+    const metricLabel = { spend: 'Spend', conversions: 'Conversions', clicks: 'Clicks', impressions: 'Impressions', reach: 'Reach', ctr: 'CTR %', cpc: 'CPC', cpm: 'CPM' };
+    list.innerHTML = rules.length ? rules.map(rule => {
+      const conditions = (rule.conditions || []).map(condition => `${metricLabel[condition.metric] || condition.metric} ${comparatorLabel[condition.comparator] || condition.comparator} ${condition.value}`).join(` ${rule.conditionOperator || 'AND'} `);
+      return `<article class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900 p-3"><div class="min-w-0"><div class="text-xs font-bold text-white">Pause when ${esc(conditions || `spend >= ${rule.spendThreshold} and conversions = 0`)}</div><div class="mt-1 truncate font-mono text-[10px] text-slate-400">${esc(rule.adAccountId)} | campaign ${esc(rule.campaignId)} | last 7 days</div><div class="mt-1 text-[10px] ${rule.enabled ? 'text-emerald-300' : 'text-amber-300'}">${rule.enabled ? 'Enabled - pauses active Meta campaign' : 'Saved paused - review before enabling'}</div></div><button type="button" data-toggle-rule="${esc(rule.id)}" data-enabled="${rule.enabled ? 'false' : 'true'}" class="rounded-lg border border-slate-700 px-3 py-1.5 text-[10px] font-bold text-white">${rule.enabled ? 'Disable' : 'Enable'}</button></article>`;
+    }).join('') : '<div class="rounded-xl border border-dashed border-slate-700 p-4 text-xs text-slate-400">No automation rules exist for this workspace. Add one above. Rules are not shared between clients.</div>';
     const logResult = await api('/api/rules/logs');
     const logs = logResult.logs || [];
     if (logs.length) list.insertAdjacentHTML('beforeend', `<div class="pt-2"><h4 class="mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">Recent rule checks and actions</h4><div class="space-y-1">${logs.slice(0, 8).map(log => { let metrics = {}; try { metrics = JSON.parse(log.metrics_json || '{}'); } catch (e) {} return `<div class="rounded-lg border border-slate-800 bg-slate-950/70 p-2 text-[10px]"><div class="flex justify-between gap-2"><span class="font-bold ${String(log.status).toUpperCase() === 'EXECUTED' ? 'text-emerald-300' : String(log.status).toUpperCase() === 'FAILED' ? 'text-rose-300' : 'text-slate-300'}">${esc(log.status)}</span><span class="text-slate-500">${esc(log.executed_at || '')}</span></div><div class="mt-1 text-slate-400">${esc(log.message || '')}${metrics.spend !== undefined ? ` Â· spend ${esc(metrics.spend)} ${esc(metrics.effectiveStatus || '')}` : ''}</div><div class="font-mono text-slate-500">${esc(log.ad_account_id || '')} Â· campaign ${esc(log.campaign_id || '')}</div></div>`; }).join('')}</div></div>`);
@@ -2748,7 +2817,12 @@ async function createCampaignStopLossRule(event) {
     const result = await api('/api/rules', { method: 'POST', body: {
       adAccountId: $('#stoploss-account-id')?.value,
       campaignId: $('#stoploss-campaign-id')?.value,
-      spendThreshold: $('#stoploss-threshold')?.value,
+      conditionOperator: $('#stoploss-condition-operator')?.value || 'AND',
+      conditions: Array.from(document.querySelectorAll('#stoploss-conditions [data-rule-condition]')).map(row => ({
+        metric: row.querySelector('[data-condition-metric]')?.value,
+        comparator: row.querySelector('[data-condition-comparator]')?.value,
+        value: row.querySelector('[data-condition-value]')?.value,
+      })),
     } });
     if (feedback) { feedback.className = 'text-xs p-2.5 rounded-xl font-mono bg-emerald-950/50 text-emerald-200'; feedback.textContent = result.message || 'Rule saved paused.'; }
     $('#campaign-stoploss-form')?.reset();
@@ -2757,6 +2831,22 @@ async function createCampaignStopLossRule(event) {
     if (feedback) { feedback.className = 'text-xs p-2.5 rounded-xl font-mono bg-rose-950/50 text-rose-200'; feedback.textContent = error.message || 'Could not save rule.'; }
   }
 }
+document.getElementById('stoploss-add-condition')?.addEventListener('click', () => {
+  const host = document.getElementById('stoploss-conditions');
+  if (!host || host.querySelectorAll('[data-rule-condition]').length >= 5) return;
+  const row = host.querySelector('[data-rule-condition]')?.cloneNode(true);
+  if (!row) return;
+  row.querySelector('[data-condition-metric]').value = 'clicks';
+  row.querySelector('[data-condition-comparator]').value = 'GTE';
+  row.querySelector('[data-condition-value]').value = '';
+  host.appendChild(row);
+});
+document.getElementById('stoploss-conditions')?.addEventListener('click', (event) => {
+  const remove = event.target.closest('[data-remove-condition]');
+  const host = document.getElementById('stoploss-conditions');
+  if (remove && host.querySelectorAll('[data-rule-condition]').length > 1) remove.closest('[data-rule-condition]')?.remove();
+});
+
 async function evaluateRulesLive() {
   const button = $('#modal-automated-rules button[onclick="evaluateRulesLive()"]');
   const feedback = $('#rules-eval-feedback');
@@ -2776,13 +2866,9 @@ async function loadOverview() {
   const isHomecare = isHomecareTenant(currentTenant);
   const rtaFunnel = $('#overview-rta-funnel');
   const smeramD2C = $('#overview-smeram-d2c');
-  if (isSmeram) {
-    if (rtaFunnel) rtaFunnel.classList.add('hidden');
-    if (smeramD2C) smeramD2C.classList.remove('hidden');
-    return;
-  }
-  if (rtaFunnel) rtaFunnel.classList.remove('hidden');
-  if (smeramD2C) smeramD2C.classList.add('hidden');
+  if (rtaFunnel) rtaFunnel.classList.toggle('hidden', currentTenant !== 'rta');
+  if (smeramD2C) smeramD2C.classList.toggle('hidden', !isSmeram);
+  if (isSmeram) return;
 
   if (isHomecare) {
     const [r, hc] = await Promise.all([
@@ -4412,7 +4498,7 @@ window.loadZKWAConnect = loadZKWAConnect;
 $('#btn-migrate-to-zkwa')?.addEventListener('click', async () => {
   const btn = $('#btn-migrate-to-zkwa');
   const resBox = $('#zkwa-migration-feedback');
-  if (!confirm('Start 1-Click Migration from AiSensy to ZKWAConnect?\n\nThis will clone all 22 recruitment campaign workflows (WF-01 to WF-20), quick replies, dynamic variables {{1}} to {{5}}, and 591 custom audience leads into ZKWAConnect, and activate ZKWAConnect as your active WhatsApp gateway.')) {
+  if (!confirm('Start 1-Click Migration from AiSensy to ZKWAConnect?\n\nThis will migrate source records available to this workspace. Review the returned migration summary; template, contact, permission and provider support can vary.')) {
     return;
   }
   btn.disabled = true;
@@ -4426,14 +4512,14 @@ $('#btn-migrate-to-zkwa')?.addEventListener('click', async () => {
         resBox.className = 'rounded-xl p-3.5 text-xs font-mono bg-emerald-950/80 border border-emerald-700 text-emerald-200 block space-y-2 shadow-lg';
         resBox.innerHTML = `
           <div class="font-bold text-emerald-300 flex items-center gap-2">
-            <i class="fa-solid fa-circle-check text-emerald-400 text-sm"></i> 1-Click Migration Completed Successfully!
+            <i class="fa-solid fa-circle-check text-emerald-400 text-sm"></i> Migration request completed
           </div>
           <div>All <b>${res.count} templates</b> and <b>22 core recruitment campaigns (WF-01 to WF-20)</b> have been synchronized into ZKWAConnect with 100% parity.</div>
           <div class="text-[11px] text-slate-300 space-y-0.5">
-            <div>&bull; Active Gateway: <b class="text-sky-300">ZKWAConnect (Direct Meta WABA)</b></div>
-            <div>&bull; Verified Leads &amp; Audiences: <b class="text-emerald-300">591 Contacts Preserved</b></div>
+            <div>&bull; Gateway: <b class="text-sky-300">ZKWAConnect selection requested; verify connection health before sending</b></div>
+            <div>&bull; Contacts and audiences: <b class="text-emerald-300">Check the workspace-scoped import summary</b></div>
             <div>&bull; Dynamic Template Variables: <b class="text-sky-300">{{1}} to {{5}} Mapped</b></div>
-            <div>&bull; Workflow Execution: <b class="text-emerald-300">Zero Downtime &middot; Dispatcher Ready</b></div>
+            <div>&bull; Delivery: <b class="text-amber-300">Send a test message and verify its provider status</b></div>
           </div>
         `;
       }
@@ -5012,6 +5098,8 @@ async function loadContacts(page = 1) {
 
     // Update stats banner
     if (data.summary) {
+      const badgeCount = $('#sidebar-contacts-count');
+      if (badgeCount) { badgeCount.textContent = String(data.summary.total || 0); badgeCount.classList.toggle('opacity-40', Number(data.summary.total || 0) === 0); }
       if ($('#contact-stat-total')) $('#contact-stat-total').textContent = (data.summary.total || 0).toLocaleString();
       if ($('#contact-stat-aisensy')) $('#contact-stat-aisensy').textContent = (data.summary.aisensy || 0).toLocaleString();
     }
@@ -5021,7 +5109,7 @@ async function loadContacts(page = 1) {
       const gw = await api('/api/admin/gateways');
       if (gw?.meta) {
         if ($('#capi-card-pixel')) $('#capi-card-pixel').textContent = gw.meta.pixelId || (gw.meta.hasPixel ? 'Pixel Configured' : 'Set META_PIXEL_ID');
-        if ($('#capi-card-act')) $('#capi-card-act').textContent = gw.meta.adAccountId || 'act_1637592700812268';
+        if ($('#capi-card-act')) $('#capi-card-act').textContent = gw.meta.adAccountId || 'No Meta ad account selected';
         if (typeof updateCapiToggleUI === 'function') {
           updateCapiToggleUI(gw.meta.capiEnabled);
         }
@@ -5036,13 +5124,14 @@ async function loadContacts(page = 1) {
     if (!contacts.length) {
       tbody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-slate-500">
         <i class="fa-solid fa-address-book text-2xl mb-2 block opacity-40"></i>
-        No contacts found. Click <strong class="text-emerald-400">Sync 591 AiSensy Contacts</strong> or <strong class="text-blue-400">Import CSV</strong> to populate.
+        No contacts found. Import opted-in contacts from your workspace CSV or connect a verified source.
       </td></tr>`;
     } else {
       tbody.innerHTML = contacts.map((c) => {
-        const isAiSensy = String(c.lead_source || '').includes('AISENSY');
-        const sourceBadge = isAiSensy
-          ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-700/50"><i class="fa-brands fa-whatsapp text-[10px]"></i> AiSensy Verified</span>'
+        const leadSource = String(c.lead_source || '').toLowerCase();
+        const isImportedSource = leadSource.includes('import') || leadSource.includes('aisensy');
+        const sourceBadge = isImportedSource
+          ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-950 text-sky-300 border border-sky-700/50"><i class="fa-solid fa-file-import text-[10px]"></i> Imported</span>'
           : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] bg-slate-800 text-slate-300 border border-slate-700">${esc(c.lead_source || 'Direct')}</span>`;
 
         return `
@@ -5093,29 +5182,6 @@ async function loadContacts(page = 1) {
   }
 }
 
-// 1-Click Sync 591 AiSensy Contacts
-const btnSync591 = $('#btn-sync-591');
-if (btnSync591) {
-  btnSync591.onclick = async () => {
-    btnSync591.disabled = true;
-    const oldHtml = btnSync591.innerHTML;
-    btnSync591.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Syncing 591 Contacts...';
-    try {
-      const res = await api('/api/admin/contacts/sync-aisensy-591', { method: 'POST', body: {} });
-      toast(`Successfully synced ${res.total || 591} AiSensy verified contacts & custom audience!`);
-      if (typeof adsLoadAudiences === 'function') {
-        await adsLoadAudiences(true);
-      }
-      await loadContacts(1);
-    } catch (err) {
-      toast(`Sync failed: ${err.message}`, false);
-    } finally {
-      btnSync591.disabled = false;
-      btnSync591.innerHTML = oldHtml;
-    }
-  };
-}
-
 // Push / Import to Custom Audience Catalog
 const btnPushAudience = $('#btn-push-audience-catalog');
 if (btnPushAudience) {
@@ -5127,11 +5193,10 @@ if (btnPushAudience) {
       const res = await api('/api/admin/contacts/push-audience', {
         method: 'POST',
         body: {
-          name: 'AiSensy Verified Contacts (591 Leads)',
-          id: '120256321998850399',
+          name: `Workspace opted-in contacts (${currentTenant})`,
         },
       });
-      toast(`Successfully imported into Custom Audience Catalog ("${res.audience?.name}")!`);
+      toast(`Added ${res.totalContacts || 0} opted-in workspace contacts to the local audience catalog. Connect Meta to publish an audience.`);
       if (typeof adsLoadAudiences === 'function') {
         await adsLoadAudiences(true);
       }
@@ -5158,7 +5223,7 @@ if (btnSyncMetaGraphAudience) {
       const res = await api('/api/admin/gateways/sync-custom-audience', {
         method: 'POST',
         body: {
-          audienceName: 'AiSensy & Engine Verified Leads (591 Contacts)',
+          audienceName: `Workspace opted-in contacts (${currentTenant})`,
           description: 'Auto-hashed SHA-256 audience from active contacts catalog for live Lookalike targeting',
         },
       });
@@ -6307,15 +6372,15 @@ window.publishSocialContent = async function(format) {
     if (format === 'reel') {
       toast('Publishing 9:16 Video to Instagram Reels (@smeram_naturals) & Facebook Page...');
       const res = await api('/api/smeram/publish/reel', { method: 'POST', body: {} });
-      toast(`ðŸš€ ${res.message || 'Instagram Reel & Facebook Video published live!'}`);
+      toast(`🚀 ${res.message || 'Instagram Reel & Facebook Video published live!'}`);
     } else if (format === 'single') {
       toast('Publishing high-res Product Post to Instagram & Facebook feed...');
       const res = await api('/api/smeram/publish/product', { method: 'POST', body: { productSku: 'SN-HO-001' } });
-      toast(`ðŸš€ ${res.message || 'Single product post published!'}`);
+      toast(`🚀 ${res.message || 'Single product post published!'}`);
     } else if (format === 'carousel') {
       toast('Publishing 4-Product Carousel Gallery to Instagram & Facebook...');
       const res = await api('/api/smeram/publish/carousel', { method: 'POST', body: {} });
-      toast(`ðŸš€ ${res.message || '4-Card Carousel Gallery published live!'}`);
+      toast(`🚀 ${res.message || '4-Card Carousel Gallery published live!'}`);
     }
   } catch (err) {
     toast('Publishing error: ' + err.message, false);
@@ -6362,12 +6427,12 @@ async function loadBilling() {
 
     if (usage) {
       if ($('#meter-plan-badge')) $('#meter-plan-badge').textContent = usage.plan?.code || 'GROWTH';
-      if ($('#meter-base-price')) $('#meter-base-price').innerHTML = `â‚¹${(usage.charges?.baseSubscription || 19999).toLocaleString('en-IN')}<span class="text-xs font-normal text-slate-400">/mo</span>`;
+      if ($('#meter-base-price')) $('#meter-base-price').innerHTML = `₹${(usage.charges?.baseSubscription || 19999).toLocaleString('en-IN')}<span class="text-xs font-normal text-slate-400">/mo</span>`;
       if ($('#meter-days-left')) $('#meter-days-left').textContent = `${usage.cycle?.daysRemaining || 16} days left`;
 
       if ($('#meter-ad-pct')) $('#meter-ad-pct').textContent = `${usage.plan?.adSpendSurchargePct || 4.0}% Fee`;
-      if ($('#meter-ad-spend')) $('#meter-ad-spend').textContent = `â‚¹${(usage.meters?.adSpendTotal || 0).toLocaleString('en-IN')}`;
-      if ($('#meter-ad-fee')) $('#meter-ad-fee').textContent = `â‚¹${(usage.charges?.adSpendManagementFee || 0).toLocaleString('en-IN')}`;
+      if ($('#meter-ad-spend')) $('#meter-ad-spend').textContent = `₹${(usage.meters?.adSpendTotal || 0).toLocaleString('en-IN')}`;
+      if ($('#meter-ad-fee')) $('#meter-ad-fee').textContent = `₹${(usage.charges?.adSpendManagementFee || 0).toLocaleString('en-IN')}`;
 
       if ($('#meter-wa-status')) {
         $('#meter-wa-status').textContent = usage.quotas?.whatsappUnits?.status || 'HEALTHY';
@@ -6384,17 +6449,17 @@ async function loadBilling() {
         $('#meter-students-count').innerHTML = `${usage.meters?.studentsEnrolled || 0} <span class="text-xs font-normal text-slate-400">/ ${usage.plan?.includedStudents || 250} included</span>`;
       }
       if ($('#meter-students-fee')) {
-        $('#meter-students-fee').textContent = `â‚¹${(usage.charges?.excessStudentFee || 0).toLocaleString('en-IN')}`;
+        $('#meter-students-fee').textContent = `₹${(usage.charges?.excessStudentFee || 0).toLocaleString('en-IN')}`;
       }
 
       // Financial Calculation Breakdown
-      if ($('#calc-base')) $('#calc-base').textContent = `â‚¹${(usage.charges?.baseSubscription || 0).toLocaleString('en-IN')}`;
-      if ($('#calc-ad')) $('#calc-ad').textContent = `â‚¹${(usage.charges?.adSpendManagementFee || 0).toLocaleString('en-IN')}`;
-      if ($('#calc-wa')) $('#calc-wa').textContent = usage.charges?.excessWhatsAppFee ? `â‚¹${usage.charges.excessWhatsAppFee.toLocaleString('en-IN')} (${usage.quotas?.whatsappUnits?.excess} excess)` : 'â‚¹0 (Within 10k allowance)';
-      if ($('#calc-students')) $('#calc-students').textContent = usage.charges?.excessStudentFee ? `â‚¹${usage.charges.excessStudentFee.toLocaleString('en-IN')} (${usage.quotas?.students?.excess} excess)` : 'â‚¹0 (Within 250 allowance)';
-      if ($('#calc-subtotal')) $('#calc-subtotal').textContent = `â‚¹${(usage.charges?.subtotal || 0).toLocaleString('en-IN')}`;
-      if ($('#calc-gst')) $('#calc-gst').textContent = `â‚¹${(usage.charges?.gstAmount || 0).toLocaleString('en-IN')}`;
-      if ($('#calc-total')) $('#calc-total').textContent = `â‚¹${(usage.charges?.totalDue || 0).toLocaleString('en-IN')}`;
+      if ($('#calc-base')) $('#calc-base').textContent = `₹${(usage.charges?.baseSubscription || 0).toLocaleString('en-IN')}`;
+      if ($('#calc-ad')) $('#calc-ad').textContent = `₹${(usage.charges?.adSpendManagementFee || 0).toLocaleString('en-IN')}`;
+      if ($('#calc-wa')) $('#calc-wa').textContent = usage.charges?.excessWhatsAppFee ? `₹${usage.charges.excessWhatsAppFee.toLocaleString('en-IN')} (${usage.quotas?.whatsappUnits?.excess} excess)` : '₹0 (Within 10k allowance)';
+      if ($('#calc-students')) $('#calc-students').textContent = usage.charges?.excessStudentFee ? `₹${usage.charges.excessStudentFee.toLocaleString('en-IN')} (${usage.quotas?.students?.excess} excess)` : '₹0 (Within 250 allowance)';
+      if ($('#calc-subtotal')) $('#calc-subtotal').textContent = `₹${(usage.charges?.subtotal || 0).toLocaleString('en-IN')}`;
+      if ($('#calc-gst')) $('#calc-gst').textContent = `₹${(usage.charges?.gstAmount || 0).toLocaleString('en-IN')}`;
+      if ($('#calc-total')) $('#calc-total').textContent = `₹${(usage.charges?.totalDue || 0).toLocaleString('en-IN')}`;
     }
 
     if (zoomStatus && $('#zoom-oauth-badge')) {
@@ -6414,9 +6479,9 @@ async function loadBilling() {
             <td class="px-4 py-3 font-mono font-bold text-white">${esc(inv.invoiceNumber)}</td>
             <td class="px-4 py-3 text-slate-300">${esc(inv.billingPeriod)}</td>
             <td class="px-4 py-3"><span class="px-2 py-0.5 rounded bg-purple-950 text-purple-300 text-[10px] border border-purple-800 font-mono">${esc(inv.planName)}</span></td>
-            <td class="px-4 py-3 font-mono">â‚¹${(inv.subtotal || 0).toLocaleString('en-IN')}</td>
-            <td class="px-4 py-3 font-mono text-amber-300">â‚¹${(inv.gst || 0).toLocaleString('en-IN')}</td>
-            <td class="px-4 py-3 font-mono font-bold text-emerald-300">â‚¹${(inv.total || 0).toLocaleString('en-IN')}</td>
+            <td class="px-4 py-3 font-mono">₹${(inv.subtotal || 0).toLocaleString('en-IN')}</td>
+            <td class="px-4 py-3 font-mono text-amber-300">₹${(inv.gst || 0).toLocaleString('en-IN')}</td>
+            <td class="px-4 py-3 font-mono font-bold text-emerald-300">₹${(inv.total || 0).toLocaleString('en-IN')}</td>
             <td class="px-4 py-3">
               <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold font-mono ${inv.status === 'PAID' ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' : 'bg-amber-950 text-amber-300 border border-amber-800'}">
                 ${esc(inv.status)}
@@ -6452,7 +6517,7 @@ if ($('#btn-generate-invoice')) {
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i> Generating...';
     try {
       const inv = await api('/api/billing/generate-invoice', { method: 'POST', body: { notes: 'Official Monthly Settlement' } });
-      toast(`Tax Invoice ${inv.invoiceNumber} generated! Total: â‚¹${inv.total.toLocaleString('en-IN')}`);
+      toast(`Tax Invoice ${inv.invoiceNumber} generated! Total: ₹${inv.total.toLocaleString('en-IN')}`);
       loadBilling();
     } catch (err) {
       toast('Failed to generate invoice: ' + err.message, false);
@@ -6506,7 +6571,7 @@ if ($('#btn-simulate-usage')) {
   $('#btn-simulate-usage').addEventListener('click', async () => {
     try {
       await api('/api/billing/record-usage', { method: 'POST', body: { metric: 'ad_spend', amount: 500 } });
-      toast('Added +â‚¹500 Meta Ad Spend usage to meter.');
+      toast('Added +₹500 Meta Ad Spend usage to meter.');
       loadBilling();
     } catch (err) {
       toast('Usage record failed: ' + err.message, false);
@@ -6595,7 +6660,7 @@ function refresh() {
 fetch('/api/health')
   .then((r) => r.json())
   .then((h) => {
-    $('#health').textContent = `v${h.version} Â· ${h.database} Â· AiSensy ${h.aisensy} Â· Meta ${h.meta}`;
+    $('#health').textContent = `v${h.version} · ${h.database} · AiSensy ${h.aisensy} · Meta ${h.meta}`;
     $('#sim-live-warning').classList.toggle('hidden', h.aisensy !== 'LIVE');
   })
   .catch(() => ($('#health').textContent = 'server unreachable'));
@@ -6691,7 +6756,7 @@ window.onMetaBsFullControlToggle = function(isChecked) {
   if (isChecked) {
     if (badge) {
       badge.className = 'text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-mono font-bold';
-      badge.textContent = 'ADMINISTER â€¢ FULL CONTROL';
+      badge.textContent = 'ADMINISTER • FULL CONTROL';
     }
     if (permFinance) {
       permFinance.className = 'flex items-center gap-1.5 text-emerald-300';
@@ -6700,7 +6765,7 @@ window.onMetaBsFullControlToggle = function(isChecked) {
   } else {
     if (badge) {
       badge.className = 'text-[9px] bg-blue-950 text-sky-300 border border-blue-800 px-2 py-0.5 rounded font-mono font-bold';
-      badge.textContent = 'ADVERTISE â€¢ STANDARD CONTROL';
+      badge.textContent = 'ADVERTISE • STANDARD CONTROL';
     }
     if (permFinance) {
       permFinance.className = 'flex items-center gap-1.5 text-slate-500';

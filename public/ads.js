@@ -79,129 +79,7 @@ function renderSmeramCampaignsDashboard(container) {
       .finally(() => { window._smeram_campaigns_fetching = false; });
   }
 
-  const allCamps = (window.SMERAM_CAMPAIGNS_CACHE && window.SMERAM_CAMPAIGNS_CACHE.length)
-    ? window.SMERAM_CAMPAIGNS_CACHE
-    : [
-        {
-          id: 'smeram_camp_01',
-          campaignName: 'Smeram Hair Oil - AI Video Ad',
-          product: 'Hair Oil – AI-generated promotional video',
-          platform: 'Facebook / Instagram',
-          campaignObjective: 'Sales / Website conversion',
-          budget: 999.99,
-          amountSpent: 0.00,
-          impressions: 0,
-          reach: 0,
-          linkClicks: 0,
-          websiteVisits: 0,
-          conversions: 0,
-          campaignStatus: 'Ready to Run',
-          lastSynced: 'Not Published Yet (Ready to Run on Meta)',
-          whatsappSync: { synced: true, client: 'Smeram_Industries', apiUrl: 'https://api.zkwaconnect.in/api/v1' },
-          lastSyncedWithWhatsApp: '2026-11-27T10:30:00.000Z',
-          primaryText: 'Stop hair fall & stimulate natural hair growth with 100% authentic Ayurvedic Herbal Hair Oil made via Sneha Kalka Drava method. 🌿',
-          headline: 'Smeram Hair Oil - AI Video Ad',
-          adDestination: 'https://smeram-naturals.in/product/hair-oil',
-          ctaRecommended: 'Shop Now',
-          ads: [
-            { adName: 'Hair Oil 9:16 AI Video Reel', creativeType: '9:16 Video', spend: 0, impressions: 0, clicks: 0 }
-          ]
-        },
-        {
-          id: 'smeram_camp_02',
-          campaignName: 'Smeram Hair Oil – Traditional Herbal Care (Post)',
-          product: 'Hair Oil – Promotional post',
-          platform: 'Facebook / Instagram',
-          campaignObjective: 'Sales / Website conversion',
-          budget: 500,
-          amountSpent: 0,
-          impressions: 0,
-          reach: 0,
-          linkClicks: 0,
-          websiteVisits: 0,
-          conversions: 0,
-          campaignStatus: 'Draft',
-          lastSynced: 'Draft Ad (Unpublished)',
-          whatsappSync: { synced: true, client: 'Smeram_Industries', apiUrl: 'https://api.zkwaconnect.in/api/v1' },
-          lastSyncedWithWhatsApp: '2026-11-27T10:30:00.000Z',
-          primaryText: 'Pure cold-pressed coconut oil infused with 18 rare Ayurvedic herbs. See real results in 3 weeks.',
-          headline: 'Herbal Hair Care Feed Post',
-          adDestination: 'https://smeram-naturals.in/product/hair-oil',
-          ctaRecommended: 'Shop Now',
-          ads: [
-            { adName: 'Hair Oil 1:1 Feed Post', creativeType: '1:1 Image', spend: 0, impressions: 0, clicks: 0 }
-          ]
-        },
-        {
-          id: 'smeram_camp_03',
-          campaignName: 'Virali Thailam – Ayurvedic Ortho Joint Pain Relief',
-          product: 'Virali Thailam',
-          platform: 'Facebook / Instagram',
-          campaignObjective: 'Sales / Website conversion',
-          budget: 500,
-          amountSpent: 0,
-          impressions: 0,
-          reach: 0,
-          linkClicks: 0,
-          websiteVisits: 0,
-          conversions: 0,
-          campaignStatus: 'Draft',
-          lastSynced: 'Draft Ad (Unpublished)',
-          primaryText: 'Traditional Siddha & Ayurvedic medicated oil for fast knee, back and shoulder joint pain relief.',
-          headline: 'Virali Thailam Ortho Joint Relief',
-          adDestination: 'https://smeram-naturals.in/product/virali-thailam',
-          ctaRecommended: 'Shop Now',
-          ads: [
-            { adName: 'Virali Thailam 1:1 Pain Relief Post', creativeType: '1:1 Image', spend: 0, impressions: 0, clicks: 0 }
-          ]
-        },
-        {
-          id: 'smeram_camp_04',
-          campaignName: 'Ayurgold Face Pack – Natural Radiance & Glow',
-          product: 'Ayurgold Face Pack',
-          platform: 'Facebook / Instagram',
-          campaignObjective: 'Sales / Website conversion',
-          budget: 500,
-          amountSpent: 0,
-          impressions: 0,
-          reach: 0,
-          linkClicks: 0,
-          websiteVisits: 0,
-          conversions: 0,
-          campaignStatus: 'Draft',
-          lastSynced: 'Draft Ad (Unpublished)',
-          primaryText: 'Wild Turmeric & Red Sandalwood Ayurvedic Face Pack for glowing, blemish-free skin.',
-          headline: 'Ayurgold Herbal Skin Radiance',
-          adDestination: 'https://smeram-naturals.in/product/ayurgold-facepack',
-          ctaRecommended: 'Shop Now',
-          ads: [
-            { adName: 'Ayurgold 1:1 Glow Reel', creativeType: '1:1 Video/Image', spend: 0, impressions: 0, clicks: 0 }
-          ]
-        },
-        {
-          id: 'smeram_camp_05',
-          campaignName: 'Health Mix with Nuts – Traditional Nutrition',
-          product: 'Health Mix with Nuts',
-          platform: 'Facebook / Instagram',
-          campaignObjective: 'Sales / Website conversion',
-          budget: 500,
-          amountSpent: 0,
-          impressions: 0,
-          reach: 0,
-          linkClicks: 0,
-          websiteVisits: 0,
-          conversions: 0,
-          campaignStatus: 'Draft',
-          lastSynced: 'Draft Ad (Unpublished)',
-          primaryText: 'Nutrient-rich sprouted multigrain and dry fruits mix for healthy family breakfast.',
-          headline: 'Health Mix with Nuts Post',
-          adDestination: 'https://smeram-naturals.in/product/health-mix',
-          ctaRecommended: 'Shop Now',
-          ads: [
-            { adName: 'Health Mix 1:1 Nutri Post', creativeType: '1:1 Image', spend: 0, impressions: 0, clicks: 0 }
-          ]
-        }
-      ];
+  const allCamps = Array.isArray(window.SMERAM_CAMPAIGNS_CACHE) ? window.SMERAM_CAMPAIGNS_CACHE : [];
 
   if (!window.SMERAM_CAMPAIGNS_CACHE) {
     window.SMERAM_CAMPAIGNS_CACHE = allCamps;
@@ -231,7 +109,7 @@ function renderSmeramCampaignsDashboard(container) {
   const lastAcctSync = window.SMERAM_META_LAST_SYNC || {};
   const acctSyncFmt = formatMetaSyncTime(lastAcctSync.lastMetaSyncedAt, 'Not synced with Meta Ads Manager yet');
   const analyticsSyncFmt = formatMetaSyncTime(lastAcctSync.lastAnalyticsSyncedAt, 'Analytics not pulled yet');
-  const smeramActId = window.SMERAM_AD_ACCOUNT_ID || 'act_1188979787029754';
+  const smeramActId = window.SMERAM_AD_ACCOUNT_ID || 'Not connected';
 
   const totalSpent = allCamps.reduce((acc, c) => acc + (Number(c.amountSpent) || 0), 0);
   const totalImpr = allCamps.reduce((acc, c) => acc + (Number(c.impressions) || 0), 0);
@@ -741,7 +619,7 @@ function getCurrentTenantId() {
     const stored = (typeof localStorage !== 'undefined') ? (localStorage.getItem('tenantId') || localStorage.getItem('activeTenant')) : null;
     if (stored) return String(stored).toLowerCase();
   } catch (e) {}
-  return 'smeram';
+  return 'workspace';
 }
 function getCurrentTenant() {
   return getCurrentTenantId();
@@ -1013,6 +891,9 @@ const WORKFLOW_OPTIONS = [
 ];
 
 const defaultWfForStream = { FRESHER: 'WF-03A', EXPERIENCED: 'WF-03B', SENIOR: 'WF-03C' };
+const getWorkflowOptionsForTenant = () => getCurrentTenantId() === 'rta' ? WORKFLOW_OPTIONS : [];
+const workflowTemplateOptionsHtml = (selected) => { const options = getWorkflowOptionsForTenant(); return options.length ? options.map((opt) => `<option value="${opt.code}" ${opt.code === selected ? 'selected' : ''}>${esc(opt.label)}</option>`).join('') : '<option value="">No workspace workflow connected</option>'; };
+const workflowBlockOptionsHtml = (template, selected) => { const options = getWorkflowOptionsForTenant().find((item) => item.code === template)?.blocks || []; return options.length ? options.map((block) => `<option value="${block.id}" ${block.id === selected ? 'selected' : ''}>${esc(block.label)}</option>`).join('') : '<option value="">No workflow block</option>'; };
 
 function normalizeIceItem(item, stream = ADS.stream) {
   const defaultWf = defaultWfForStream[stream] || 'WF-03A';
@@ -2477,13 +2358,13 @@ function adsRenderWizard() {
                     <div>
                       <label class="block text-[10px] text-slate-400 mb-0.5">Workflow Template</label>
                       <select data-ad-ice-tpl="${i}" class="${ADS_INPUT} text-xs">
-                        ${WORKFLOW_OPTIONS.map(opt => `<option value="${opt.code}" ${opt.code === ice.workflowTemplate ? 'selected' : ''}>${esc(opt.label)}</option>`).join('')}
+                        ${workflowTemplateOptionsHtml(ice.workflowTemplate)}
                       </select>
                     </div>
                     <div>
                       <label class="block text-[10px] text-slate-400 mb-0.5">Workflow Block</label>
                       <select data-ad-ice-block="${i}" class="${ADS_INPUT} text-xs">
-                        ${(WORKFLOW_OPTIONS.find(o => o.code === ice.workflowTemplate)?.blocks || WORKFLOW_OPTIONS[0].blocks).map(b => `<option value="${b.id}" ${b.id === ice.workflowBlock ? 'selected' : ''}>${esc(b.label)}</option>`).join('')}
+                        ${workflowBlockOptionsHtml(ice.workflowTemplate, ice.workflowBlock)}
                       </select>
                     </div>
                   </div>
@@ -2777,13 +2658,13 @@ function adsRender() {
                     <div>
                       <label class="block text-[11px] text-slate-400 mb-1 font-medium">Choose Workflow Template</label>
                       <select data-ad-ice-tpl="${i}" class="${ADS_INPUT} text-xs">
-                        ${WORKFLOW_OPTIONS.map((opt) => `<option value="${opt.code}" ${opt.code === ice.workflowTemplate ? 'selected' : ''}>${esc(opt.label)}</option>`).join('')}
+                        ${workflowTemplateOptionsHtml(ice.workflowTemplate)}
                       </select>
                     </div>
                     <div>
                       <label class="block text-[11px] text-slate-400 mb-1 font-medium">Select Block (Choose Workflow Blocks)</label>
                       <select data-ad-ice-block="${i}" class="${ADS_INPUT} text-xs">
-                        ${(WORKFLOW_OPTIONS.find((o) => o.code === ice.workflowTemplate)?.blocks || WORKFLOW_OPTIONS[0].blocks).map((b) => `<option value="${b.id}" ${b.id === ice.workflowBlock ? 'selected' : ''}>${esc(b.label)}</option>`).join('')}
+                        ${workflowBlockOptionsHtml(ice.workflowTemplate, ice.workflowBlock)}
                       </select>
                     </div>
                   </div>
@@ -3029,7 +2910,7 @@ function adsBind() {
     if (el.dataset.adIceTpl !== undefined) {
       const idx = Number(el.dataset.adIceTpl);
       p.icebreakers[idx].workflowTemplate = el.value;
-      const opt = WORKFLOW_OPTIONS.find((o) => o.code === el.value);
+      const opt = getWorkflowOptionsForTenant().find((o) => o.code === el.value);
       p.icebreakers[idx].workflowBlock = opt?.blocks[0]?.id || '';
       adsMarkDirty();
       adsRender();

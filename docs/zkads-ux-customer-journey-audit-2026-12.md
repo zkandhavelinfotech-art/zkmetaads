@@ -1,6 +1,6 @@
 # ZKAds UX and Customer Journey Audit
 
-**Review date:** 19 December 2026  
+**Review date:** 20 December 2026
 **Scope:** Customer-facing UX from registration and identity login through client workspaces, Meta/Google Ads authorization, campaign creation, reports, team access, billing, and client portal.  
 **Method:** Static source review of public HTML/JS, Express routes, OAuth handlers, access control, campaign/report services, and existing product/technical audit. No live Meta, Google, or payment account was connected, and no browser-based usability session was performed. Findings about visual polish and responsive behavior therefore require a follow-up viewport review.
 
@@ -8,31 +8,31 @@
 
 ZKAds has useful foundations: a mobile-aware sidebar, industry-specific project scenarios, a six-step Meta campaign wizard, a Meta live-readiness checklist, persisted Meta activation approvals, a separate Google Ads Search panel, team invitations, account-level permission controls, and a client reporting portal.
 
-The customer journey is **not yet cohesive enough for a paid self-serve SaaS launch**. It presents multiple product identities and overlapping dashboard shells, asks customers to infer the difference between signing into ZKAds and authorizing ad platforms, and mixes live, local-draft, demo, and legacy campaign workflows. Pricing/signup labels do not match the newer subscription catalog. Campaign and reporting actions can look more complete than the underlying channel workflows.
+The customer journey is **not yet cohesive enough for a paid self-serve SaaS launch**. It presents multiple product identities and overlapping dashboard shells, asks customers to infer the difference between signing into ZKAds and authorizing ad platforms, and mixes live, local-draft, demo, and legacy campaign workflows. Campaign and reporting actions can look more complete than the underlying channel workflows.
 
 The highest-value experience is a clean agency/client workspace with vertical setup journeys, a reliable connection center, truthful platform readiness, and campaign/report screens that expose only actions supported for the selected platform. This aligns with ZKAds' agency plus vertical-journey product direction while keeping native platform behavior visible.
 
-## Implementation update — 19 December 2026
+## Implementation update - 20 December 2026
 
-The admin overview now starts with a seven-step setup checklist linking workspace selection, Meta verification, campaign templates and creation, journey setup, outcome review, and client reports. Meta setup copy distinguishes configured app credentials from a verified live connection and labels journey templates as planning aids rather than live results. Agency owners/admins can list and create client workspaces under their own agency plan, open a child workspace through a signed agency-scoped session, and return to the agency workspace. This makes existing-client/new-client selection available before campaign work. These changes are source-level and have not been validated in a browser or against a live agency subscription.
+The source defines nine ordered tenant-scoped setup steps and progress APIs, but the customer surface is still a dashboard checklist with links and manual acknowledgements. It has not passed browser end-to-end acceptance as a real guided onboarding flow, so treat the nine-stage gate as unverified. New signup records start as `NOT_CONNECTED`; simulated state does not satisfy the Meta checks. Agency workspace routes are source-level and also need browser acceptance.
 
-The checklist points to existing campaign/reporting surfaces; it does not make every platform workflow complete. The workflow canvas remains a vertical/template editor rather than a general trigger-condition-action automation builder. The India price table in the product idea is a pricing hypothesis and has not been applied to the live subscription catalog or checkout.
+The checklist points to existing campaign/reporting surfaces; it does not make every platform workflow complete or prevent a user from reaching those surfaces outside the checklist. Campaign automation now has a separate condition builder for up to five fresh Meta metric conditions (AND/OR) and a pause-only action. The industry workflow canvas remains a vertical/template editor rather than a general trigger-condition-action workflow builder. The India price table in the product idea is a pricing hypothesis and has not been applied to the live subscription catalog or checkout.
 
 ## Customer journey audit
 
 | Journey point | Current source evidence | Customer impact | Priority |
 |---|---|---|---|
-| Marketing → pricing → signup | `marketing.html`, `pricing.html`, and `signup.html` are separate hand-maintained pages. Signup offers Starter, Pro, Enterprise; the newer subscription service uses Free, Starter, Growth, Agency. Signup and onboarding use the older `SAAS_PLANS` catalog. | The offer, plan identity, limits, and subscription experience can disagree. Customers may choose a named plan that does not exist in the subscription/billing catalog. | P0 |
-| Registration | Signup asks for brand, industry, email, phone, password, client type, and plan in one long form. The submit action says “Create Dedicated Workspace & Launch,” while the flow creates a tenant/user and sends the user directly into the admin dashboard. No email verification or guided post-signup connection checklist is evident in this flow. Some labels are not programmatically associated with their inputs. | “Launch” implies an ad is about to run; users instead land in a large product surface with integrations still disconnected. Business versus agency setup is not established before client/workspace creation. | P0 |
-| Google sign-in | `/auth/google?mode=login` is ZKAds identity sign-in and accepts only an existing app user. Workspace Google Ads connection is a separate OAuth flow requesting the Google Ads scope. The login page presents both near each other, and the Meta nav title still says “Gmail Linkage.” | Users can mistake Google identity login for Google Ads authorization, or think Gmail must be connected before Meta. Unregistered Google users are sent toward signup with email/name query parameters, but signup does not prefill those fields. | P0 |
+| Marketing → pricing → signup | `marketing.html`, `pricing.html`, and `signup.html` remain separate hand-maintained pages. Signup fetches active plan options from `/api/saas/plans` and validates the selected plan against that catalog. | Page content and layout can still drift, but the signup form no longer maintains its own plan-name catalog. | P1 |
+| Registration and onboarding | Signup still asks for brand, industry, email, phone, password, client type, and plan in one form, then redirects to the dashboard with an onboarding flag. The admin overview now provides a tenant-persisted nine-stage sequence and only counts live Meta OAuth/asset checks as verified. Some signup labels are not programmatically associated with their inputs, email verification is not evident, and business versus agency setup is still established in the form rather than a dedicated step. | The follow-up is now guided and resumable, but the initial form remains long and the full admin navigation remains visible. Manual template/journey confirmations are acknowledgements, not provider validation. | P1 |
+| Google sign-in and Google Ads authorization | `/auth/google` has separate signed OAuth purposes for ZKAds identity sign-in and workspace Google Ads connection. Google identity sign-in is optional and is not required to sign up, connect Meta, or authorize Google Ads. Signup accepts email/name query parameters for prefill. | The login and integration surfaces remain easy to confuse, and a legacy Meta navigation label says “Gmail Linkage.” Keep the actions visibly separate and state that Meta setup works without Google sign-in. | P1 |
 | Meta connection | Meta readiness checks are useful, but the setup is split among “Connect Meta,” “Meta Account Profile,” “Discover assets,” and “Save selection.” An older Meta Login/App Review area remains alongside the newer live campaign panel. | Customers must discover the correct order and distinguish app configuration, OAuth authorization, Business Portfolio access, Page/Instagram selection, ad-account selection, and account assignment. There is no single guided setup state that owns the whole process. | P0 |
 | Meta account/client assignment | Meta accounts have read/edit/publish grants; recent work adds Google customer grants. The Meta asset list and selected Page/account are presented in different parts of the admin experience. | An agency needs a clear mapping of each provider account to exactly one or more authorized client workspaces, with ownership, currency, connection state, and assigned team shown together. Current setup is account-centric and distributed. | P0 |
 | Workspace navigation | `admin.html` has many navigation groups for Meta, RTA WhatsApp/CRM/webinars/automation, Smeram commerce, billing, and tools. The app also has distinct `client/admin`, `/client/ads`, and `/superadmin` shells. | A new agency customer encounters a large, project-specific menu before onboarding is complete. Similar concepts appear in different places and with different layouts. Role- and industry-specific filtering helps, but does not create a consistent information architecture. | P1 |
 | Meta campaign creation | The newer Meta builder is a six-step wizard covering campaign, audience, budget, creative, WhatsApp, and review. Its own text says campaign budget optimization/dayparting and Instant Form destinations are unavailable; app-level campaign objective and placement support remain incomplete. A legacy multi-type wizard and Smeram-specific wizard also exist. | Users see overlapping campaign creation paths and can assume the “5 Types” experience means five live objective-specific publishers. Unsupported destinations/objectives need to be hidden or clearly marked as planned. | P0 |
 | Campaign approval | The campaign table can show “Request approval” and an “Activate” action together for a paused campaign. The API now requires approval before activation. | The UI offers an action that will fail until approval and does not consistently explain the state transition: draft → submitted → approved → Meta review → eligible/delivering. | P0 |
-| Google Ads setup | A Google Ads Search card is embedded inside the Meta manager page. It exposes account discovery and one Search campaign form with raw geo resource names, comma-separated keywords/headlines, account-currency fields, and an EU political-advertising declaration. A second older settings area still describes Google publishing as disabled. | It feels like a developer setup form, not a customer campaign workflow. The two Google status messages can conflict. Raw `geoTargetConstants/...` values are not usable by most customers; account hierarchy, manager links, currency, and user access need a first-class selector. | P0 |
+| Google Ads setup | A Google Ads Search card is embedded inside the Meta manager page. It exposes account discovery and one Search campaign form with raw geo resource names, comma-separated keywords/headlines, account-currency fields, and an EU political-advertising declaration. A second older settings area still describes Google publishing as disabled. Google distinguishes manager and advertiser accounts; users can have direct advertiser access or inherited access through a linked manager, with `login-customer-id` determining the manager context for API calls. | It feels like a developer setup form, not a customer campaign workflow. The two Google status messages can conflict. Raw `geoTargetConstants/...` values are not usable by most customers; the account chooser needs to show manager hierarchy, direct versus inherited access, currency, and client assignment. | P0 |
 | Google campaign actions | The source currently supports a paused Search campaign publisher; other types are draft-only. Google campaign cards do not provide a complete edit/pause/activation/reconciliation workflow or approval state. | Customers may see a Google campaign feature but cannot manage the lifecycle they expect after creation. Channel capability needs to be explicit before connecting and at campaign list/action level. | P0 |
-| Reporting | The client portal displays Meta-only spend/impressions/clicks/conversions and a date range. “Download Excel CSV” exports CSV; “Download PDF” invokes `window.print()`. Scheduled report generation stores results but does not deliver the report to recipients. Google metrics are not normalized into this report. | File labels overpromise; clients cannot receive scheduled reports; a client cannot compare channels or select a report layout. Stale/partial attribution and metric definitions need stronger explanation. | P0 |
+| Reporting | The client portal displays Meta-only spend/impressions/clicks/conversions and a date range. It now offers generated PDF, CSV, and Excel-compatible SpreadsheetML `.xls` files; the Excel export is not native `.xlsx`. Scheduled generation and optional PDF email-delivery paths exist, with delivery state exposed in the workspace. Tests confirm file generation; scheduled execution and email delivery against a configured provider have not been accepted in production. Google metrics are not normalized into this report. | File generation is implemented, but report schedules and email delivery still need production acceptance. Clients cannot compare channels or select a report layout. Stale/partial attribution and metric definitions need stronger explanation. | P1 |
 | Team access | The client portal provides invitation links and per-account read/edit/publish modes. Client/account restrictions, Google grants, and Meta grants are separate controls. There is no unified role/permission matrix visible to an agency owner. | Admins must understand separate platform permission screens and cannot easily answer “who can view, edit, approve, or publish for this client?” before making changes. | P1 |
 | Billing and support | Billing, team, campaign activity, platform cards, notifications, and support appear in the client portal. Plan changes open Razorpay authorization; lifecycle depends on provider credentials and webhooks. | Portal configuration is crowded with read-only reporting; billing actions lack a clear effective date, pending confirmation, payment failure recovery, invoice history, and tax details. | P1 |
 
@@ -40,9 +40,9 @@ The checklist points to existing campaign/reporting surfaces; it does not make e
 
 ### P0 — Make the product identity and onboarding sequence coherent
 
-Replace the current one-page registration form with a short, resumable onboarding flow:
+Replace the remaining one-page registration form with a short, resumable onboarding flow:
 
-1. **Create your ZKAds account:** email/password or Google sign-in, with email verification and clear terms/privacy consent. Google sign-in authenticates the user; it does not connect Google Ads.
+1. **Create your ZKAds account:** email/password or optional Google sign-in, with email verification and clear terms/privacy consent. Google sign-in authenticates the user; it does not connect Google Ads and is not a prerequisite for Meta authorization.
 2. **Choose your workspace model:** business workspace or agency. Ask for organization name and default timezone/currency. For an agency, create the agency first, then create or invite client workspaces.
 3. **Create the first client workspace:** client name, industry, website, business goal, contact, and the vertical project overview. Preselect a relevant journey template, clearly marked “planning template.”
 4. **Connect platforms independently:** separate Meta and Google Ads cards. Each explains requested permissions and what the connection enables. Both can be skipped and resumed later.
@@ -52,7 +52,7 @@ Replace the current one-page registration form with a short, resumable onboardin
 
 Change “Create Dedicated Workspace & Launch” to **“Create workspace”**. After signup, land in a focused Setup checklist instead of the full application nav. Show completion, blocker, owner, and next action for every step. Keep campaign templates and showcase data visually separate from provider data.
 
-Prefill the signup email/name from Google sign-in. Use the active database subscription catalog for plan names, prices, limits, trial terms, and billing interval; remove the second static plan catalog. Explain media spend separately from ZKAds subscription fees.
+Keep Google identity sign-in optional and label it separately from Google Ads authorization. The signup email/name prefill and active subscription catalog are already wired; verify both in the signup browser flow. Add email verification, explain media spend separately from ZKAds fees, and route new customers to the focused onboarding checklist after account creation.
 
 ### P0 — Separate identity sign-in from advertising authorization
 
@@ -60,7 +60,7 @@ Use distinct product language throughout:
 
 - **Sign in to ZKAds with Google** — user authentication only.
 - **Connect Meta Ads** — Meta OAuth grants selected Marketing API permissions and assets.
-- **Connect Google Ads** — Google OAuth with the Ads scope, developer-token readiness, and selected Google Ads customer(s).
+- **Connect Google Ads** - Google OAuth with the Ads scope, Google Cloud project API-access readiness, account hierarchy, and selected Google Ads customer(s). The legacy developer-token check is obsolete.
 
 Remove “Gmail Linkage” from Meta navigation and settings. Do not make Google identity a prerequisite for Meta access. After authorization, report the state as separate badges: `OAuth connected`, `permissions verified`, `account selected`, `assigned to client`, `last successful sync`, and `reconnect required`.
 
@@ -79,7 +79,7 @@ For Meta, provide:
 
 For Google, provide:
 
-- Google OAuth Ads-scope status and developer-token readiness.
+- Google OAuth Ads-scope status and Google Cloud project API-access level. The current developer-token requirement is obsolete.
 - Manager-account and advertiser-account hierarchy, including `login-customer-id` context where applicable.
 - Customer name, ID, currency, direct/manager access, and linked-client assignment.
 - Per-user ZKAds grant plus a clear explanation that Google-side account access is still controlled by Google Ads.
@@ -113,7 +113,7 @@ Upgrade the client portal from a single table into a client-safe report surface:
 - Real `.xlsx` and PDF generation with downloadable files, consistent totals, filters, and tenant-safe filenames.
 - Scheduled reports with recipients, timezone, cadence, consent, preview, delivery history, retries, and unsubscribe/disable controls.
 
-Rename the current actions until true files exist: “Download Excel CSV” should read **“Download CSV”**; `window.print()` should be **“Print / Save as PDF”** instead of “Download PDF.”
+Resolved in the current report UI: actions download generated CSV, Excel-compatible SpreadsheetML .xls, and PDF files. Label Excel as .xls or Excel-compatible until native .xlsx output is added; validate scheduled delivery separately with a configured provider.
 
 ### P1 — Reduce navigation and make role scope visible
 
@@ -170,7 +170,7 @@ Public product pages document the following patterns; this compares advertised/p
 
 ## Recommended delivery order
 
-1. **Release blockers:** reconcile plan catalog and checkout; replace signup with account/workspace wizard; separate sign-in from ad authorization; remove duplicate setup screens; fix Google and Meta capability labels; fix approval actions; rename export buttons truthfully.
+1. **Release blockers:** finish account/workspace onboarding; separate sign-in from ad authorization; remove duplicate setup screens; fix Google and Meta capability labels; replace the obsolete developer-token readiness gate; fix approval actions; validate scheduled-report delivery with a configured provider.
 2. **First paid-agency workflow:** global workspace/client switcher; connection center; assign provider assets to clients; clear permissions matrix; consistent campaign list and supported channel builders.
 3. **Client outcomes:** reliable client-safe reporting, real file exports, report schedules and delivery history, data freshness and attribution disclosures.
 4. **Parity and scale:** Meta bulk/reporting controls, Google manager-account hierarchy and Search lifecycle, Google approvals, broader channel-specific publishers, auditable changes, MFA/SSO and enterprise administration.
