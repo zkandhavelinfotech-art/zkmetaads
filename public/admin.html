@@ -257,7 +257,7 @@
           <button data-tab="ads" id="nav-tab-ads" class="sidebar-nav-item" title="Meta CTWA ad campaigns & budget">
             <div class="flex items-center gap-2.5 truncate">
               <i class="fa-solid fa-bullhorn w-4 text-center text-emerald-400"></i>
-              <span class="truncate">Meta Ads Manager</span>
+              <span class="truncate" id="nav-ads-label">Meta Ads Manager</span>
             </div>
             <span id="sidebar-ads-badge"
               class="text-[9px] bg-emerald-950 text-emerald-300 px-1.5 py-0.2 rounded border border-emerald-800 font-mono">CTWA</span>
@@ -613,13 +613,13 @@
             title="Admin Token Credentials">
             <i class="fa-solid fa-key text-amber-400 text-[11px]"></i>
             <span class="hidden sm:inline font-mono">Token</span>
-            <span id="token-status-indicator" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="token-status-indicator" class="w-2 h-2 rounded-full bg-slate-500"></span>
           </button>
           <div id="token-popover"
             class="hidden absolute right-0 mt-2 w-72 bg-[#090e12] border border-[#1c2832] rounded-xl shadow-2xl p-3 z-50 space-y-2 text-xs">
             <div class="font-bold text-white flex items-center justify-between">
               <span>Admin Access Token</span>
-              <span class="text-[10px] text-emerald-400 font-mono">Verified</span>
+              <span class="text-[10px] text-slate-400 font-mono">Session only</span>
             </div>
             <p class="text-[11px] text-slate-400">Custom master key or JWT token for workspace API authentication.</p>
             <input id="token" type="password" placeholder="Paste admin token"
@@ -633,35 +633,35 @@
             <div class="border-t border-[#1c2832] pt-2 mt-2 space-y-1.5">
               <div class="font-bold text-slate-200 text-[11px] flex items-center justify-between">
                 <span>Meta Ads Account &amp; Billing</span>
-                <span id="popover-meta-status" class="text-[9px] text-emerald-400 font-mono bg-emerald-950 px-1.5 py-0.2 rounded border border-emerald-800">CONNECTED</span>
+                <span id="popover-meta-status" class="text-[9px] text-slate-400 font-mono bg-slate-900 px-1.5 py-0.2 rounded border border-slate-700">Not verified</span>
               </div>
               <div class="text-[10px] text-slate-400 font-mono space-y-0.5">
                 <div>ID: <span id="popover-meta-account-id" class="text-slate-200 font-semibold">No account connected</span></div>
-                <div>Pixel: <span id="popover-meta-pixel-id" class="text-sky-300">109283746592019</span></div>
+                <div>Pixel: <span id="popover-meta-pixel-id" class="text-sky-300">Not selected</span></div>
                 <div class="flex items-center justify-between text-emerald-300 font-semibold pt-1 border-t border-[#1a252d]">
-                  <span>Available Ad Credit:</span>
-                  <span id="popover-ad-credit-balance" class="text-white font-bold font-mono">â‚¹0</span>
+                  <span>Account balance:</span>
+                  <span id="popover-ad-credit-balance" class="text-white font-bold font-mono">Not verified</span>
                 </div>
                 <div class="flex items-center justify-between text-slate-400 text-[9px]">
-                  <span>Credit Limit:</span>
+                  <span>Spend cap:</span>
                   <div class="flex items-center gap-1.5">
-                    <span id="popover-ad-spending-limit" class="text-slate-300 font-mono">â‚¹50,000 Cap</span>
-                    <button type="button" onclick="openAdjustSpendingLimitModal()" class="text-sky-400 hover:text-sky-300 hover:underline text-[9px] font-medium" title="Adjust Meta spending limit">Adjust</button>
+                    <span id="popover-ad-spending-limit" class="text-slate-300 font-mono">Not verified</span>
+                    <button type="button" onclick="openMetaOfficialBillingHub()" class="text-sky-400 hover:text-sky-300 hover:underline text-[9px] font-medium" title="Adjust Meta spending limit">Adjust</button>
                   </div>
                 </div>
                 <div class="flex items-center justify-between text-slate-400 text-[9px]">
                   <span>Payment Methods:</span>
                   <div class="flex items-center gap-1.5">
-                    <span id="popover-payment-methods" class="text-sky-300">Google Pay (UPI) &bull; Visa (4281)</span>
-                    <button type="button" onclick="openManagePaymentMethodsModal()" class="text-sky-400 hover:text-sky-300 hover:underline text-[9px] font-medium" title="Manage payment methods">Manage</button>
+                    <span id="popover-payment-methods" class="text-sky-300">Managed in Meta Ads Manager</span>
+                    <button type="button" onclick="openMetaOfficialBillingHub()" class="text-sky-400 hover:text-sky-300 hover:underline text-[9px] font-medium" title="Manage payment methods">Manage</button>
                   </div>
                 </div>
               </div>
               <div class="pt-1.5">
-                <button type="button" onclick="openAddAdCreditModal()"
+                <button type="button" onclick="openMetaOfficialBillingHub()"
                   class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold py-1.5 px-2.5 rounded-lg text-[10px] flex items-center justify-center gap-1.5 shadow transition">
                   <i class="fa-solid fa-plus text-[9px]"></i>
-                  <span>Add Ad Credit (Google Pay / Card)</span>
+                  <span>Manage billing in Meta</span>
                 </button>
               </div>
             </div>
@@ -1193,13 +1193,42 @@
       </section>
 
       <section data-panel="agency-clients" class="hidden space-y-5">
-        <div class="rounded-2xl border border-sky-800/50 bg-gradient-to-r from-slate-900 to-indigo-950/70 p-5">
-          <div class="flex flex-wrap items-start justify-between gap-3"><div><p class="text-[10px] font-bold uppercase tracking-[.18em] text-sky-300">Agency workspaces</p><h1 class="mt-1 text-xl font-black text-white">Existing client or new client</h1><p class="mt-1 max-w-2xl text-xs text-slate-400">Each client gets a separate workspace, campaign context, journey, and report view. Connect or authorize the client’s advertising assets inside that client workspace.</p></div><div class="flex items-center gap-2"><button id="agency-return-button" type="button" class="hidden rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-[10px] text-slate-200 hover:bg-slate-800">← Return to agency</button><span id="agency-client-count" class="rounded-full border border-slate-700 bg-slate-950 px-3 py-1 text-xs text-slate-300">Loading…</span></div></div>
-        </div>
-        <div class="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(300px,.8fr)]">
-          <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4"><div class="flex items-center justify-between gap-2"><div><h2 class="text-sm font-bold text-white">Your client workspaces</h2><p class="mt-1 text-[10px] text-slate-400">Open a client to manage its campaigns and reporting.</p></div><button type="button" id="agency-clients-refresh" class="rounded-lg border border-slate-700 px-3 py-2 text-[10px] text-slate-200 hover:bg-slate-800">Refresh</button></div><div id="agency-client-list" class="mt-3 grid gap-2 sm:grid-cols-2"><p class="text-xs text-slate-500">Loading your agency clients…</p></div></div>
-          <form id="agency-client-create-form" class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4"><h2 class="text-sm font-bold text-white">Create a client workspace</h2><p class="mt-1 text-[10px] text-slate-400">Start with a client profile and industry. Connect Meta after entering that workspace.</p><div class="mt-3 space-y-2"><label class="block text-[10px] text-slate-300">Client / brand name<input id="agency-client-name" required maxlength="120" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white" placeholder="e.g. Muruga HomeCare"></label><label class="block text-[10px] text-slate-300">Industry<select id="agency-client-industry" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"><option value="D2C_ECOMMERCE">Ecommerce</option><option value="EDTECH_COACHING">Education / Online learning</option><option value="HOMECARE_AGENCY">Homecare agency</option><option value="REAL_ESTATE">Real estate</option><option value="TOURISM_TRAVEL">Tourism / travel</option><option value="HEALTHCARE_WELLNESS">Healthcare / wellness</option><option value="B2B_SAAS_AGENCY">B2B / SaaS</option></select></label><label class="block text-[10px] text-slate-300">Client contact name<input id="agency-client-contact" maxlength="100" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white" placeholder="Optional"></label><label class="block text-[10px] text-slate-300">Contact email<input id="agency-client-email" type="email" maxlength="254" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white" placeholder="Optional"></label><label class="block text-[10px] text-slate-300">Phone<input id="agency-client-phone" type="tel" maxlength="40" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white" placeholder="Optional"></label><button id="agency-client-create-button" class="w-full rounded-lg bg-sky-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-sky-500">Create workspace</button><p id="agency-client-feedback" class="hidden text-[10px]" aria-live="polite"></p></div></form>
-        </div>
+        <header class="rounded-2xl border border-slate-800 bg-slate-900/80 p-5 sm:p-6">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="max-w-2xl">
+              <p class="text-[10px] font-bold uppercase tracking-[.18em] text-sky-300">Agency workspaces</p>
+              <h1 class="mt-2 text-2xl font-black tracking-tight text-white sm:text-3xl">Your clients, in one place</h1>
+              <p class="mt-2 text-sm leading-relaxed text-slate-400">Open a client workspace to manage its campaigns, advertising accounts, industry journey, and reports. Client data stays in its own workspace.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="agency-client-count" class="rounded-full border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-medium text-slate-300">Loading clients</span>
+              <button type="button" id="agency-return-button" class="hidden rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800">Return to agency</button>
+            </div>
+          </div>
+          <details id="agency-create-client-details" class="mt-5 rounded-xl border border-sky-800/60 bg-slate-950/60">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-white"><span><i class="fa-solid fa-user-plus mr-2 text-sky-300"></i>Create a client workspace</span><span class="text-xs font-normal text-slate-500">Add a client and choose its industry</span></summary>
+            <form id="agency-client-create-form" class="grid gap-3 border-t border-slate-800 p-4 sm:grid-cols-2 xl:grid-cols-3">
+              <label class="block text-xs text-slate-300">Client or brand name<input id="agency-client-name" required maxlength="120" class="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-white" placeholder="e.g. Muruga HomeCare"></label>
+              <label class="block text-xs text-slate-300">Industry<select id="agency-client-industry" class="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-white"><option value="D2C_ECOMMERCE">Ecommerce</option><option value="EDTECH_COACHING">Education / Online learning</option><option value="HOMECARE_AGENCY">Homecare agency</option><option value="REAL_ESTATE">Real estate</option><option value="TOURISM_TRAVEL">Tourism / travel</option><option value="HEALTHCARE_WELLNESS">Healthcare / wellness</option><option value="B2B_SAAS_AGENCY">B2B / SaaS</option></select></label>
+              <label class="block text-xs text-slate-300">Client contact name <span class="text-slate-500">optional</span><input id="agency-client-contact" maxlength="100" class="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-white" placeholder="Contact person"></label>
+              <label class="block text-xs text-slate-300">Contact email <span class="text-slate-500">optional</span><input id="agency-client-email" type="email" maxlength="254" class="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-white" placeholder="name@company.com"></label>
+              <label class="block text-xs text-slate-300">Phone <span class="text-slate-500">optional</span><input id="agency-client-phone" type="tel" maxlength="40" class="mt-1.5 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2.5 text-sm text-white" placeholder="Contact number"></label>
+              <div class="flex flex-col justify-end gap-2"><button id="agency-client-create-button" class="rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-sky-500">Create workspace</button><p id="agency-client-feedback" class="hidden text-xs" aria-live="polite"></p></div>
+            </form>
+          </details>
+        </header>
+
+        <section class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div><h2 class="text-base font-bold text-white">Client workspaces</h2><p class="mt-1 text-xs text-slate-400">Choose a workspace to continue with that client.</p></div>
+            <div class="flex flex-col gap-2 sm:flex-row">
+              <label class="sr-only" for="agency-client-search">Search clients</label><input id="agency-client-search" type="search" autocomplete="off" placeholder="Search clients" class="min-w-0 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white placeholder:text-slate-500 sm:w-56">
+              <label class="sr-only" for="agency-client-industry-filter">Filter by industry</label><select id="agency-client-industry-filter" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white"><option value="">All industries</option><option value="D2C_ECOMMERCE">Ecommerce</option><option value="EDTECH_COACHING">Education / Online learning</option><option value="HOMECARE_AGENCY">Homecare agency</option><option value="REAL_ESTATE">Real estate</option><option value="TOURISM_TRAVEL">Tourism / travel</option><option value="HEALTHCARE_WELLNESS">Healthcare / wellness</option><option value="B2B_SAAS_AGENCY">B2B / SaaS</option></select>
+              <button type="button" id="agency-clients-refresh" class="rounded-lg border border-slate-700 px-3 py-2.5 text-sm font-semibold text-slate-200 hover:bg-slate-800"><i class="fa-solid fa-rotate mr-1"></i>Refresh</button>
+            </div>
+          </div>
+          <div id="agency-client-list" class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3"><p class="text-sm text-slate-500">Loading client workspaces…</p></div>
+        </section>
       </section>
 
       <!-- Client-specific scope lives in its own section; workspace Overview remains unchanged. -->
@@ -1320,8 +1349,7 @@
                   <div id="google-profile-user-name" class="font-bold text-white text-xs truncate">No Google Account Connected</div>
                   <div id="google-profile-email-badge" class="text-[11px] text-slate-400 italic truncate">Not linked &bull; Sign in with your Google or Gmail account</div>
                   <div id="google-profile-subtitle" class="text-[10px] text-amber-400/90 font-mono mt-0.5 flex items-center gap-1">
-                    <i class="fa-solid fa-circle-info"></i> Sign in to enable Google Workspace SSO, CAPI attribution &amp; export reports
-                  </div>
+                    <i class="fa-solid fa-circle-info"></i> Optional Google identity sign-in. Google Ads authorization is a separate connection.</div>
                 </div>
               </div>
 
@@ -1433,25 +1461,25 @@
                 </div>
               </div>
 
-              <!-- Credited Amount (Prepaid Ad Credit Balance) Card -->
+              <!-- Meta-reported account billing details (read-only) -->
               <div class="p-3 rounded-xl bg-gradient-to-r from-emerald-950/70 via-slate-950 to-slate-950 border border-emerald-800/80 flex items-center justify-between">
                 <div class="flex items-center gap-2.5">
                   <div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-sm border border-emerald-500/30 shadow">
                     <i class="fa-solid fa-wallet"></i>
                   </div>
                   <div>
-                    <div class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Credited Amount (Prepaid Ad Credit)</div>
+                    <div class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">Meta account balance</div>
                     <div class="flex items-baseline gap-2">
-                      <span id="profile-credited-amount" class="text-base font-extrabold text-emerald-300 font-mono">â‚¹0</span>
-                      <span id="profile-spend-cap" class="text-[10px] text-slate-400 font-mono">/ â‚¹50,000 Cap</span>
+                      <span id="profile-credited-amount" class="text-base font-extrabold text-emerald-300 font-mono">Not verified</span>
+                      <span id="profile-spend-cap" class="text-[10px] text-slate-400 font-mono">Managed by Meta</span>
                     </div>
                   </div>
                 </div>
                 <div class="flex items-center gap-1.5">
-                  <button type="button" onclick="openAddAdCreditModal()" class="text-[10px] bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-2.5 py-1.5 rounded-lg shadow transition flex items-center gap-1">
-                    <i class="fa-solid fa-plus text-[9px]"></i> Add Credit
+                  <button type="button" onclick="openMetaOfficialBillingHub()" class="text-[10px] bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-2.5 py-1.5 rounded-lg shadow transition flex items-center gap-1">
+                    <i class="fa-solid fa-plus text-[9px]"></i> Manage in Meta
                   </button>
-                  <button type="button" onclick="syncLiveMetaBilling()" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 px-2 py-1.5 rounded-lg transition" title="Sync live balance from Meta">
+                  <button type="button" onclick="syncLiveMetaBilling()" class="text-[10px] bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 px-2 py-1.5 rounded-lg transition" title="Read account billing status from Meta">
                     <i class="fa-solid fa-arrows-rotate"></i>
                   </button>
                 </div>
@@ -1463,10 +1491,10 @@
                 <div class="text-[10px] flex items-center justify-between pb-1 border-b border-slate-800 text-slate-400">
                   <span class="flex items-center gap-1.5 text-sky-300 font-semibold">
                     <i class="fa-brands fa-meta"></i>
-                    <span>Meta Business Suite:</span>
+                    <span>Meta Business Settings:</span>
                   </span>
                   <button type="button" onclick="openMetaBusinessSuiteModal()" class="text-sky-400 hover:text-sky-300 hover:underline font-sans text-[10px] flex items-center gap-1 font-semibold">
-                    <i class="fa-solid fa-user-gear text-[9px]"></i> Add People &amp; Manage Ad Accounts &rarr;
+                    <i class="fa-solid fa-user-gear text-[9px]"></i> Open Meta Business Settings
                   </button>
                 </div>
                 <div class="flex items-center justify-between text-xs">
@@ -1587,7 +1615,7 @@
                     <span>Meta Graph API Access Token (System User / User Token)</span>
                   </label>
                   <span class="text-[10px] text-emerald-400 font-mono font-bold flex items-center gap-1">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Graph API v23.0
+                    <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span> Meta Graph API version configured by server
                   </span>
                 </div>
                 <div class="relative">
@@ -1598,7 +1626,7 @@
                   </button>
                 </div>
                 <div class="flex items-center justify-between text-[10px] text-slate-400 flex-wrap gap-2 pt-0.5">
-                  <span>Authenticates real Ad Account balances, leads, and live Facebook campaign dispatches.</span>
+                  <span>Connect Meta, select assets, then verify the permissions and readiness required by each live action.</span>
                   <div class="flex items-center gap-2">
                     <a href="#" onclick="triggerMetaOAuthLogin(); return false" class="text-sky-400 hover:underline flex items-center gap-1 font-semibold">
                       <i class="fa-brands fa-facebook"></i> <span>OAuth Dialog</span>
@@ -1661,13 +1689,13 @@
               </div>
 
               <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Ad Credit Balance &amp; Headroom</label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Meta-reported balance and spend cap</label>
                 <div class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs flex items-center justify-between">
-                  <span id="panel-ad-balance-text" class="text-white font-bold font-mono">â‚¹0</span>
-                  <span id="panel-ad-limit-text" class="text-[10px] text-slate-400 font-mono">â‚¹50,000 Cap</span>
-                  <button type="button" onclick="openAddAdCreditModal()" class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-bold hover:bg-emerald-900">+ Add Credit</button>
+                  <span id="panel-ad-balance-text" class="text-white font-bold font-mono">Not verified</span>
+                  <span id="panel-ad-limit-text" class="text-[10px] text-slate-400 font-mono">Not verified</span>
+                  <button type="button" onclick="openMetaOfficialBillingHub()" class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-bold hover:bg-emerald-900">+ Manage in Meta</button>
                 </div>
-                <span class="text-[10px] text-slate-400 mt-1 block">Google Pay (UPI) &bull; Visa (4281)</span>
+                <span class="text-[10px] text-slate-400 mt-1 block">Managed in Meta Ads Manager</span>
               </div>
             </div>
 
@@ -1763,79 +1791,60 @@
 
       <!-- Campaigns -->
       <section data-panel="ads" class="space-y-4 hidden">
-        <!-- Modern Executive Meta Ads Manager Command Header -->
-        <div class="sticky top-[60px] z-30 bg-[#0c131a]/95 backdrop-blur-md border border-[#1e293b] rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-4 shadow-xl">
+        <!-- Compact workspace heading: one clear primary action, with less-used controls tucked away. -->
+        <header class="rounded-2xl border border-slate-800 bg-slate-900/80 px-4 py-4 sm:px-5">
           <div class="flex items-center gap-3.5">
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#1877F2] to-sky-400 text-white flex items-center justify-center text-xl shadow-md shadow-blue-950/60 shrink-0">
-              <i class="fa-brands fa-meta"></i>
+            <div class="hidden sm:flex w-10 h-10 rounded-xl bg-blue-600 text-white items-center justify-center text-xl shrink-0"><i class="fa-brands fa-meta"></i></div>
+            <div class="min-w-0 flex-1">
+              <div class="font-bold text-white text-lg tracking-tight flex items-center gap-2 flex-wrap">
+                <span id="ads-workspace-title">RTA Meta Ads Manager</span><span class="text-[10px] bg-slate-800 text-slate-300 border border-slate-700 px-2 py-1 rounded-full font-semibold">Meta only</span>
+                <span id="tenant-mode-indicator" class="text-[10px] bg-slate-800 text-slate-300 border border-slate-700 px-2 py-1 rounded-full hidden sm:inline-block">D2C Meta Traffic</span>
+              </div>
+              <p class="mt-1 text-xs text-slate-400">Campaigns, delivery, and results for your connected Meta account.</p>
+              <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400"><span id="header-meta-account-pill" class="text-sky-300">No live ad account selected</span><span id="ads-dirty" class="hidden text-amber-300 font-semibold">Unsaved changes</span></div>
             </div>
-            <div>
-              <div class="font-extrabold text-white text-base tracking-tight flex items-center gap-2">
-                <span>Meta Ads Manager</span>
-                <span class="text-[10px] bg-slate-800 text-slate-300 border border-slate-700 px-2.5 py-0.5 rounded-full font-mono font-bold flex items-center gap-1 shadow-xs">
-                  <i class="fa-solid fa-circle-info"></i> META API
-                </span>
-                <span id="tenant-mode-indicator" class="text-[10px] bg-slate-800/90 text-slate-300 border border-slate-700/80 px-2.5 py-0.5 rounded-full font-mono hidden sm:inline-block">D2C Meta Traffic</span>
-              </div>
-              <p class="mt-1 max-w-3xl text-[10px] text-slate-400">Supports live campaign sync and selected Meta actions. Available fields and actions depend on Meta permissions; this is not full Ads Manager parity. Performance and ROAS depend on verified provider data.</p>
-              <div class="text-xs text-slate-400 mt-0.5 flex items-center gap-2 flex-wrap">
-                <span id="header-meta-account-pill" class="text-sky-300 font-mono text-[11px] flex items-center gap-1">
-                  <i class="fa-solid fa-building text-[10px] text-sky-400"></i> No live ad account selected
-                </span>
-                <span class="text-slate-600">&bull;</span>
-                <span class="text-emerald-400 font-semibold flex items-center gap-1 text-[11px]">
-                  <i class="fa-solid fa-circle-info text-[10px]"></i> Pixel and CAPI status requires verification
-                </span>
-                <span id="ads-dirty" class="hidden text-[10px] text-amber-300 font-mono animate-pulse font-bold bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-700/50">Unsaved Changes</span>
-              </div>
+            <div class="flex shrink-0 items-center gap-2">
+              <button type="button" onclick="if(typeof showTab==='function') showTab('meta-login')" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs font-semibold text-slate-200 hover:bg-slate-800"><i class="fa-solid fa-link mr-1 text-sky-300"></i><span class="hidden sm:inline">Ad accounts</span><span class="sm:hidden">Accounts</span></button>
+              <button type="button" id="ads-save-campaign" class="rounded-lg bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 sm:px-4"><i class="fa-solid fa-plus mr-1"></i><span>Campaign wizard</span></button>
+              <details class="relative">
+                <summary class="list-none cursor-pointer rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs font-semibold text-slate-300 hover:bg-slate-800" aria-label="More campaign tools"><i class="fa-solid fa-ellipsis"></i><span class="sr-only">More campaign tools</span></summary>
+                <div class="absolute right-0 z-40 mt-2 grid min-w-52 gap-1 rounded-xl border border-slate-700 bg-slate-950 p-2 shadow-2xl">
+                  <button type="button" onclick="openMetaOfficialBillingHub()" class="rounded-lg px-3 py-2 text-left text-xs text-slate-200 hover:bg-slate-800">Ad credit: <strong id="header-ad-credit-bal">&mdash;</strong></button>
+                  <button type="button" onclick="openMetaOfficialBillingHub()" class="rounded-lg px-3 py-2 text-left text-xs text-slate-200 hover:bg-slate-800">Spending cap: <strong id="header-ad-spending-cap">&#8377;50,000</strong></button>
+                  <button type="button" onclick="if (typeof openPhonePreviewModal === 'function') openPhonePreviewModal();" class="rounded-lg px-3 py-2 text-left text-xs text-slate-200 hover:bg-slate-800">Preview phone</button>
+                  <button type="button" id="ads-open-demo" class="rounded-lg px-3 py-2 text-left text-xs text-emerald-300 hover:bg-slate-800">Demo preview</button>
+                  <button type="button" id="ads-top-save-btn" onclick="saveWizCampaignAd('Ready to Run')" class="rounded-lg px-3 py-2 text-left text-xs text-slate-200 hover:bg-slate-800">Save campaign draft</button>
+                </div>
+              </details>
             </div>
           </div>
+        </header>
 
-          <!-- Command Header Actions & Quick Telemetry -->
-          <div class="flex items-center gap-2.5 flex-wrap">
-            <button type="button" onclick="openAddAdCreditModal()"
-              class="px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-emerald-700/60 text-xs text-slate-300 font-mono flex items-center gap-2 transition shadow-xs group"
-              title="Prepaid Meta Ad Credit - Click to Top Up via Google Pay / Debit Card">
-              <i class="fa-solid fa-wallet text-emerald-400 text-xs"></i>
-              <span class="text-slate-400">Credit:</span>
-              <strong id="header-ad-credit-bal" class="text-emerald-300 font-bold">&mdash;</strong>
-              <span class="text-[10px] text-emerald-400 group-hover:underline"><i class="fa-solid fa-plus text-[9px]"></i></span>
-            </button>
-            <button type="button" onclick="openAdjustSpendingLimitModal()"
-              class="px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 hover:border-sky-700/60 text-xs text-slate-300 font-mono flex items-center gap-2 transition shadow-xs group"
-              title="Monthly Spend Limit Cap - Click to Adjust">
-              <i class="fa-solid fa-gauge-high text-sky-400 text-xs"></i>
-              <span class="text-slate-400">Cap:</span>
-              <strong id="header-ad-spending-cap" class="text-white font-bold">â‚¹50,000</strong>
-              <span class="text-[10px] text-sky-400 group-hover:underline"><i class="fa-solid fa-pen text-[9px]"></i></span>
-            </button>
-            <div class="h-6 w-px bg-slate-800 hidden sm:block"></div>
-            <button type="button" onclick="if (typeof openPhonePreviewModal === 'function') openPhonePreviewModal();"
-              class="px-3 py-1.5 bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-800 hover:border-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition">
-              <i class="fa-solid fa-mobile-screen text-sky-400 text-xs"></i>
-              <span>Preview Phone</span>
-            </button>
-            <button type="button" id="ads-open-demo"
-              class="px-3 py-1.5 bg-[#005c4b]/30 hover:bg-[#005c4b]/60 text-emerald-300 border border-emerald-600/40 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition">
-              <i class="fa-solid fa-play text-[10px]"></i>
-              <span>Demo Test</span>
-            </button>
-            <button type="button" id="ads-top-save-btn" onclick="saveWizCampaignAd('Ready to Run')"
-              class="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white border border-emerald-500/50 text-xs font-bold rounded-xl flex items-center gap-1.5 transition shadow active:scale-95"
-              title="Save current campaign changes">
-              <i class="fa-solid fa-floppy-disk text-xs text-emerald-300"></i>
-              <span>Save Campaign</span>
-            </button>
-            <button type="button" id="ads-save-campaign"
-              class="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white font-extrabold text-xs rounded-xl shadow-lg shadow-emerald-950/50 flex items-center gap-1.5 transition active:scale-95">
-              <i class="fa-solid fa-wand-magic-sparkles text-xs"></i>
-              <span>Create Ad (5 Types)</span>
-            </button>
+        <!-- Primary campaign navigation with secondary tools in a compact menu. -->
+        <nav class="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-800 bg-slate-900/80 p-2" aria-label="Campaign workspace">
+          <div class="flex flex-wrap items-center gap-1" id="ads-sub-tabs">
+            <button type="button" data-subtab="list" class="subtab-btn subtab-active"><i class="fa-solid fa-layer-group text-sky-400"></i><span>Campaigns</span><span id="tab-campaign-count" class="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.2 rounded-full font-mono font-bold">0</span></button>
+            <button type="button" data-subtab="wizard" class="subtab-btn"><i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i><span>Campaign wizard</span></button>
+            <button type="button" data-subtab="creatives" class="subtab-btn"><i class="fa-solid fa-clapperboard text-rose-400"></i><span>Creative studio</span></button>
+            <details class="relative ml-auto">
+              <summary class="list-none cursor-pointer rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800"><i class="fa-solid fa-sliders mr-1"></i>More tools</summary>
+              <div class="absolute right-0 z-30 mt-2 grid min-w-52 gap-1 rounded-xl border border-slate-700 bg-slate-950 p-2 shadow-2xl">
+                <button type="button" data-subtab="balancer" class="subtab-btn">Budget balancer</button>
+                <button type="button" data-subtab="account" class="subtab-btn">Account and billing</button>
+                <button type="button" data-subtab="audiences" class="subtab-btn">Audiences</button>
+                <button type="button" data-subtab="detailed" class="subtab-btn">Copy and routing</button>
+                <button type="button" data-subtab="metalogin" class="subtab-btn">Meta login</button>
+                <button type="button" data-subtab="showcase" class="subtab-btn">Showcase</button>
+              </div>
+            </details>
           </div>
-        </div>
+          <div class="hidden text-[11px] text-slate-400 font-mono xl:flex items-center gap-2 bg-slate-950 px-3 py-2 rounded-xl border border-slate-800 shrink-0"><span class="w-2 h-2 rounded-full bg-emerald-400"></span><span class="text-slate-500">Workspace:</span><span id="camp-active-stream-badge" class="text-emerald-300 font-bold">Select a workspace campaign</span></div>
+        </nav>
 
-        <section id="meta-live-workspace" class="grid xl:grid-cols-[minmax(280px,0.8fr)_minmax(0,2fr)] gap-4">
-          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <section id="meta-live-workspace" class="space-y-3">
+          <details id="meta-connection-details" class="group rounded-xl border border-slate-800 bg-slate-900/60">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-slate-200"><span><i class="fa-solid fa-plug-circle-check mr-2 text-sky-400"></i>Meta ad accounts and connection</span><span class="text-xs font-normal text-slate-500 group-open:hidden">Show status and account tools</span><span class="hidden text-xs font-normal text-slate-500 group-open:inline">Hide setup</span></summary>
+            <div class="border-t border-slate-800 p-4 space-y-3">
             <div class="flex items-center justify-between gap-2">
               <div>
                 <h3 class="text-sm font-bold text-white">Live setup readiness</h3>
@@ -1852,28 +1861,31 @@
             </div>
             <p id="meta-app-setup-note" class="text-[10px] text-slate-500 leading-relaxed"></p>
             <a id="meta-app-review-guide-link" href="/meta-ads-live-setup" target="_blank" class="inline-flex text-[10px] text-sky-400 hover:underline">Open Meta app and OAuth setup guide <i class="fa-solid fa-arrow-up-right-from-square ml-1"></i></a>
-          </div>
-          <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 space-y-3 min-w-0">
+            </div>
+          </details>
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 space-y-4 min-w-0">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 class="text-sm font-bold text-white">Campaigns from Meta</h3>
                 <p id="meta-live-campaign-caption" class="text-[11px] text-slate-400 mt-1">Live delivery and performance data for the selected account.</p>
               </div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <select id="meta-live-date-preset" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-white" aria-label="Insights date range">
                   <option value="last_7d">Last 7 days</option><option value="last_30d" selected>Last 30 days</option><option value="this_month">This month</option><option value="last_month">Last month</option><option value="maximum">Maximum</option>
                 </select>
                 <button type="button" onclick="refreshMetaAdsWorkspace({campaigns:true})" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 text-[11px] font-semibold"><i class="fa-solid fa-rotate mr-1"></i>Refresh</button>
-                <button type="button" onclick="openMetaCampaignWizard()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"><i class="fa-solid fa-plus mr-1"></i>Create campaign</button>
               </div>
             </div>
-            <div id="meta-live-campaign-list" class="overflow-x-auto" aria-live="polite"><p class="text-xs text-slate-400 py-6 text-center">Connect Meta and select an authorized ad account to load live campaigns.</p></div>
+            <div id="meta-live-campaign-list" class="min-w-0" aria-live="polite"><p class="text-xs text-slate-400 py-6 text-center">Connect Meta and select an authorized ad account to load live campaigns.</p></div>
           </div>
-        </section>
 
-        <section class="rounded-2xl border border-amber-800/60 bg-amber-950/15 p-4 space-y-3">
+        <details class="rounded-xl border border-slate-800 bg-slate-900/50">
+          <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold text-slate-200"><span><i class="fa-solid fa-shield-halved mr-2 text-amber-300"></i>Campaign approvals</span><span class="text-xs font-normal text-slate-500">Review requests when needed</span></summary>
+          <section class="border-t border-slate-800 p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-sm font-bold text-white">Campaign activation approvals</h3><p class="mt-1 text-[11px] text-slate-400">A different workspace administrator must approve a campaign before it can be activated.</p></div><button type="button" onclick="loadCampaignApprovals()" class="rounded-lg bg-slate-800 px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 hover:bg-slate-700"><i class="fa-solid fa-rotate mr-1"></i>Refresh queue</button></div>
           <div id="campaign-approval-queue" class="space-y-2" aria-live="polite"><p class="text-xs text-slate-500">Loading workspace approval requests…</p></div>
+          </section>
+        </details>
         </section>
 
         <section id="google-ads-connection-card" class="rounded-2xl border border-sky-800/60 bg-slate-950/60 p-4 space-y-4">
@@ -1885,7 +1897,7 @@
             <button id="google-ads-select-customer" type="button" onclick="selectGoogleAdsCustomer()" disabled class="self-end rounded-lg bg-sky-700 px-3 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-40">Verify &amp; select account</button>
           </div>
           <form id="google-search-campaign-form" onsubmit="publishGoogleSearchCampaign(event)" class="grid gap-3 rounded-xl border border-slate-800 bg-slate-900/50 p-3 md:grid-cols-2">
-            <div class="md:col-span-2"><h4 class="text-xs font-bold text-white">Create paused Search campaign</h4><p class="mt-1 text-[10px] text-slate-400">Live creation is available only after Google OAuth, developer token, and customer verification. New campaigns remain paused.</p></div>
+            <div class="md:col-span-2"><h4 class="text-xs font-bold text-white">Create paused Search campaign</h4><p class="mt-1 text-[10px] text-slate-400">Live creation requires Google Ads OAuth, Google Cloud project API access, and verified customer access. New campaigns remain paused.</p></div>
             <label class="text-[11px] text-slate-300">Campaign name<input id="gads-name" required maxlength="255" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"></label>
             <label class="text-[11px] text-slate-300">Daily budget (<span id="gads-currency-label">account currency</span>)<input id="gads-budget" type="number" min="1" step="0.01" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"></label>
             <label class="text-[11px] text-slate-300">Maximum CPC (<span class="gads-currency-label">account currency</span>)<input id="gads-max-cpc" type="number" min="0.01" step="0.01" required class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"></label>
@@ -1928,56 +1940,6 @@
             <div id="meta-ad-editor-error" class="hidden rounded-lg border border-rose-800 bg-rose-950/50 p-2 text-xs text-rose-200"></div>
             <div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeMetaAdEditor()" class="px-3 py-2 rounded-lg bg-slate-800 text-slate-300 text-xs font-semibold">Cancel</button><button id="meta-ad-editor-submit" type="submit" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Save ad paused</button></div>
           </form>
-        </div>
-
-        <!-- Segmented Tab Navigation Bar (Single Sleek Row, Enterprise Meta Ads Manager Style) -->
-        <div class="bg-[#0b1016]/95 border border-[#1e293b] p-2 rounded-2xl flex items-center justify-between gap-3 shadow-lg backdrop-blur-sm overflow-x-auto">
-          <div class="flex items-center gap-2 flex-nowrap shrink-0" id="ads-sub-tabs">
-            <button type="button" data-subtab="list" class="subtab-btn">
-              <i class="fa-solid fa-layer-group text-sky-400"></i>
-              <span>Campaigns</span>
-              <span id="tab-campaign-count" class="text-[10px] bg-slate-800 text-slate-300 px-1.5 py-0.2 rounded-full font-mono font-bold">1</span>
-            </button>
-            <button type="button" data-subtab="wizard" class="subtab-btn subtab-active">
-              <i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i>
-              <span>Ad Wizard</span>
-              <span class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800/80 px-1.5 py-0.2 rounded font-mono font-bold">5 Types</span>
-            </button>
-            <button type="button" data-subtab="creatives" class="subtab-btn">
-              <i class="fa-solid fa-clapperboard text-rose-400"></i>
-              <span>Creative Studio</span>
-              <span class="text-[9px] bg-rose-950 text-rose-300 border border-rose-800/80 px-1.5 py-0.2 rounded font-mono font-bold">AI Video</span>
-            </button>
-            <button type="button" data-subtab="balancer" class="subtab-btn">
-              <i class="fa-solid fa-scale-balanced text-indigo-400"></i>
-              <span>Budget Balancer</span>
-            </button>
-            <button type="button" data-subtab="account" class="subtab-btn">
-              <i class="fa-solid fa-credit-card text-sky-400"></i>
-              <span>Account &amp; Billing</span>
-            </button>
-            <button type="button" data-subtab="audiences" class="subtab-btn">
-              <i class="fa-solid fa-users-viewfinder text-purple-400"></i>
-              <span>Audiences</span>
-            </button>
-            <button type="button" data-subtab="detailed" class="subtab-btn">
-              <i class="fa-solid fa-comment-dots text-amber-400"></i>
-              <span>Copy &amp; Routing</span>
-            </button>
-            <button type="button" data-subtab="metalogin" class="subtab-btn">
-              <i class="fa-brands fa-facebook text-blue-400"></i>
-              <span>Meta Login</span>
-            </button>
-            <button type="button" data-subtab="showcase" class="subtab-btn">
-              <i class="fa-solid fa-store text-teal-400"></i>
-              <span>Showcase</span>
-            </button>
-          </div>
-          <div class="text-[11px] text-slate-400 font-mono hidden xl:flex items-center gap-2 bg-slate-900/90 px-3 py-1.5 rounded-xl border border-slate-800 shrink-0">
-            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span class="text-slate-500">Stream:</span>
-            <span id="camp-active-stream-badge" class="text-emerald-300 font-bold">Select a workspace campaign</span>
-          </div>
         </div>
 
         <!-- Meta Login for Business & Page Permissions Card (Meta App Review Compliant & Tenant Isolated) -->
@@ -2024,7 +1986,7 @@
                 <div class="font-bold text-white flex items-center gap-2">
                   <span>Facebook Ad Account:</span>
                   <span id="meta-auth-ad-acc-id" class="text-emerald-300 font-mono font-bold">No account connected</span>
-                  <span id="meta-auth-status-badge" class="text-[9px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded font-mono font-bold border border-emerald-800">NOT VERIFIED</span>
+                  <span id="meta-auth-status-badge" class="text-[9px] bg-amber-950 text-amber-200 px-2 py-0.5 rounded font-mono font-bold border border-amber-800">NOT VERIFIED</span>
                 </div>
                 <div id="meta-auth-details" class="text-[10px] text-slate-400">
                   Business portfolio: <strong id="meta-auth-bm" class="text-slate-300">Not selected</strong> &bull; Token expiry: <strong>Not verified</strong>
@@ -2032,7 +1994,7 @@
               </div>
             </div>
             <div class="flex items-center gap-2 text-[10px] font-mono text-slate-400">
-              <span class="bg-slate-900 border border-slate-800 px-2 py-1 rounded text-sky-300">Graph API v21.0</span>
+              <span class="bg-slate-900 border border-slate-800 px-2 py-1 rounded text-sky-300">Meta Graph API</span>
               <span class="bg-slate-900 border border-slate-800 px-2 py-1 rounded text-amber-300"><i class="fa-solid fa-circle-exclamation text-amber-400 mr-1"></i>CAPI unverified</span>
             </div>
           </div>
@@ -2042,7 +2004,7 @@
             <!-- Left: Designated Page Selector (5 cols) -->
             <div class="md:col-span-5 bg-slate-950/80 p-3 rounded-xl border border-slate-800 space-y-2">
               <div class="flex items-center justify-between">
-                <span class="font-bold text-slate-200 text-[11px] flex items-center gap-1.5">
+                  <span class="font-bold text-slate-200 text-[11px] flex items-center gap-1.5">
                   <i class="fa-solid fa-flag text-blue-400"></i> Designated Facebook Page:
                 </span>
                 <span class="text-[9px] font-mono text-emerald-400 font-bold">pages_manage_engagement</span>
@@ -2053,14 +2015,14 @@
                 <option value="">Connect Meta to discover authorized Pages</option>
               </select>
               <div class="text-[10px] text-slate-400 flex items-center justify-between pt-0.5">
-                <span>Category: <strong id="meta-page-category" class="text-slate-300">Health &amp; Beauty / D2C Ayurvedic Wellness</strong></span>
-                <span class="text-emerald-400 font-bold"><i class="fa-solid fa-circle-check"></i> Verified</span>
+                <span>Category: <strong id="meta-page-category" class="text-slate-300">Not available until Page discovery</strong></span>
+                <span class="text-slate-400 font-bold"><i class="fa-solid fa-circle-minus"></i> Not verified</span>
               </div>
             </div>
 
             <!-- Middle: Granted Permissions Pills (4 cols) -->
             <div class="md:col-span-4 bg-slate-950/80 p-3 rounded-xl border border-slate-800 space-y-1.5">
-              <span class="font-bold text-slate-200 text-[11px] block">Granted Reviewer Scopes:</span>
+              <span class="font-bold text-slate-200 text-[11px] block">Requested Meta permissions (grant status checked live):</span>
               <div class="flex flex-wrap gap-1 text-[10px] font-mono">
                 <span
                   class="bg-blue-950 text-sky-300 border border-blue-800 px-1.5 py-0.2 rounded">pages_manage_posts</span>
@@ -3623,7 +3585,7 @@
                 <!-- Quick instructions for Requesting Access -->
                 <div class="bg-slate-900/60 border border-slate-800/80 rounded-lg p-2.5 text-[11px] space-y-1">
                   <div class="font-bold text-blue-300 flex items-center gap-1">
-                    <i class="fa-solid fa-circle-info"></i> How to Request Access in Meta Business Suite:
+                    <i class="fa-solid fa-circle-info"></i> How to Request Access in Meta Business Settings:
                   </div>
                   <ol class="list-decimal list-inside text-slate-300 space-y-0.5">
                     <li>Click the blue button above to open <a href="https://business.facebook.com/settings/pages"
@@ -5217,8 +5179,8 @@
                 <span class="font-mono text-white">No account connected</span>
               </div>
               <div class="flex items-center justify-between">
-                <span class="text-slate-400">Verified Page ID:</span>
-                <span class="font-mono text-emerald-400">1439741722551615 (Smeram Naturals)</span>
+                <span class="text-slate-400">Selected Page:</span>
+                <span class="font-mono text-slate-400">Not verified</span>
               </div>
               <div class="space-y-1.5 pt-1">
                 <div
@@ -5443,334 +5405,7 @@
 
 
   <!-- Modal: Add Meta Ad Credit & Funds (Google Pay / Debit Card) -->
-  <div id="ad-credit-modal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4">
-    <div class="bg-[#111b21] border border-[#2a3942] rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[85vh] flex flex-col shadow-2xl relative overflow-hidden my-auto">
-      <!-- Fixed Header -->
-      <div class="px-4 py-3 sm:px-5 sm:py-3.5 border-b border-slate-800/80 flex items-center justify-between shrink-0 bg-[#111b21]">
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-base border border-emerald-500/30">
-            <i class="fa-solid fa-wallet"></i>
-          </div>
-          <div>
-            <h3 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
-              <span>Add Meta Ad Credit</span>
-              <span class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-mono font-bold">INSTANT TOP-UP</span>
-            </h3>
-            <p class="text-[11px] text-slate-400">Pay via Google Pay (UPI) or Debit Card to credit Meta Ad balance.</p>
-          </div>
-        </div>
-        <button type="button" onclick="closeAddAdCreditModal()" class="text-slate-400 hover:text-white text-base p-1.5 transition">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
 
-      <!-- Scrollable Modal Body with Custom Scrollbar -->
-      <div id="ad-credit-modal-body" class="p-4 sm:p-5 space-y-3.5 overflow-y-auto flex-1 min-h-0 custom-scrollbar">
-        <!-- Form View (Active by Default) -->
-        <div id="ad-credit-form-view" class="space-y-3">
-          <!-- Account Context Banner -->
-          <div class="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between text-xs">
-            <div>
-              <div class="text-[10px] text-slate-400">Target Meta Ad Account:</div>
-              <div id="modal-ad-acc-label" class="font-bold text-white font-mono text-xs">No account connected (Smeram Naturals)</div>
-            </div>
-            <div class="text-right">
-              <div class="text-[10px] text-slate-400">Available Ad Credit:</div>
-              <div class="flex items-center justify-end gap-1.5">
-                <div id="modal-current-credit-badge" class="font-extrabold text-emerald-400 font-mono text-sm">â‚¹0</div>
-                <button type="button" onclick="quickResetAdCredit()" class="text-[9px] text-slate-400 hover:text-emerald-300 font-mono underline ml-1 transition" title="Reset balance to â‚¹0">Reset</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Official Meta Hosted Gateway Banner (REAL BANK PAYMENT) -->
-          <div class="bg-gradient-to-r from-blue-950/80 via-slate-900 to-indigo-950/80 border-2 border-blue-600/80 rounded-2xl p-3.5 space-y-2.5 shadow-lg">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <i class="fa-brands fa-meta text-blue-400 text-base"></i>
-                <span class="font-bold text-white text-xs">Official Meta Payment Gateway (Facebook)</span>
-              </div>
-              <span class="text-[9px] font-mono bg-blue-900 text-sky-200 border border-blue-600 px-2 py-0.5 rounded font-bold">REAL MONEY TO FACEBOOK</span>
-            </div>
-            <p class="text-[11px] text-slate-300 leading-relaxed">
-              Under RBI &amp; Meta security regulations, adding real funds (UPI / Cards) directly to your Meta Ad Account (<b>No account connected</b>) must be completed inside Facebook's official payment portal.
-            </p>
-            <div class="space-y-1 text-[11px] text-slate-300 bg-slate-950/80 p-2.5 rounded-xl border border-slate-800/80">
-              <div class="flex items-start gap-1.5"><span class="text-sky-400 font-bold">1.</span><span>Click <b>"Pay on Meta (Facebook Portal)"</b> to launch the official gateway.</span></div>
-              <div class="flex items-start gap-1.5"><span class="text-sky-400 font-bold">2.</span><span>In Facebook, choose <b>UPI (Google Pay, PhonePe, Paytm)</b> or <b>Debit/Credit Card</b>.</span></div>
-              <div class="flex items-start gap-1.5"><span class="text-sky-400 font-bold">3.</span><span>Enter your UPI ID (e.g. <code class="text-emerald-300 font-mono">swamymca79-10@okaxis</code>) &amp; approve in Google Pay.</span></div>
-              <div class="flex items-start gap-1.5"><span class="text-sky-400 font-bold">4.</span><span>Funds credit immediately to your real Meta Ad Account balance on Facebook!</span></div>
-            </div>
-            <div class="pt-1 flex flex-col sm:flex-row gap-2">
-              <button type="button" onclick="openMetaOfficialBillingHub()" class="flex-1 bg-[#1877F2] hover:bg-[#166fe5] text-white font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2 shadow transition">
-                <i class="fa-brands fa-meta text-sm"></i>
-                <span>Open Meta Payment Gateway (Facebook Portal)</span>
-                <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
-              </button>
-              <button type="button" onclick="syncLiveMetaBilling()" class="bg-emerald-800 hover:bg-emerald-700 text-white font-semibold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition">
-                <i class="fa-solid fa-arrows-rotate text-[10px]"></i>
-                <span>Verify Real Meta Balance</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Amount Selector -->
-          <div class="space-y-1.5 pt-1">
-            <div class="flex items-center justify-between">
-              <label class="text-xs font-semibold text-slate-300">Select Top-Up Amount (INR):</label>
-              <span class="text-[10px] text-emerald-400 font-mono">Min: â‚¹500</span>
-            </div>
-
-            <!-- Quick Increment Buttons (+500, +1000) -->
-            <div class="flex items-center gap-1.5 text-xs">
-              <span class="text-slate-400 text-[11px] font-semibold">Quick Add:</span>
-              <button type="button" onclick="incrementAdCreditAmount(500)" class="px-2 py-0.5 rounded-lg bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-800 text-[11px] font-mono font-bold transition flex items-center gap-1">
-                <i class="fa-solid fa-plus text-[9px]"></i>â‚¹500
-              </button>
-              <button type="button" onclick="incrementAdCreditAmount(1000)" class="px-2 py-0.5 rounded-lg bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-800 text-[11px] font-mono font-bold transition flex items-center gap-1">
-                <i class="fa-solid fa-plus text-[9px]"></i>â‚¹1,000
-              </button>
-              <button type="button" onclick="incrementAdCreditAmount(2000)" class="px-2 py-0.5 rounded-lg bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-800 text-[11px] font-mono font-bold transition flex items-center gap-1">
-                <i class="fa-solid fa-plus text-[9px]"></i>â‚¹2,000
-              </button>
-            </div>
-
-            <!-- Presets Grid: 500, 1000, 1500, 2000, 2500, 5000 -->
-            <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-              <button type="button" onclick="setAdCreditAmount(500)" class="btn-preset-amt px-2 py-1 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-white font-mono text-xs font-bold text-center transition">â‚¹500</button>
-              <button type="button" onclick="setAdCreditAmount(1000)" class="btn-preset-amt px-2 py-1 rounded-xl border-2 border-emerald-500 bg-emerald-950/40 text-emerald-300 font-mono text-xs font-bold text-center transition">â‚¹1,000</button>
-              <button type="button" onclick="setAdCreditAmount(1500)" class="btn-preset-amt px-2 py-1 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-white font-mono text-xs font-bold text-center transition">â‚¹1,500</button>
-              <button type="button" onclick="setAdCreditAmount(2000)" class="btn-preset-amt px-2 py-1 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-white font-mono text-xs font-bold text-center transition">â‚¹2,000</button>
-              <button type="button" onclick="setAdCreditAmount(2500)" class="btn-preset-amt px-2 py-1 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-white font-mono text-xs font-bold text-center transition">â‚¹2,500</button>
-              <button type="button" onclick="setAdCreditAmount(5000)" class="btn-preset-amt px-2 py-1 rounded-xl border border-slate-700 bg-slate-900 hover:bg-slate-800 text-white font-mono text-xs font-bold text-center transition">â‚¹5,000</button>
-            </div>
-
-            <div class="relative pt-0.5">
-              <span class="absolute left-3 top-2.5 text-slate-400 font-mono text-sm">â‚¹</span>
-              <input type="number" id="input-ad-credit-amount" min="500" step="500" value="1000" oninput="updateAdCreditCalculation()"
-                class="w-full bg-slate-950 border border-slate-700 rounded-xl pl-7 pr-3 py-1.5 text-white font-mono text-sm font-bold focus:border-emerald-500 focus:outline-none" />
-            </div>
-          </div>
-
-          <!-- Payment Method Profile (Registered for this Account) -->
-          <div class="space-y-1.5">
-            <label class="text-xs font-semibold text-slate-300 block">Payment Method Profile:</label>
-            <div class="space-y-2">
-              <!-- Option 1: Google Pay / UPI -->
-              <label class="flex items-start gap-2.5 p-2.5 rounded-xl border border-emerald-800/80 bg-emerald-950/20 cursor-pointer hover:bg-emerald-950/30 transition">
-                <input type="radio" name="ad-payment-method" value="GOOGLE_PAY" checked onchange="togglePaymentMethodUi('GOOGLE_PAY')" class="mt-1 accent-emerald-500" />
-                <div class="flex-1 space-y-1">
-                  <div class="flex items-center justify-between">
-                    <span class="font-bold text-white text-xs flex items-center gap-1.5">
-                      <i class="fa-brands fa-google-pay text-lg text-emerald-400"></i> Google Pay (UPI)
-                    </span>
-                    <span class="text-[9px] bg-emerald-900/60 text-emerald-300 px-1.5 py-0.2 rounded font-mono font-bold">1-CLICK INSTANT</span>
-                  </div>
-                  <p class="text-[10px] text-slate-400">Your UPI ID for Google Pay, PhonePe, or Paytm.</p>
-                  <div id="pm-gpay-details" class="pt-1 space-y-1.5">
-                    <div>
-                      <div class="text-[10px] text-slate-400 mb-0.5">UPI ID / VPA:</div>
-                      <input type="text" id="input-gpay-upi" value="swamymca79-10@okaxis" oninput="updateGpayQr()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-emerald-300 font-mono focus:outline-none" />
-                    </div>
-                    <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2 flex items-center gap-3">
-                      <div id="gpay-qr-code-img" class="w-16 h-16 bg-white p-0.5 rounded-lg flex-shrink-0 flex items-center justify-center shadow">
-                        <!-- Dynamic QR Canvas / SVG -->
-                      </div>
-                      <div class="text-[11px] space-y-0.5">
-                        <div class="font-bold text-white flex items-center gap-1 text-[11px]">
-                          <i class="fa-brands fa-google-pay text-emerald-400"></i>
-                          <span>Scan with Google Pay App</span>
-                        </div>
-                        <div class="text-slate-400 text-[10px]">
-                          Instant UPI payment intent for live mobile settlement.
-                        </div>
-                        <a id="btn-gpay-upi-intent" href="#" class="inline-flex items-center gap-1 text-[10px] text-emerald-400 hover:text-emerald-300 font-semibold underline pt-0.5">
-                          <i class="fa-solid fa-mobile-screen"></i> Open UPI App on Mobile
-                        </a>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </label>
-
-              <!-- Option 2: Debit Card / Credit Card -->
-              <label class="flex items-start gap-2.5 p-2.5 rounded-xl border border-slate-800 bg-slate-900/40 cursor-pointer hover:bg-slate-900 transition">
-                <input type="radio" name="ad-payment-method" value="DEBIT_CARD" onchange="togglePaymentMethodUi('DEBIT_CARD')" class="mt-1 accent-emerald-500" />
-                <div class="flex-1 space-y-1">
-                  <div class="flex items-center justify-between">
-                    <span class="font-bold text-white text-xs flex items-center gap-1.5">
-                      <i class="fa-regular fa-credit-card text-sky-400"></i> Visa / Mastercard Debit Card
-                    </span>
-                    <span class="text-[9px] bg-sky-950 text-sky-300 px-1.5 py-0.2 rounded font-mono font-bold">AUTO-DEBIT THRESHOLD</span>
-                  </div>
-                  <p class="text-[10px] text-slate-400">Linked card for Meta automated threshold billing.</p>
-                  <div id="pm-card-details" class="pt-1 hidden">
-                    <div class="text-[10px] text-slate-400 mb-0.5">Linked Debit Card:</div>
-                    <select id="select-debit-card" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white font-mono focus:outline-none">
-                      <option value="4281">Visa ending in 4281 (Auto-Debit Primary)</option>
-                      <option value="9102">RuPay Debit ending in 9102</option>
-                      <option value="new">+ Enter New Card</option>
-                    </select>
-                  </div>
-                </div>
-              </label>
-            </div>
-          </div>
-
-          <!-- Live Calculation Projection -->
-          <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800 space-y-1 text-xs">
-            <div class="flex justify-between text-slate-400 text-[11px]">
-              <span>Current Available Credit:</span>
-              <span id="summary-current-balance" class="font-mono text-slate-300 font-bold">â‚¹0.00</span>
-            </div>
-            <div class="flex justify-between text-slate-400 text-[11px]">
-              <span>+ Top-Up Amount to Pay:</span>
-              <span id="summary-charge-amt" class="font-mono text-white font-bold">+â‚¹1,000.00</span>
-            </div>
-            <div class="flex justify-between text-slate-400 text-[11px]">
-              <span>Meta Gateway Processing Fee:</span>
-              <span class="text-emerald-400 font-bold">FREE (0% Fee)</span>
-            </div>
-            <div class="flex justify-between text-slate-200 font-bold pt-1 border-t border-slate-800 text-xs">
-              <span>= New Available Ad Credit:</span>
-              <span id="summary-new-balance" class="font-mono text-emerald-300 font-extrabold text-sm">â‚¹1,000.00</span>
-            </div>
-          </div>
-        </div>
-
-        
-        <!-- Awaiting Real Payment Confirmation View (Active during Meta Checkout) -->
-        <div id="ad-credit-awaiting-meta-view" class="hidden text-center py-4 px-2 space-y-4">
-          <div class="relative w-16 h-16 mx-auto flex items-center justify-center">
-            <div class="absolute inset-0 rounded-full bg-blue-500/20 animate-ping"></div>
-            <div class="w-14 h-14 bg-blue-600 text-white rounded-full flex items-center justify-center text-2xl shadow-lg relative z-10">
-              <i class="fa-brands fa-meta"></i>
-            </div>
-          </div>
-          <div class="space-y-1">
-            <h4 class="text-base font-bold text-white flex items-center justify-center gap-2">
-              <span>Meta Payment Gateway In Progress</span>
-              <span class="text-[9px] bg-blue-950 text-sky-300 border border-blue-700 px-2 py-0.5 rounded font-mono font-bold">REAL MONEY TO FACEBOOK</span>
-            </h4>
-            <p class="text-xs text-slate-300 max-w-sm mx-auto">
-              We opened Meta's official billing drawer in a new tab for <strong class="text-white font-mono">No account connected</strong>.
-            </p>
-          </div>
-
-          <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 text-left space-y-2 text-xs">
-            <div class="font-bold text-slate-300 flex items-center gap-1.5 text-[11px]">
-              <i class="fa-solid fa-list-check text-sky-400"></i> Steps to complete in Facebook tab:
-            </div>
-            <div class="space-y-1.5 text-[11px] text-slate-400">
-              <div class="flex items-start gap-2">
-                <span class="w-4 h-4 rounded-full bg-blue-950 border border-blue-700 text-sky-300 text-[10px] flex items-center justify-center font-bold shrink-0">1</span>
-                <span>Select <b>UPI (Google Pay / PhonePe)</b> or <b>Debit/Credit Card</b>.</span>
-              </div>
-              <div class="flex items-start gap-2">
-                <span class="w-4 h-4 rounded-full bg-blue-950 border border-blue-700 text-sky-300 text-[10px] flex items-center justify-center font-bold shrink-0">2</span>
-                <span>Enter your UPI ID: <code class="text-emerald-300 font-mono font-bold">swamymca79-10@okaxis</code></span>
-              </div>
-              <div class="flex items-start gap-2">
-                <span class="w-4 h-4 rounded-full bg-blue-950 border border-blue-700 text-sky-300 text-[10px] flex items-center justify-center font-bold shrink-0">3</span>
-                <span>Open Google Pay app, authorize the <strong class="text-white font-mono">â‚¹1,000</strong> request with your UPI PIN.</span>
-              </div>
-              <div class="flex items-start gap-2">
-                <span class="w-4 h-4 rounded-full bg-blue-950 border border-blue-700 text-sky-300 text-[10px] flex items-center justify-center font-bold shrink-0">4</span>
-                <span>Meta immediately credits funds to your Facebook Ad Account.</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Polling Radar Indicator -->
-          <div class="p-3 bg-blue-950/40 border border-blue-800/60 rounded-xl text-center space-y-2">
-            <div class="flex items-center justify-center gap-2 text-xs text-sky-300 font-mono">
-              <i class="fa-solid fa-spinner fa-spin text-sky-400"></i>
-              <span id="meta-polling-status-text">Listening for Meta Graph API confirmation (polling every 5s)...</span>
-            </div>
-            <div class="flex items-center justify-center gap-2">
-              <button type="button" onclick="verifyMetaPaymentNow()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-2 px-4 rounded-xl flex items-center gap-1.5 shadow transition">
-                <i class="fa-solid fa-arrows-rotate"></i>
-                <span>I've Approved in GPay &bull; Verify Now</span>
-              </button>
-              <button type="button" onclick="reopenMetaBillingTab()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs py-2 px-3 rounded-xl border border-slate-700 transition flex items-center gap-1">
-                <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> Re-open Portal
-              </button>
-            </div>
-          </div>
-
-          <div class="pt-1">
-            <button type="button" onclick="cancelMetaGatewaySession()" class="text-xs text-slate-400 hover:text-white underline">
-              &larr; Back to Payment Options
-            </button>
-          </div>
-        </div>
-
-        <!-- Success State View (Initially Hidden) -->
-        <div id="ad-credit-success-view" class="hidden text-center py-4 px-2 space-y-3">
-          <div class="w-14 h-14 bg-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center mx-auto text-3xl border border-emerald-500/40">
-            <i class="fa-solid fa-circle-check"></i>
-          </div>
-          <div class="space-y-0.5">
-            <h4 class="text-base font-bold text-white">Credit Added to Flight Ledger</h4>
-            <p class="text-xs text-slate-300">Campaign flight balance updated. For real live delivery on Facebook, ensure funds are credited in Meta Billing Hub.</p>
-          </div>
-          <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs text-left space-y-1.5 font-mono">
-            <div class="flex justify-between text-slate-400"><span>Credited Amount:</span><b id="success-credit-amt" class="text-white">â‚¹1,000.00</b></div>
-            <div class="flex justify-between text-slate-400"><span>New Available Ad Credit:</span><b id="success-new-bal" class="text-emerald-300 font-extrabold text-sm">â‚¹1,000.00</b></div>
-            <div class="flex justify-between text-slate-400"><span>Target Ad Account:</span><b id="success-target-acc" class="text-sky-300 truncate">No account connected</b></div>
-            <div class="flex justify-between text-slate-400"><span>Payment Profile:</span><b id="success-pay-method" class="text-slate-200">Google Pay (UPI)</b></div>
-            <div class="flex justify-between text-slate-400"><span>Transaction ID:</span><b id="success-txn-id" class="text-slate-300">UPI-992140</b></div>
-            <div class="flex justify-between text-slate-400"><span>Status:</span><b class="text-emerald-400 font-bold">RECORDED IN FLIGHT LEDGER</b></div>
-          </div>
-          <div class="space-y-2 pt-1">
-            <button type="button" onclick="openMetaOfficialBillingHub()" class="w-full bg-[#1877F2] hover:bg-[#166fe5] text-white font-bold py-2.5 rounded-xl text-xs shadow transition flex items-center justify-center gap-2">
-              <i class="fa-brands fa-meta"></i>
-              <span>Also Credit Real Money on Meta Ads Manager (Facebook)</span>
-              <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
-            </button>
-            <button type="button" onclick="closeAddAdCreditModal()" class="w-full bg-slate-800 hover:bg-slate-700 text-white font-bold py-2 rounded-xl text-xs transition">
-              Done &bull; Return to Dashboard
-            </button>
-          </div>
-        </div>
-
-        <!-- Failure State View (Initially Hidden) -->
-        <div id="ad-credit-failure-view" class="hidden text-center py-4 px-2 space-y-3">
-          <div class="w-14 h-14 bg-red-500/20 text-red-400 rounded-full flex items-center justify-center mx-auto text-3xl border border-red-500/40">
-            <i class="fa-solid fa-circle-xmark"></i>
-          </div>
-          <div class="space-y-0.5">
-            <h4 class="text-base font-bold text-white">Payment Failed / Declined</h4>
-            <p id="failure-error-msg" class="text-xs text-red-300">Transaction was declined or cancelled.</p>
-          </div>
-          <div class="space-y-2 pt-2">
-            <button type="button" onclick="retryAdCreditPayment()" class="w-full bg-slate-800 hover:bg-slate-700 text-white font-bold py-2.5 rounded-xl text-xs border border-slate-700 transition flex items-center justify-center gap-1.5">
-              <i class="fa-solid fa-arrow-rotate-left text-[10px]"></i> Try Again
-            </button>
-            <button type="button" onclick="openMetaOfficialBillingHub()" class="w-full bg-[#1877F2] hover:bg-[#166fe5] text-white font-bold py-2.5 rounded-xl text-xs shadow transition flex items-center justify-center gap-1.5">
-              <i class="fa-brands fa-meta text-[11px]"></i> Pay Directly on Meta Ads Billing Hub
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Pinned Sticky Footer (ALWAYS Visible on Screen!) -->
-      <div id="ad-credit-modal-footer" class="px-4 py-3 border-t border-slate-800/80 bg-[#0d1418] shrink-0 flex items-center justify-between gap-3">
-        <button type="button" onclick="closeAddAdCreditModal()" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition">
-          Close
-        </button>
-        <div class="flex items-center gap-2">
-          <button type="button" id="btn-submit-ad-credit" onclick="submitAddAdCredit()" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl border border-slate-700 transition" title="Record credit to local flight ledger for demo testing">
-            <span id="btn-submit-ad-credit-text">Record Demo Credit (Sandbox)</span>
-          </button>
-          <button type="button" onclick="openMetaOfficialBillingHub()" class="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold rounded-xl shadow-lg shadow-blue-950/60 transition flex items-center gap-1.5">
-            <i class="fa-brands fa-meta"></i>
-            <span>Pay on Meta Gateway (Real)</span>
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
 
 
 
@@ -5843,105 +5478,7 @@
   </div>
 
   <!-- Modal: Manage & Add Meta Ads Payment Methods (Google Pay / Cards / Meta Billing Hub) -->
-  <div id="modal-manage-payment-methods" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-[#111b21] border border-[#2a3942] rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl relative max-h-[90vh] overflow-y-auto">
-      <button type="button" onclick="closeManagePaymentMethodsModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg">
-        <i class="fa-solid fa-xmark"></i>
-      </button>
 
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-600 text-white flex items-center justify-center text-lg shadow-md">
-          <i class="fa-solid fa-credit-card"></i>
-        </div>
-        <div>
-          <h3 class="text-base font-bold text-white flex items-center gap-2">
-            <span>Manage Meta Ads Payment Methods</span>
-            <span class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-mono font-bold">MULTI-GATEWAY</span>
-          </h3>
-          <p class="text-xs text-slate-400">Configure Google Pay (UPI VPAs), Debit/Credit Cards, or link via Meta Billing Hub.</p>
-        </div>
-      </div>
-
-      <!-- Official Meta Billing Hub Direct Launch Card -->
-      <div class="bg-gradient-to-r from-blue-950/70 to-indigo-950/70 border border-blue-800/70 rounded-2xl p-3.5 space-y-2">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2 text-white font-bold text-xs">
-            <i class="fa-brands fa-meta text-blue-400 text-sm"></i>
-            <span>Meta Ads Official Billing Hub</span>
-          </div>
-          <span class="text-[9px] font-mono bg-blue-900/60 text-sky-300 px-2 py-0.5 rounded border border-blue-700">HOSTED BY META</span>
-        </div>
-        <p class="text-[11px] text-slate-300">
-          Under RBI regulations, bank cards and automated e-mandates are securely authenticated directly on Meta's infrastructure.
-        </p>
-        <button type="button" onclick="openMetaOfficialBillingHub()" class="w-full bg-[#1877F2] hover:bg-[#166fe5] text-white font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-2 shadow transition">
-          <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
-          <span>Open Meta Ads Billing Hub (Pay &amp; Add Cards on Facebook)</span>
-        </button>
-      </div>
-
-      <!-- Active Payment Methods List -->
-      <div class="space-y-2">
-        <div class="flex items-center justify-between">
-          <label class="text-xs font-semibold text-slate-300">Active Payment Methods on File:</label>
-          <button type="button" onclick="syncLiveMetaBilling()" class="text-[10px] text-sky-400 hover:text-sky-300 flex items-center gap-1 font-medium">
-            <i class="fa-solid fa-arrows-rotate"></i> Sync Meta Status
-          </button>
-        </div>
-        <div id="payment-methods-list-container" class="space-y-2 max-h-48 overflow-y-auto pr-1">
-          <!-- Dynamically filled by loadPaymentMethods() -->
-        </div>
-      </div>
-
-      <!-- Add New Payment Method Form -->
-      <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 space-y-3">
-        <div class="font-bold text-white text-xs flex items-center gap-1.5">
-          <i class="fa-solid fa-plus-circle text-emerald-400"></i>
-          <span>Add New Payment Gateway / UPI VPA</span>
-        </div>
-
-        <div class="space-y-2">
-          <div>
-            <label class="text-[10px] text-slate-400 block mb-1">Method Type:</label>
-            <select id="new-pm-type" onchange="toggleNewPmInputs()" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-medium focus:border-emerald-500 focus:outline-none">
-              <option value="GOOGLE_PAY">Google Pay (UPI VPA)</option>
-              <option value="DEBIT_CARD">Visa / Mastercard Debit Card</option>
-              <option value="CREDIT_CARD">Corporate Credit Card</option>
-              <option value="NET_BANKING">NetBanking (HDFC / ICICI / SBI / Axis)</option>
-            </select>
-          </div>
-
-          <div>
-            <label id="new-pm-identifier-label" class="text-[10px] text-slate-400 block mb-1">UPI ID / VPA handle (e.g. smeram@okaxis):</label>
-            <input type="text" id="new-pm-identifier" placeholder="e.g. smeram@okaxis or ceo@okhdfcbank" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-emerald-300 font-mono focus:border-emerald-500 focus:outline-none" />
-          </div>
-
-          <div>
-            <label class="text-[10px] text-slate-400 block mb-1">Display Label (Optional):</label>
-            <input type="text" id="new-pm-name" placeholder="e.g. Smeram Primary GPay" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:border-emerald-500 focus:outline-none" />
-          </div>
-
-          <label class="flex items-center gap-2 pt-1 cursor-pointer">
-            <input type="checkbox" id="new-pm-default" class="rounded accent-emerald-500" />
-            <span class="text-xs text-slate-300">Set as Primary Default Funding Source</span>
-          </label>
-        </div>
-
-        <div class="pt-1">
-          <button type="button" id="btn-save-new-pm" onclick="submitAddNewPaymentMethod()" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold py-2 rounded-xl text-xs flex items-center justify-center gap-2 shadow transition">
-            <i class="fa-solid fa-shield-check"></i>
-            <span>Save Payment Method to Meta Ad Account</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="flex items-center justify-end pt-1">
-        <button type="button" onclick="closeManagePaymentMethodsModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition">
-          Close
-        </button>
-      </div>
-    </div>
-  </div>
 
   <!-- Modal: Connect via Google / Gmail Account (Login Window with Email & Password) -->
   <div id="modal-gmail-login" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
@@ -6117,13 +5654,13 @@
       <div class="p-4 bg-slate-900/80 border border-slate-800 rounded-2xl space-y-3">
         <div class="text-[10px] uppercase font-bold text-slate-400 tracking-wider flex items-center justify-between">
           <span>Official Meta OAuth 2.0</span>
-          <span class="text-sky-400 font-mono text-[9px]"><i class="fa-solid fa-shield-halved"></i> Graph API v23.0</span>
+          <span class="text-sky-400 font-mono text-[9px]"><i class="fa-solid fa-shield-halved"></i> Meta Graph API version configured by server</span>
         </div>
         <button type="button" onclick="triggerMetaOAuthLogin()" class="w-full bg-[#1877F2] hover:bg-[#166fe5] text-white font-bold py-3 px-4 rounded-xl text-xs flex items-center justify-center gap-2.5 shadow-lg shadow-blue-950/60 transition">
           <i class="fa-brands fa-facebook text-base"></i>
           <span class="text-sm">Log in with Facebook (Business Login)</span>
         </button>
-        <p class="text-[10px] text-slate-400 text-center">Grants <code class="text-sky-300">ads_management</code>, <code class="text-sky-300">pages_manage_posts</code>, and <code class="text-sky-300">whatsapp_business_management</code> to this workspace.</p>
+        <p class="text-[10px] text-slate-400 text-center">Requests the permissions listed in the Meta OAuth configuration. Meta approval and customer authorization are checked separately.</p>
       </div>
 
       <!-- Action 2: Direct Meta Access Token & Ad Account Input -->
@@ -6139,7 +5676,7 @@
         <div class="grid grid-cols-2 gap-2.5">
           <div>
             <label class="block text-xs font-semibold text-slate-300 mb-1">Meta Ad Account ID</label>
-            <input type="text" id="meta-modal-ad-account-id" placeholder="act_1637592700812268" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-blue-500 focus:outline-none" />
+            <input type="text" id="meta-modal-ad-account-id" placeholder="Select an authorized account from Meta" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-blue-500 focus:outline-none" />
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-300 mb-1">Designated Page ID</label>
@@ -6225,7 +5762,7 @@
       <form id="form-link-page-instagram" onsubmit="handleLinkPageInstagramSubmit(event)" class="space-y-3.5">
         <div>
           <label class="block text-xs font-semibold text-slate-300 mb-1">Designated Facebook Page</label>
-          <input type="text" id="link-page-name" readonly value="Smeram Naturals (ID: 1439741722551615)" class="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2 text-slate-300 font-mono text-xs" />
+          <input type="text" id="link-page-name" readonly value="Connect Meta and select a Page" class="w-full bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2 text-slate-300 font-mono text-xs" />
         </div>
         <div>
           <div class="flex items-center justify-between mb-1">
@@ -6234,7 +5771,7 @@
               <i class="fa-solid fa-wand-magic-sparkles"></i> <span>Auto-Detect from Meta</span>
             </button>
           </div>
-          <input type="text" id="link-instagram-handle" required placeholder="e.g. @smeram_naturals" value="@smeram_naturals" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-blue-500 focus:outline-none" />
+          <input type="text" id="link-instagram-handle" readonly placeholder="Detected from the selected Meta Page" value="" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-slate-300 font-mono text-xs focus:border-blue-500 focus:outline-none" />
         </div>
         <div id="link-page-ig-feedback" class="hidden text-xs p-2.5 rounded-xl font-mono"></div>
         <div class="flex items-center justify-between gap-2 pt-2">
@@ -6251,204 +5788,7 @@
   </div>
 
     <!-- Modal 3: Meta Business Suite & Ad Account People Management -->
-  <div id="modal-meta-business-suite" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
-    <div class="bg-[#111b21] border border-[#2a3942] rounded-2xl sm:rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl relative overflow-hidden my-auto">
-      <!-- Fixed Header -->
-      <div class="px-5 py-3.5 border-b border-slate-800/80 flex items-center justify-between shrink-0 bg-[#111b21]">
-        <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-xl bg-[#1877F2]/20 text-[#1877F2] border border-[#1877F2]/40 flex items-center justify-center text-lg">
-            <i class="fa-brands fa-meta"></i>
-          </div>
-          <div>
-            <h3 class="font-extrabold text-white text-sm sm:text-base flex items-center gap-2">
-              <span>Meta Business Suite &bull; Ad Accounts &amp; People</span>
-              <span class="text-[9px] bg-blue-950 text-sky-300 border border-blue-700 px-2 py-0.5 rounded font-mono font-bold">BUSINESS SETTINGS</span>
-            </h3>
-            <p class="text-[11px] text-slate-400">Add People, toggle Manage Ad Account (Full Control), and manage Business Manager assets.</p>
-          </div>
-        </div>
-        <button type="button" onclick="closeMetaBusinessSuiteModal()" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition">
-          <i class="fa-solid fa-xmark text-sm"></i>
-        </button>
-      </div>
 
-      <!-- Scrollable Body -->
-      <div class="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1 min-h-0 custom-scrollbar">
-        <!-- Direct External Link Banner to Official Facebook Business Settings -->
-        <div class="bg-gradient-to-r from-blue-950/80 via-slate-900 to-indigo-950/80 border-2 border-blue-600/80 rounded-2xl p-3.5 space-y-2.5 shadow-lg">
-          <div class="flex items-center justify-between flex-wrap gap-2">
-            <div class="flex items-center gap-2">
-              <i class="fa-brands fa-facebook text-[#1877F2] text-lg"></i>
-              <span class="font-bold text-white text-xs sm:text-sm">Meta Business Settings &mdash; Ad Accounts</span>
-            </div>
-            <span class="text-[9px] font-mono bg-blue-900 text-sky-200 border border-blue-600 px-2 py-0.5 rounded font-bold">PORTFOLIO: <span id="meta-bs-active-bm-badge">1668276348359388</span></span>
-          </div>
-          <p class="text-[11px] text-slate-300 leading-relaxed">
-            Direct link to official Facebook Business Manager for this portfolio. You can manage assets directly on Facebook or use the workflow below to assign people and permissions in-engine.
-          </p>
-          <div class="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <a id="meta-bs-adaccounts-link" href="https://business.facebook.com/settings/ad-accounts?business_id=1668276348359388" target="_blank" rel="noopener noreferrer"
-              class="flex-1 bg-[#1877F2] hover:bg-[#166fe5] text-white font-bold py-2.5 px-4 rounded-xl text-xs flex items-center justify-center gap-2 shadow transition">
-              <i class="fa-brands fa-meta text-sm"></i>
-              <span>Open Meta Business Settings &mdash; Ad Accounts</span>
-              <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
-            </a>
-            <button type="button" onclick="syncMetaLiveAssignments()" class="bg-slate-800 hover:bg-slate-700 text-sky-300 font-semibold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 border border-slate-700 transition">
-              <i class="fa-solid fa-arrows-rotate text-[10px]"></i>
-              <span>Sync Assignments</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Add People & Assign Asset Access Workflow Form -->
-        <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 space-y-3.5">
-          <div class="flex items-center justify-between border-b border-slate-800/80 pb-2.5">
-            <div class="font-bold text-white text-xs flex items-center gap-2">
-              <i class="fa-solid fa-user-plus text-sky-400"></i>
-              <span>Add People &bull; Assign Ad Account Access</span>
-            </div>
-            <span class="text-[10px] text-slate-400">Step-by-Step Meta Flow</span>
-          </div>
-
-          <form id="form-meta-bs-assign" onsubmit="handleMetaBusinessSuitePeopleSubmit(event)" class="space-y-3">
-            <!-- Step 1: Select Client / Ad Account -->
-            <div>
-              <label class="block text-xs font-semibold text-slate-300 mb-1">
-                <span class="text-sky-400 font-bold">1.</span> Select Client or Target Ad Account:
-              </label>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <select id="meta-bs-select-ad-account" onchange="onMetaBsAdAccountChange(this.value)"
-                  class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs font-mono focus:border-sky-500 focus:outline-none">
-                  <option value="No account connected" selected>Smeram Naturals (No account connected)</option>
-                  <option value="act_102938475610293">RTA Learning (act_102938475610293)</option>
-                  <option value="custom">+ Enter Custom Ad Account ID</option>
-                </select>
-                <input type="text" id="meta-bs-custom-ad-acc" placeholder="e.g. No account connected"
-                  value="No account connected"
-                  class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-sky-500 focus:outline-none" />
-              </div>
-            </div>
-
-            <!-- Step 2: Add People (Select people name or email ID) -->
-            <div>
-              <label class="block text-xs font-semibold text-slate-300 mb-1">
-                <span class="text-sky-400 font-bold">2.</span> Add People &mdash; Select People Name or Email ID:
-              </label>
-              <input type="text" id="meta-bs-people-name" required value="Swaminathan" placeholder="e.g. Swaminathan or swamymca79-10@gmail.com"
-                class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white text-xs focus:border-sky-500 focus:outline-none" />
-              <!-- Quick Select Suggestions -->
-              <div class="flex items-center gap-1.5 flex-wrap pt-1.5 text-[11px]">
-                <span class="text-slate-400 text-[10px]">Quick Suggestions:</span>
-                <button type="button" onclick="setMetaBsPerson('Swaminathan', 'swamymca79-10@gmail.com')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 text-[10px] font-mono transition">
-                  Swaminathan (Admin)
-                </button>
-                <button type="button" onclick="setMetaBsPerson('Workspace administrator', 'admin@example.com')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 text-[10px] font-mono transition">
-                  Workspace administrator
-                </button>
-                <button type="button" onclick="setMetaBsPerson('Priya Sharma', 'priya.sharma@rta.in')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-purple-300 border border-slate-700 text-[10px] font-mono transition">
-                  Priya Sharma (RTA)
-                </button>
-              </div>
-            </div>
-
-            <!-- Step 3: Toggle on Manage Ad Account (Full Control) -->
-            <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-2">
-              <div class="flex items-center justify-between">
-                <div>
-                  <div class="text-xs font-bold text-white flex items-center gap-2">
-                    <span class="text-sky-400 font-bold">3.</span>
-                    <span>Manage Ad Account (Full Control)</span>
-                    <span id="meta-bs-role-badge" class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-mono font-bold">
-                      ADMINISTER &bull; FULL CONTROL
-                    </span>
-                  </div>
-                  <p class="text-[11px] text-slate-400 mt-0.5">
-                    Toggle on to grant full administrative control over campaigns, billing, creative hub, and partner assignments.
-                  </p>
-                </div>
-                <!-- Interactive Toggle Switch -->
-                <label class="relative inline-flex items-center cursor-pointer ml-3 shrink-0">
-                  <input type="checkbox" id="meta-bs-toggle-full-control" checked onchange="onMetaBsFullControlToggle(this.checked)" class="sr-only peer" />
-                  <div class="w-11 h-6 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
-                </label>
-              </div>
-
-              <!-- Permission Capabilities Matrix -->
-              <div id="meta-bs-permissions-box" class="pt-2 border-t border-slate-800/80 grid grid-cols-2 gap-2 text-[10px] font-mono">
-                <div class="flex items-center gap-1.5 text-emerald-300">
-                  <i class="fa-solid fa-circle-check text-emerald-400"></i>
-                  <span>Manage Campaigns (Create/Edit)</span>
-                </div>
-                <div class="flex items-center gap-1.5 text-emerald-300">
-                  <i class="fa-solid fa-circle-check text-emerald-400"></i>
-                  <span>View Performance &amp; Attribution</span>
-                </div>
-                <div class="flex items-center gap-1.5 text-emerald-300">
-                  <i class="fa-solid fa-circle-check text-emerald-400"></i>
-                  <span>Manage Creative Mockups &amp; Hub</span>
-                </div>
-                <div id="meta-bs-perm-finance" class="flex items-center gap-1.5 text-emerald-300">
-                  <i class="fa-solid fa-circle-check text-emerald-400"></i>
-                  <span>Manage Ad Account Settings &amp; Billing</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Feedback Msg -->
-            <div id="meta-bs-feedback" class="hidden text-xs p-2.5 rounded-xl font-mono"></div>
-
-            <!-- Step 4: Save Button -->
-            <div class="flex items-center justify-between pt-1">
-              <span class="text-[11px] text-slate-400 flex items-center gap-1">
-                <i class="fa-solid fa-shield-halved text-emerald-400"></i>
-                <span>Synchronized with Meta Graph API v23.0</span>
-              </span>
-              <div class="flex items-center gap-2">
-                <button type="button" onclick="closeMetaBusinessSuiteModal()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">
-                  Cancel
-                </button>
-                <button type="submit" id="btn-save-meta-bs-assignment"
-                  class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold shadow-lg shadow-blue-950/60 flex items-center gap-1.5 transition">
-                  <i class="fa-solid fa-floppy-disk"></i>
-                  <span>Save &amp; Assign Access</span>
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
-
-        <!-- Current Live Assigned People & Assets Table -->
-        <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-4 space-y-3">
-          <div class="flex items-center justify-between">
-            <div class="font-bold text-white text-xs flex items-center gap-2">
-              <i class="fa-solid fa-users text-sky-400"></i>
-              <span>Assigned People &amp; Roles in Business Portfolio</span>
-            </div>
-            <span id="meta-bs-people-count" class="text-[10px] bg-slate-900 text-slate-400 px-2 py-0.5 rounded border border-slate-800 font-mono">
-              3 Active People
-            </span>
-          </div>
-
-          <div class="overflow-x-auto custom-scrollbar">
-            <table class="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase tracking-wider font-semibold">
-                  <th class="py-2 px-2.5">Person / Email</th>
-                  <th class="py-2 px-2.5">Assigned Ad Account</th>
-                  <th class="py-2 px-2.5">Role Permission</th>
-                  <th class="py-2 px-2.5">Status</th>
-                  <th class="py-2 px-2.5 text-right">Meta Settings</th>
-                </tr>
-              </thead>
-              <tbody id="meta-bs-assignments-tbody" class="divide-y divide-slate-800/60 text-[11px] font-mono">
-                <!-- Populated dynamically via renderMetaBusinessSuitePeopleList() -->
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
 
   <!-- Backward Compatibility Alias: Modal 3 -->
   <div id="modal-assign-meta-asset" class="hidden"></div>

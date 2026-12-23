@@ -70,34 +70,49 @@
     </div>
   </header>
 
+  <nav aria-label="Super Admin sections" class="no-print border-b border-wa bg-[#0b141a]/95 px-3 py-2 sm:px-8">
+    <div class="mx-auto flex max-w-7xl gap-2 overflow-x-auto whitespace-nowrap pb-0.5 text-[11px]">
+      <a href="#saas-kpis" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-semibold text-slate-200 hover:border-sky-700 hover:text-white">Overview</a>
+      <a href="#saas-billing" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-semibold text-slate-200 hover:border-sky-700 hover:text-white">Plans &amp; subscriptions</a>
+      <a href="#platform-operations" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-semibold text-slate-200 hover:border-sky-700 hover:text-white">Platform operations</a>
+      <a href="#superadmin-clients" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-semibold text-slate-200 hover:border-sky-700 hover:text-white">Organizations</a>
+      <a href="#agency-client-ops" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-semibold text-slate-200 hover:border-sky-700 hover:text-white">Client access</a>
+      <a href="#agency-campaigns" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-semibold text-slate-200 hover:border-sky-700 hover:text-white">Campaigns</a>
+      <a href="#agency-reports" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-semibold text-slate-200 hover:border-sky-700 hover:text-white">Reports</a>
+      <a href="#agency-alerts" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-semibold text-slate-200 hover:border-sky-700 hover:text-white">Alerts &amp; activity</a>
+      <a href="#agency-branding" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-semibold text-slate-200 hover:border-sky-700 hover:text-white">Branding</a>
+      <a href="#platform-gateways" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 font-semibold text-slate-200 hover:border-sky-700 hover:text-white">Gateways</a>
+    </div>
+  </nav>
+
   <!-- Main Content -->
   <main class="max-w-7xl mx-auto w-full px-4 sm:px-8 py-8 flex-1 space-y-8">
     
     <!-- Top Stats KPI Grid -->
     <div id="saas-kpis" class="grid grid-cols-2 md:grid-cols-4 gap-4">
       <div class="bg-wa-panel border border-wa p-4 rounded-2xl shadow space-y-1">
-        <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Monthly Recurring Revenue</div>
-        <div id="stat-mrr" class="text-2xl font-extrabold text-emerald-400">â‚¹42,998</div>
-        <div class="text-[10px] text-slate-500">Active monthly subscriptions</div>
+        <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Reconciled recurring revenue</div>
+        <div id="stat-mrr" class="text-2xl font-extrabold text-emerald-400">Loading…</div>
+        <div class="text-[10px] text-slate-500">Subscription estimate from API</div>
       </div>
       <div class="bg-wa-panel border border-wa p-4 rounded-2xl shadow space-y-1">
-        <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Active Client Academies</div>
-        <div id="stat-clients" class="text-2xl font-extrabold text-white">2 Active</div>
-        <div class="text-[10px] text-slate-500">RTA Academy + TalentHire</div>
+        <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Active organizations</div>
+        <div id="stat-clients" class="text-2xl font-extrabold text-white">Loading…</div>
+        <div class="text-[10px] text-slate-500">Active organization records</div>
       </div>
       <div class="bg-wa-panel border border-wa p-4 rounded-2xl shadow space-y-1">
         <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total Leads Managed</div>
-        <div id="stat-leads" class="text-2xl font-extrabold text-sky-400">1,560</div>
-        <div class="text-[10px] text-slate-500">Across all tenant funnels</div>
+        <div id="stat-leads" class="text-2xl font-extrabold text-sky-400">Loading…</div>
+        <div class="text-[10px] text-slate-500">Lead count reported by API</div>
       </div>
       <div class="bg-wa-panel border border-wa p-4 rounded-2xl shadow space-y-1">
         <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">WhatsApp Messages Sent</div>
-        <div id="stat-messages" class="text-2xl font-extrabold text-teal-400">5,832</div>
-        <div class="text-[10px] text-slate-500">Powered by AiSensy API</div>
+        <div id="stat-messages" class="text-2xl font-extrabold text-teal-400">Loading…</div>
+        <div class="text-[10px] text-slate-500">Message count reported by API</div>
       </div>
     </div>
 
-    <section class="bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
+    <section id="saas-billing" class="scroll-mt-24 bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
       <div><h2 class="text-lg font-bold text-white"><i class="fa-solid fa-layer-group text-indigo-400 mr-2"></i>SaaS Plans &amp; Subscription Operations</h2><p class="text-xs text-slate-400">Configure trial periods, monthly or annual prices, agency workspace tiers, usage limits, subscription state, and renewal dates.</p></div>
       <form id="saas-plan-form" class="grid sm:grid-cols-2 xl:grid-cols-6 gap-2 items-end rounded-xl border border-slate-800 bg-slate-950/50 p-3">
         <label class="text-[10px] text-slate-400">Plan code<input id="saas-plan-code" required pattern="[A-Za-z][A-Za-z0-9_]{1,39}" placeholder="AGENCY_PLUS" class="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-xs text-white"></label>
@@ -136,142 +151,14 @@
       <div class="rounded-xl border border-slate-800 p-3"><h3 class="text-sm font-bold text-white">Runtime error log</h3><div id="platform-runtime-errors" class="mt-2 max-h-48 overflow-auto space-y-2 text-xs text-slate-400">Loadingâ€¦</div></div>
       <div class="rounded-xl border border-slate-800 p-3 space-y-3"><div class="flex flex-wrap items-center justify-between gap-2"><div><h3 class="text-sm font-bold text-white">Customer support queue</h3><p class="text-[10px] text-slate-500">Tickets submitted from authenticated client workspaces.</p></div><select id="support-status-filter" class="rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-xs text-white"><option value="">All statuses</option><option>OPEN</option><option>IN_PROGRESS</option><option>WAITING_ON_CUSTOMER</option><option>RESOLVED</option><option>CLOSED</option></select></div><div id="platform-support-requests" class="overflow-x-auto text-xs text-slate-400">Loadingâ€¦</div><p id="platform-operations-feedback" class="hidden rounded-lg px-3 py-2 text-xs"></p></div>
       <div class="rounded-xl border border-slate-800 p-3"><h3 class="text-sm font-bold text-white">Persistent Meta alerts</h3><div id="platform-alerts" class="mt-2 max-h-48 overflow-auto space-y-2 text-xs text-slate-400">Loading…</div></div>
-      <p class="text-[10px] text-slate-500">Google Ads has a separate Search campaign workflow. Publishing requires Google OAuth with Ads scope, a configured developer token, and a customer account verified live; broader campaign types and normalized reporting are still incomplete.</p>
+      <p class="text-[10px] text-slate-500">Google Ads has a separate Search campaign workflow. Publishing requires Google OAuth with Ads scope, API access for the associated Cloud project, and a verified customer account; broader campaign types and normalized reporting are still incomplete.</p>
     </section>
 
-    <!-- Super Admin Client Impersonation & Pre-filled Demo Logins Hub -->
-    <div class="bg-gradient-to-r from-slate-900 via-wa-panel to-slate-900 border border-emerald-500/30 rounded-2xl p-5 shadow-2xl space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-wa pb-3">
-        <div>
-          <div class="inline-flex items-center gap-2 text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800">
-            <i class="fa-solid fa-user-shield"></i> SUPER ADMIN WORKSPACE ACCESS
-          </div>
-          <h2 class="text-lg font-black text-white mt-1 flex items-center gap-2">
-            <i class="fa-solid fa-users-gear text-emerald-400"></i>
-            Manage On Behalf of Clients (1-Click Impersonation &amp; Demo Logins)
-          </h2>
-          <p class="text-xs text-slate-400">Open client workspaces directly as Super Admin to configure ad accounts, inspect ad budgets, or debug live campaigns on their behalf.</p>
-        </div>
-        <span class="text-[10px] font-mono text-emerald-300 bg-emerald-950 border border-emerald-800 px-3 py-1 rounded-lg font-bold">
-          Zero Password Required &bull; Scoped Super Admin Session
-        </span>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <!-- Smeram Naturals Demo Card -->
-        <div class="bg-[#050e0a] border border-emerald-700/60 rounded-xl p-4 space-y-3 hover:border-emerald-500 transition shadow-lg flex flex-col justify-between">
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-extrabold text-white flex items-center gap-2">
-                <img src="/img/smeram/smeram-logo.jpg" alt="Smeram" class="w-6 h-6 rounded-md object-cover border border-emerald-500" />
-                Smeram Naturals
-              </span>
-              <span class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-1.5 py-0.2 rounded font-mono font-bold">TYPE 1 (D2C)</span>
-            </div>
-            <div class="text-[11px] text-slate-300 space-y-0.5 font-mono">
-              <div>Email: <span class="text-white">admin@smeram.com</span></div>
-              <div>Google: <span class="text-rose-300">smeramindustries@gmail.com</span></div>
-              <div>Meta BM: <span class="text-sky-300">1668276348359388</span></div>
-            </div>
-          </div>
-          <button type="button" onclick="impersonateClient('smeram')" class="w-full bg-emerald-600 hover:bg-emerald-500 text-slate-950 font-extrabold text-xs py-2 px-3 rounded-lg transition shadow flex items-center justify-center gap-2">
-            <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
-            <span>Open Smeram Dashboard (On Behalf)</span>
-          </button>
-        </div>
-
-        <!-- RTA Academy Demo Card -->
-        <div class="bg-[#080d19] border border-blue-700/60 rounded-xl p-4 space-y-3 hover:border-blue-500 transition shadow-lg flex flex-col justify-between">
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-extrabold text-white flex items-center gap-2">
-                <img src="/img/rta-logo.png" alt="RTA" class="w-6 h-6 rounded-md object-cover border border-blue-500" />
-                RTA Academy
-              </span>
-              <span class="text-[9px] bg-blue-950 text-sky-300 border border-blue-800 px-1.5 py-0.2 rounded font-mono font-bold">TYPE 2 (EDTECH)</span>
-            </div>
-            <div class="text-[11px] text-slate-300 space-y-0.5 font-mono">
-              <div>Email: <span class="text-white">admin@rta.academy</span></div>
-              <div>Google: <span class="text-rose-300">rta.academy.director@gmail.com</span></div>
-              <div>Ad Acc: <span class="text-sky-300">act_102938475610293</span></div>
-            </div>
-          </div>
-          <button type="button" onclick="impersonateClient('rta')" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-extrabold text-xs py-2 px-3 rounded-lg transition shadow flex items-center justify-center gap-2">
-            <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
-            <span>Open RTA Dashboard (On Behalf)</span>
-          </button>
-        </div>
-
-        <!-- TalentHire Demo Card -->
-        <div class="bg-[#11131a] border border-purple-700/60 rounded-xl p-4 space-y-3 hover:border-purple-500 transition shadow-lg flex flex-col justify-between">
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-extrabold text-white flex items-center gap-2">
-                <span class="w-6 h-6 rounded-md bg-purple-950 border border-purple-700 text-purple-300 font-bold flex items-center justify-center text-[10px]">TH</span>
-                TalentHire Solutions
-              </span>
-              <span class="text-[9px] bg-purple-950 text-purple-300 border border-purple-800 px-1.5 py-0.2 rounded font-mono font-bold">AGENCY B2B</span>
-            </div>
-            <div class="text-[11px] text-slate-300 space-y-0.5 font-mono">
-              <div>Email: <span class="text-white">admin@talenthire.io</span></div>
-              <div>Domain: <span class="text-purple-300">talenthire.io</span></div>
-              <div>Plan: <span class="text-emerald-400">Enterprise</span></div>
-            </div>
-          </div>
-          <button type="button" onclick="impersonateClient('talenthire')" class="w-full bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs py-2 px-3 rounded-lg transition shadow flex items-center justify-center gap-2">
-            <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
-            <span>Open TalentHire (On Behalf)</span>
-          </button>
-        </div>
-
-        <!-- Muruga Homecare Service Card -->
-        <div class="bg-[#061414] border border-teal-700/60 rounded-xl p-4 space-y-3 hover:border-teal-500 transition shadow-lg flex flex-col justify-between">
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-extrabold text-white flex items-center gap-2">
-                <span class="w-6 h-6 rounded-md bg-teal-950 border border-teal-700 text-teal-300 font-bold flex items-center justify-center text-[10px]">MH</span>
-                Muruga Homecare Service
-              </span>
-              <span class="text-[9px] bg-teal-950 text-teal-300 border border-teal-800 px-1.5 py-0.2 rounded font-mono font-bold">PRO (NO CHARGE)</span>
-            </div>
-            <div class="text-[11px] text-slate-300 space-y-0.5 font-mono">
-              <div>Email: <span class="text-white">murugahomecareservice@gmail.com</span></div>
-              <div>WhatsApp: <span class="text-teal-300">+91 8925677119</span></div>
-              <div>Scope: <span class="text-emerald-400">Home Care, Nursing, Jobs</span></div>
-            </div>
-          </div>
-          <button type="button" onclick="impersonateClient('muruga-homecare')" class="w-full bg-teal-600 hover:bg-teal-500 text-white font-extrabold text-xs py-2 px-3 rounded-lg transition shadow flex items-center justify-center gap-2">
-            <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
-            <span>Open Muruga Homecare</span>
-          </button>
-        </div>
-
-        <!-- Sai Mangala Homecare Service Card -->
-        <div class="bg-[#081318] border border-cyan-700/60 rounded-xl p-4 space-y-3 hover:border-cyan-500 transition shadow-lg flex flex-col justify-between">
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-extrabold text-white flex items-center gap-2">
-                <span class="w-6 h-6 rounded-md bg-cyan-950 border border-cyan-700 text-cyan-300 font-bold flex items-center justify-center text-[10px]">SM</span>
-                Sai Mangala Homecare Service
-              </span>
-              <span class="text-[9px] bg-cyan-950 text-cyan-300 border border-cyan-800 px-1.5 py-0.2 rounded font-mono font-bold">PRO (NO CHARGE)</span>
-            </div>
-            <div class="text-[11px] text-slate-300 space-y-0.5 font-mono">
-              <div>Email: <span class="text-white">saimangalahomecare@gmail.com</span></div>
-              <div>WhatsApp: <span class="text-cyan-300">+91 7358120119</span></div>
-              <div>Scope: <span class="text-emerald-400">Home Care, Nursing, Jobs</span></div>
-            </div>
-          </div>
-          <button type="button" onclick="impersonateClient('sai-mangala-homecare')" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-extrabold text-xs py-2 px-3 rounded-lg transition shadow flex items-center justify-center gap-2">
-            <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
-            <span>Open Sai Mangala Homecare</span>
-          </button>
-        </div>
-      </div>
-    </div>
-
+    <section id="superadmin-client-access" class="scroll-mt-24 rounded-2xl border border-amber-900/60 bg-amber-950/20 p-5">
+      <div class="flex items-start gap-3"><span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-amber-950 text-amber-300"><i class="fa-solid fa-user-shield"></i></span><div><h2 class="text-base font-bold text-white">Scoped customer support access</h2><p class="mt-1 max-w-3xl text-sm leading-relaxed text-slate-300">Super Admin cannot open a customer workspace using a client-side impersonation shortcut. Use the organization controls below for account assignment and subscription operations. A time-limited, reason-coded support session with an audit trail is still a release gap.</p><a href="#superadmin-clients" class="mt-3 inline-flex rounded-lg border border-amber-800 bg-slate-950 px-3 py-2 text-xs font-semibold text-amber-200 hover:bg-slate-900">Go to organizations <i class="fa-solid fa-arrow-down ml-2"></i></a></div></div>
+    </section>
     <!-- Multi-Tenant Client Accounts -->
-    <div class="bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
+    <div id="superadmin-clients" class="scroll-mt-24 bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-wa pb-4">
         <div>
           <h2 class="text-lg font-bold text-white flex items-center gap-2">
@@ -282,9 +169,6 @@
         <div class="flex items-center gap-2 flex-wrap">
           <button type="button" onclick="openGatewaysModal('meta')" class="bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 font-semibold text-xs px-3 py-2 rounded-xl transition shadow flex items-center gap-1.5">
             <i class="fa-solid fa-key text-amber-400"></i> Gateways &amp; API Tokens
-          </button>
-          <button id="btn-authorize-superadmin-all" onclick="authorizeSuperAdminForAllClients()" class="bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs px-3.5 py-2 rounded-xl transition shadow flex items-center gap-1.5">
-            <i class="fa-solid fa-user-shield"></i> Grant Super Admin Control
           </button>
           <button id="btn-add-client" class="bg-wa-green hover:bg-[#008069] text-white font-bold text-xs px-3.5 py-2 rounded-xl transition shadow flex items-center gap-1.5">
             <i class="fa-solid fa-plus"></i> Add New Client
@@ -329,19 +213,19 @@
       </div>
     </div>
 
-    <section class="bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
+    <section id="agency-alerts" class="scroll-mt-24 bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
       <div class="flex items-center justify-between gap-3"><div><h2 class="text-lg font-bold text-white"><i class="fa-solid fa-bell text-amber-400 mr-2"></i>Agency Alerts</h2><p class="text-xs text-slate-400">Campaign status, performance, client budget, account connection, and token expiry checks.</p></div><button id="agency-alerts-refresh" class="rounded-lg bg-amber-800 px-3 py-2 text-xs font-bold text-white">Check alerts</button></div>
       <div id="agency-alerts-list" class="text-xs text-slate-400">Check alerts to query live authorized client accounts.</div>
       <p id="agency-alerts-checked" class="text-[10px] text-slate-500"></p>
       <p class="text-[10px] text-slate-500">Alerts are in-app checks. Push/email delivery and configurable per-client rules are not enabled.</p>
     </section>
 
-    <section class="bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-3">
+    <section id="agency-activity" class="scroll-mt-24 bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-3">
       <div class="flex items-center justify-between gap-3"><div><h2 class="text-lg font-bold text-white"><i class="fa-solid fa-clipboard-list text-indigo-400 mr-2"></i>Activity &amp; Audit Log</h2><p class="text-xs text-slate-400">Recent campaign and ad set changes made through this app.</p></div><button id="agency-activity-refresh" class="rounded-lg bg-indigo-900 px-3 py-2 text-xs font-bold text-white">Refresh log</button></div>
       <div id="agency-activity-list" class="max-h-80 overflow-auto text-xs text-slate-400">Refresh to load recent activity.</div>
     </section>
 
-    <section class="bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
+    <section id="agency-client-ops" class="scroll-mt-24 bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-wa pb-4">
         <div><h2 class="text-lg font-bold text-white"><i class="fa-solid fa-people-group text-indigo-400 mr-2"></i>Agency Client Operations</h2><p class="text-xs text-slate-400">Assign multiple Meta ad accounts, client-scoped team members, and client budgets.</p></div>
         <a id="agency-open-workspace" href="/admin.html?tenant=rta" class="text-xs bg-indigo-900 text-indigo-200 border border-indigo-700 rounded-lg px-3 py-2 font-semibold">Open client workspace</a>
@@ -358,7 +242,7 @@
       <p id="agency-feedback" class="hidden text-xs rounded-lg px-3 py-2"></p>
     </section>
 
-    <section class="bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
+    <section id="agency-campaigns" class="scroll-mt-24 bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-wa pb-4">
         <div><h2 class="text-lg font-bold text-white"><i class="fa-brands fa-meta text-sky-400 mr-2"></i>Meta Ads Campaign Performance</h2><p class="text-xs text-slate-400">Meta-only live delivery and insights from authorized client ad accounts.</p></div>
         <div class="flex flex-wrap gap-2 items-center">
@@ -378,7 +262,7 @@
       <p class="text-[10px] text-slate-500">Meta Ads only. Google Ads actions and data are unavailable until a separate Google Ads integration is connected. CTR and conversion rates use the displayed Meta attribution data; ROAS appears only when Meta returns purchase value.</p>
     </section>
 
-    <section class="bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
+    <section id="agency-reports" class="scroll-mt-24 bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-wa pb-4">
         <div><h2 class="text-lg font-bold text-white"><i class="fa-solid fa-chart-line text-emerald-400 mr-2"></i>Advertising Reports &amp; Trends</h2><p class="text-xs text-slate-400">Custom-range campaign, client, placement, spend, and conversion reports from live Meta insights.</p></div>
         <div class="flex items-center gap-2"><span class="rounded-full border border-sky-800 bg-sky-950/50 px-2 py-1 text-[9px] font-bold text-sky-300">META ONLY</span><button id="ads-report-export-excel" class="rounded-lg bg-emerald-800 px-3 py-2 text-xs font-bold text-white">Export Excel</button><button id="ads-report-export-pdf" class="rounded-lg bg-rose-900 px-3 py-2 text-xs font-bold text-white">Export PDF</button></div>
@@ -414,13 +298,13 @@
     </section>
 
     <!-- Customer Orders & Subscription Billing -->
-    <div class="bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
+    <div id="superadmin-orders" class="scroll-mt-24 bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-wa pb-4">
         <div>
           <h2 class="text-lg font-bold text-white flex items-center gap-2">
-            <i class="fa-solid fa-receipt text-amber-400"></i> Customer Orders &amp; Subscriptions
+            <i class="fa-solid fa-receipt text-amber-400"></i> Recorded customer orders
           </h2>
-          <p class="text-xs text-slate-400">Billing history, plan renewals, and payment tracking for SaaS customers.</p>
+          <p class="text-xs text-slate-400">Legacy order records only. This list is not a reconciled subscription ledger or tax invoice history.</p>
         </div>
         <button id="btn-add-order" class="bg-wa-card hover:bg-[#2a3942] border border-wa text-slate-200 font-semibold text-xs px-3 py-2 rounded-xl transition flex items-center gap-1.5">
           <i class="fa-solid fa-plus text-emerald-400"></i> Record New Order
@@ -449,7 +333,7 @@
     </div>
 
     <!-- Multi-Organization White-Label Agency Branding & Subdomain Manager -->
-    <div class="bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
+    <div id="agency-branding" class="scroll-mt-24 bg-wa-panel border border-wa rounded-2xl p-5 shadow-xl space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-wa pb-4">
         <div>
           <h2 class="text-lg font-bold text-white flex items-center gap-2">
@@ -458,7 +342,7 @@
           <p class="text-xs text-slate-400">Map custom agency CNAME domains (<span class="font-mono text-sky-300">portal.clientagency.com</span>) with custom logo, primary portal brand color, and white-label portal theme.</p>
         </div>
         <div class="flex items-center gap-2">
-          <span class="text-[10px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-1 rounded font-mono font-bold">Auto-SSL Active</span>
+          <span class="text-[10px] bg-slate-900 text-slate-300 border border-slate-700 px-2 py-1 rounded font-mono font-bold">TLS status not checked here</span>
         </div>
       </div>
 
@@ -543,19 +427,19 @@
     </div>
 
     <!-- Platform Gateways & Engine Health -->
-    <div class="grid md:grid-cols-3 gap-4">
+    <div id="platform-gateways" class="scroll-mt-24 grid md:grid-cols-3 gap-4">
       <div class="bg-wa-panel border border-wa p-4 rounded-2xl space-y-2 flex flex-col justify-between">
         <div>
           <div class="flex items-center justify-between mb-1">
             <span class="text-xs font-bold text-white flex items-center gap-2">
               <i class="fa-brands fa-whatsapp text-emerald-400 text-base"></i> AiSensy Gateway
             </span>
-            <span id="gateway-badge-aisensy" class="text-[10px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded border border-emerald-800 font-mono">LIVE CONNECTED</span>
+            <span id="gateway-badge-aisensy" class="text-[10px] bg-slate-900 text-slate-300 px-2 py-0.5 rounded border border-slate-700 font-mono">Not checked</span>
           </div>
           <p class="text-[11px] text-slate-400">Primary WhatsApp Business API gateway sending templates, verifying webhooks, and routing CTWA leads.</p>
         </div>
         <div class="pt-2 border-t border-wa/60 flex items-center justify-between">
-          <span id="gateway-meta-aisensy" class="text-[10px] text-slate-400 font-mono">+91 77957 83535</span>
+          <span id="gateway-meta-aisensy" class="text-[10px] text-slate-400 font-mono">No verified sender loaded</span>
           <button onclick="openGatewaysModal('aisensy')" class="text-xs text-emerald-400 hover:text-emerald-300 flex items-center gap-1 font-semibold transition">
             <i class="fa-solid fa-gear text-[10px]"></i> Configure Key
           </button>
@@ -568,12 +452,12 @@
             <span class="text-xs font-bold text-white flex items-center gap-2">
               <i class="fa-brands fa-meta text-sky-400 text-base"></i> Meta Marketing API
             </span>
-            <span id="gateway-badge-meta" class="text-[10px] bg-blue-950 text-blue-300 px-2 py-0.5 rounded border border-blue-800 font-mono">SIMULATION / READY</span>
+            <span id="gateway-badge-meta" class="text-[10px] bg-slate-900 text-slate-300 px-2 py-0.5 rounded border border-slate-700 font-mono">Not checked</span>
           </div>
-          <p class="text-[11px] text-slate-400">Ad set generator with built-in Demo Test Runner protecting 100% of live budget during pre-flight checks.</p>
+          <p class="text-[11px] text-slate-400">Workspace token and selected account status are loaded from platform configuration.</p>
         </div>
         <div class="pt-2 border-t border-wa/60 flex items-center justify-between">
-          <span id="gateway-meta-adaccount" class="text-[10px] text-slate-400 font-mono">act_16375927...</span>
+          <span id="gateway-meta-adaccount" class="text-[10px] text-slate-400 font-mono">No verified account loaded</span>
           <button onclick="openGatewaysModal('meta')" class="text-xs text-sky-400 hover:text-sky-300 flex items-center gap-1 font-semibold transition">
             <i class="fa-solid fa-gear text-[10px]"></i> Configure Token
           </button>
@@ -586,9 +470,9 @@
             <span class="text-xs font-bold text-white flex items-center gap-2">
               <i class="fa-solid fa-database text-purple-400 text-base"></i> Database Persistence
             </span>
-            <span class="text-[10px] bg-purple-950 text-purple-300 px-2 py-0.5 rounded border border-purple-800 font-mono">CONNECTED (MySQL)</span>
+              <span class="text-[10px] bg-slate-900 text-slate-300 px-2 py-0.5 rounded border border-slate-700 font-mono">PERSISTENCE CONFIGURED</span>
           </div>
-          <p class="text-[11px] text-slate-400">Stores multi-tenant settings, lead profiles, webinar sessions, scheduled reminders, and subscription logs.</p>
+          <p class="text-[11px] text-slate-400">Tenant data uses the configured database. Live connectivity and restore health are reported separately.</p>
         </div>
         <div class="pt-2 border-t border-wa/60 flex items-center justify-between">
           <span class="text-[10px] text-slate-400 font-mono">app_settings active</span>
@@ -666,22 +550,11 @@
               <span>Meta Ad Account ID</span>
               <span class="text-sky-400 font-mono text-[10px] ml-1">(act_CLIENT_META)</span>
             </label>
-            <select id="new-cli-meta-account" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white font-mono text-xs">
-              <option value="act_1188979787029754" selected>act_1188979787029754 &mdash; Smeram Industries (â‚¹999.99)</option>
-              <option value="act_1668276348359388">act_1668276348359388 &mdash; Smeram Naturals D2C Portfolio</option>
-              <option value="act_102938475610293">act_102938475610293 &mdash; Recruitment Training Academy</option>
-              <option value="act_104829104928172">act_104829104928172 &mdash; TalentHire Global Solutions</option>
-              <option value="custom">+ New Ad Account via Partner</option>
-            </select>
+            <select id="new-cli-meta-account" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white font-mono text-xs"><option value="">Connect Meta and assign an account after creating this workspace</option></select>
           </div>
           <div>
             <label class="block font-semibold text-slate-300 mb-1">Facebook Page ID</label>
-            <select id="new-cli-meta-page" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white font-mono text-xs">
-              <option value="1439741722551615" selected>1439741722551615 &mdash; Smeram Naturals</option>
-              <option value="108492019482910">108492019482910 &mdash; Smeram Industries Main</option>
-              <option value="109283746592019">109283746592019 &mdash; Recruitment Training Academy</option>
-              <option value="104829104928172">104829104928172 &mdash; TalentHire Global</option>
-            </select>
+            <select id="new-cli-meta-page" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white font-mono text-xs"><option value="">Connect Meta and assign a Page after creating this workspace</option></select>
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
@@ -826,10 +699,7 @@
                 <span class="text-slate-400 font-normal text-[11px] ml-1">(Super Admin Partner Meta ID router)</span>
               </label>
               <select id="gw-meta-client-select" onchange="onGatewayClientSelect(this.value)" class="w-full bg-slate-900 border border-sky-800/60 rounded-xl px-3 py-2 text-white font-semibold text-xs focus:border-sky-400">
-                <option value="smeram" selected>Smeram Industries (smeram) &mdash; Meta Ads Direct (act_1188979787029754 â€¢ â‚¹999.99)</option>
-                <option value="rta">Recruitment Training Academy (rta) &mdash; Omnichannel (act_102938475610293)</option>
-                <option value="talenthire">TalentHire Global Solutions (talenthire) &mdash; act_104829104928172</option>
-                <option value="master">Super Admin Master Partner Account (Full Control)</option>
+                <option value="">Platform default / no client selected</option>
               </select>
             </div>
 
@@ -840,13 +710,10 @@
                   <span class="text-sky-400 font-mono text-[10px] ml-1">(act_CLIENT_META id to select)</span>
                 </label>
                 <select id="gw-meta-account-select" onchange="onGatewayAdAccountDropdownChange(this.value)" class="w-full bg-slate-900 border border-wa rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-sky-500 mb-1.5">
-                  <option value="act_1188979787029754" selected>act_1188979787029754 &mdash; Smeram Industries (Active â€¢ Available Funds â‚¹999.99)</option>
-                  <option value="act_1668276348359388">act_1668276348359388 &mdash; Smeram Naturals D2C Portfolio</option>
-                  <option value="act_102938475610293">act_102938475610293 &mdash; Recruitment Training Academy</option>
-                  <option value="act_104829104928172">act_104829104928172 &mdash; TalentHire Global Solutions</option>
-                  <option value="custom">+ Enter Custom Ad Account ID</option>
+                  <option value="">Enter a verified platform account ID below</option>
+                  <option value="custom">Enter or clear account ID</option>
                 </select>
-                <input id="gw-meta-account" placeholder="act_1188979787029754" value="act_1188979787029754" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-1.5 text-white font-mono text-[11px]" />
+                <input id="gw-meta-account" placeholder="Verified Meta ad account ID" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-1.5 text-white font-mono text-[11px]" />
               </div>
               <div>
                 <label class="block font-semibold text-slate-300 mb-1">
@@ -854,13 +721,10 @@
                   <span class="text-sky-400 font-mono text-[10px] ml-1">(Client FB Page)</span>
                 </label>
                 <select id="gw-meta-page-select" onchange="onGatewayPageDropdownChange(this.value)" class="w-full bg-slate-900 border border-wa rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-sky-500 mb-1.5">
-                  <option value="1439741722551615" selected>1439741722551615 &mdash; Smeram Naturals (Verified)</option>
-                  <option value="108492019482910">108492019482910 &mdash; Smeram Industries Main</option>
-                  <option value="109283746592019">109283746592019 &mdash; Recruitment Training Academy</option>
-                  <option value="104829104928172">104829104928172 &mdash; TalentHire Global Solutions</option>
-                  <option value="custom">+ Enter Custom Page ID</option>
+                  <option value="">Enter a verified Facebook Page ID below</option>
+                  <option value="custom">Enter or clear Page ID</option>
                 </select>
-                <input id="gw-meta-page" placeholder="1439741722551615" value="1439741722551615" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-1.5 text-white font-mono text-[11px]" />
+                <input id="gw-meta-page" placeholder="Verified Facebook Page ID" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-1.5 text-white font-mono text-[11px]" />
               </div>
             </div>
           </div>
@@ -1209,14 +1073,8 @@
             <span>Meta Ad Account ID</span>
             <span class="text-sky-400 font-mono text-[10px] ml-1">(act_CLIENT_META id to select)</span>
           </label>
-          <select id="modal-sel-ad-account" onchange="onModalAdAccountChange(this.value)" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-sky-500">
-            <option value="act_1188979787029754" selected>act_1188979787029754 &mdash; Smeram Industries (Active &bull; Available Funds â‚¹999.99)</option>
-            <option value="act_1668276348359388">act_1668276348359388 &mdash; Smeram Naturals D2C Portfolio</option>
-            <option value="act_102938475610293">act_102938475610293 &mdash; Recruitment Training Academy (Active &bull; â‚¹2,500)</option>
-            <option value="act_104829104928172">act_104829104928172 &mdash; TalentHire Global Solutions</option>
-            <option value="custom">+ Enter Custom Ad Account ID</option>
-          </select>
-          <input type="text" id="modal-input-ad-account" value="act_1188979787029754" class="w-full mt-1.5 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-slate-300 font-mono text-[11px]" />
+          <select id="modal-sel-ad-account" onchange="onModalAdAccountChange(this.value)" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-sky-500"><option value="">Choose from connected Meta assets or enter below</option><option value="custom">Enter account ID manually</option></select>
+          <input type="text" id="modal-input-ad-account" placeholder="Connect Meta and discover account" class="w-full mt-1.5 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-slate-300 font-mono text-[11px]" />
         </div>
 
         <div>
@@ -1224,14 +1082,8 @@
             <span>Facebook Page ID (Optional)</span>
             <span class="text-emerald-400 font-mono text-[10px] ml-1">(Client Brand Page)</span>
           </label>
-          <select id="modal-sel-page" onchange="onModalPageChange(this.value)" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-sky-500">
-            <option value="1439741722551615" selected>1439741722551615 &mdash; Smeram Naturals / Smeram Industries</option>
-            <option value="108492019482910">108492019482910 &mdash; Smeram Brand Store</option>
-            <option value="109283746592019">109283746592019 &mdash; Recruitment Training Academy</option>
-            <option value="104829104928172">104829104928172 &mdash; TalentHire Global</option>
-            <option value="custom">+ Enter Custom Facebook Page ID</option>
-          </select>
-          <input type="text" id="modal-input-page" value="1439741722551615" class="w-full mt-1.5 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-slate-300 font-mono text-[11px]" />
+          <select id="modal-sel-page" onchange="onModalPageChange(this.value)" class="w-full bg-slate-950 border border-wa rounded-xl px-3 py-2 text-white font-mono text-xs focus:border-sky-500"><option value="">Choose from connected Meta assets or enter below</option><option value="custom">Enter Page ID manually</option></select>
+          <input type="text" id="modal-input-page" placeholder="Optional: connect Meta to discover a Page" class="w-full mt-1.5 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-slate-300 font-mono text-[11px]" />
         </div>
 
         <div>

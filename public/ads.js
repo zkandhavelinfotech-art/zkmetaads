@@ -33,13 +33,14 @@ function classifyMetaCampaignStatus(c = {}) {
 
   let bucket = 'NOT_SYNCED';
   if (deliveryStage === 'DELIVERY_ERROR') bucket = 'ISSUES';
+  else if (!hasRealMetaId) bucket = 'NOT_SYNCED';
   else if (deliveryStage === 'PREPARING') bucket = 'PREPARING';
   else if (['PUBLISHING', 'PAUSING'].includes(deliveryStage)) bucket = 'PUBLISHING';
   else if (['ACTIVE', 'LIVE_ACTIVE', 'ACTIVE (META)'].includes(st)) bucket = 'ACTIVE';
   else if (['WITH_ISSUES', 'DISAPPROVED', 'ERROR'].includes(st)) bucket = 'ISSUES';
   else if (['IN_REVIEW', 'IN_PROCESS', 'PENDING_REVIEW', 'PREAPPROVED', 'PENDING_BILLING_INFO'].includes(st)) bucket = 'IN_REVIEW';
   else if (st.includes('PAUSED') || st === 'SYNCED_PAUSED' || st === 'STOPPED' || st === 'ON_HOLD' || st === 'ARCHIVED') bucket = 'PAUSED';
-  else if (hasRealMetaId) bucket = 'PAUSED';
+  else bucket = 'PAUSED';
 
   return {
     bucket,
@@ -52,7 +53,7 @@ function classifyMetaCampaignStatus(c = {}) {
     isPreparing: bucket === 'PREPARING',
     isPublishing: bucket === 'PUBLISHING',
     isSyncedPaused: hasRealMetaId && bucket === 'PAUSED',
-    effectiveLabel: rawEff || (hasRealMetaId ? (bucket === 'ACTIVE' ? 'ACTIVE' : 'PAUSED') : 'NOT_SYNCED'),
+    effectiveLabel: hasRealMetaId ? (rawEff || (bucket === 'ACTIVE' ? 'ACTIVE' : 'PAUSED')) : 'NOT_SYNCED',
   };
 }
 
@@ -132,7 +133,7 @@ function renderSmeramCampaignsDashboard(container) {
             <div class="text-[11px] text-slate-400 flex flex-wrap items-center gap-2 font-mono mt-0.5">
               <span><i class="fa-brands fa-meta text-sky-400"></i> ${esc(smeramActId)}</span>
               <span>&bull;</span>
-              <span>Pixel: 1439741722551615</span>
+              <span>Selected Pixel: ${esc(window.SMERAM_META_PIXEL_ID || 'Not verified')}</span>
               <span>&bull;</span>
               <span class="${acctSyncFmt.isSynced ? 'text-emerald-300' : 'text-amber-300'} font-semibold" title="When Meta Ad Account statuses were last synced">
                 <i class="fa-solid ${acctSyncFmt.isSynced ? 'fa-circle-check text-emerald-400' : 'fa-clock text-amber-400'} mr-0.5"></i>
@@ -159,7 +160,7 @@ function renderSmeramCampaignsDashboard(container) {
             <i class="fa-solid fa-arrows-rotate text-[11px]" id="smeram-sync-icon"></i>
             <span>Sync with Meta</span>
           </button>
-          <button type="button" onclick="runSmeramCampaign('smeram_camp_01')" class="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-xs px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-lg transition active:scale-95">
+          <button type="button" onclick="runSmeramCampaign(window.SMERAM_CAMPAIGNS_CACHE?.[0]?.id || '')" class="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-xs px-4 py-2 rounded-xl flex items-center gap-1.5 shadow-lg transition active:scale-95">
             <i class="fa-solid fa-play text-[10px]"></i>
             <span>Run Ad</span>
           </button>
@@ -175,22 +176,22 @@ function renderSmeramCampaignsDashboard(container) {
         <div class="p-3 text-center">
           <div class="text-[10px] text-slate-400 uppercase font-semibold">Active Ad Spend</div>
           <div class="text-base font-extrabold font-mono text-emerald-400">₹${totalSpent.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
-          <div class="text-[10px] text-slate-500">Credited Budget: ₹999.99</div>
+          <div class="text-[10px] text-slate-500">Meta billing is managed in Meta</div>
         </div>
         <div class="p-3 text-center">
           <div class="text-[10px] text-slate-400 uppercase font-semibold">Total Impressions</div>
           <div class="text-base font-extrabold font-mono text-white">${totalImpr.toLocaleString()}</div>
-          <div class="text-[10px] text-emerald-400 font-medium">Est. Reach: 1,323 – 3,382 / day (Sales)</div>
+          <div class="text-[10px] text-slate-500">From synced campaign insights</div>
         </div>
         <div class="p-3 text-center">
           <div class="text-[10px] text-slate-400 uppercase font-semibold">Website Visits</div>
           <div class="text-base font-extrabold font-mono text-sky-400">${totalVisits.toLocaleString()}</div>
-          <div class="text-[10px] text-slate-500">Meta CAPI Tracked</div>
+          <div class="text-[10px] text-slate-500">From synced campaign insights</div>
         </div>
         <div class="p-3 text-center">
           <div class="text-[10px] text-slate-400 uppercase font-semibold">Direct Purchases</div>
           <div class="text-base font-extrabold font-mono text-purple-400">${totalConv} Orders</div>
-          <div class="text-[10px] text-slate-400">${totalConv > 0 ? 'Revenue: ₹' + (totalConv * 349).toLocaleString() : 'Est. Conv: 3 – 8 orders'}</div>
+          <div class="text-[10px] text-slate-500">Recorded conversions · source: Meta</div>
         </div>
       </div>
 
@@ -408,7 +409,7 @@ function renderSmeramCampaignsDashboard(container) {
                           <i class="fa-solid fa-pause text-[9px]"></i> Pause Ad
                         </button>
                       ` : `
-                        <button type="button" onclick="runSmeramCampaign('${esc(c.id)}')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[11px] px-2.5 py-1 rounded-md flex items-center gap-1 shadow transition active:scale-95" title="Deploy Live to Meta Ad Account act_1188979787029754">
+                        <button type="button" onclick="runSmeramCampaign('${esc(c.id)}')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[11px] px-2.5 py-1 rounded-md flex items-center gap-1 shadow transition active:scale-95" title="Request activation after approval">
                           <i class="fa-solid fa-play text-[9px]"></i> Run Ad
                         </button>
                       `}
@@ -709,70 +710,41 @@ window.getTenantWorkstreamList = getTenantWorkstreamList;
 window.getTenantDefaultStream = getTenantDefaultStream;
 
 // =============================================================================
-// Meta Ad Account Billing, Credits & Payment Method Synchronization
+// Read-only Meta account status. Advertising account billing is managed in Meta Ads Manager.
 // =============================================================================
-let metaBillingCache = {
-  smeram: {
-    adCreditBalance: 999.99,
-    spendingLimit: 50000,
-    currentSpend: 0,
-    transactions: [
-      {
-        id: 'mpay_sm_avail_funds_01',
-        date: new Date().toISOString(),
-        amount: 999.99,
-        type: 'AD_CREDIT_TOPUP',
-        method: 'Google Pay (UPI) - Available Funds',
-        status: 'CREDITED',
-        refId: 'META-FUNDS-1188979787029754',
-        notes: 'Meta Ads Available Funds on Facebook for Smeram Industries (act_1188979787029754)'
-      }
-    ]
-  },
-  rta: {
-    adCreditBalance: 2500,
-    spendingLimit: 50000,
-    currentSpend: 13594,
-    transactions: [
-      { id: 'mpay_rta_init_01', date: new Date(Date.now() - 86400000 * 5).toISOString(), amount: 2500, type: 'AD_CREDIT_TOPUP', method: 'Google Pay (rta@okaxis)', status: 'CREDITED', refId: 'UPI-102938475610', notes: 'Prepaid Ad Credit Fund via GPay' },
-      { id: 'mpay_rta_init_02', date: new Date(Date.now() - 86400000 * 12).toISOString(), amount: 13594, type: 'AUTO_DEBIT', method: 'Visa ending 4281', status: 'PAID', refId: 'META-INV-88214', notes: 'Meta Billing Threshold Auto-Debit' }
-    ]
-  }
-};
+let metaBillingCache = {};
 
 window.syncTenantPopoverBilling = function(tid) {
-  const isSm = (tid || (isCurrentTenantSmeram() ? 'smeram' : 'rta')) === 'smeram';
-  const tKey = isSm ? 'smeram' : 'rta';
-  const defaultBalance = isSm ? 999.99 : 2500;
-  const data = metaBillingCache[tKey] || { adCreditBalance: defaultBalance, spendingLimit: 50000 };
-  const currentBalance = (typeof data.adCreditBalance === 'number' && !isNaN(data.adCreditBalance) && (isSm ? data.adCreditBalance > 0 : true)) ? data.adCreditBalance : defaultBalance;
+  const tKey = String(tid || getCurrentTenantId() || '').toLowerCase();
+  const data = metaBillingCache[tKey] || {};
+  const money = (value) => typeof value === 'number' && Number.isFinite(value) ? `₹${value.toLocaleString('en-IN')}` : 'Not available';
 
   const popBal = document.getElementById('popover-ad-credit-balance');
   const popLim = document.getElementById('popover-ad-spending-limit');
   const popPm = document.getElementById('popover-payment-methods');
   const popAcc = document.getElementById('popover-meta-account-id');
   const popPix = document.getElementById('popover-meta-pixel-id');
-  if (popBal) popBal.textContent = `₹${currentBalance.toLocaleString('en-IN')}`;
-  if (popLim) popLim.textContent = `₹${(data.spendingLimit || 50000).toLocaleString('en-IN')} Cap`;
-  if (popPm) popPm.textContent = isSm ? 'Google Pay (UPI) • Visa (4281)' : 'Visa (4281) • Google Pay (UPI)';
-  if (popAcc) popAcc.textContent = isSm ? 'act_1188979787029754' : 'act_102938475610293';
-  if (popPix) popPix.textContent = isSm ? '1439741722551615' : '109283746592019';
+  if (popBal) popBal.textContent = money(data.adCreditBalance);
+  if (popLim) popLim.textContent = money(data.spendingLimit);
+  if (popPm) popPm.textContent = 'Manage in Meta Ads Manager';
+  if (popAcc) popAcc.textContent = data.adAccountId || 'No live ad account selected';
+  if (popPix) popPix.textContent = 'View in connected assets';
 
   // Sync Header Telemetry
   const headBal = document.getElementById('header-ad-credit-bal');
   const headLim = document.getElementById('header-ad-spending-cap');
   const headAcc = document.getElementById('header-meta-account-pill');
-  if (headBal) headBal.textContent = `₹${currentBalance.toLocaleString('en-IN')}`;
-  if (headLim) headLim.textContent = `₹${(data.spendingLimit || 50000).toLocaleString('en-IN')}`;
-  if (headAcc) headAcc.innerHTML = `<i class="fa-solid fa-building text-[10px] text-sky-400"></i> ${isSm ? 'act_1188979787029754 &bull; Smeram Industries' : 'act_102938475610293 &bull; RTA Learning Suite'}`;
+  if (headBal) headBal.textContent = money(data.adCreditBalance);
+  if (headLim) headLim.textContent = money(data.spendingLimit);
+  if (headAcc) headAcc.textContent = data.adAccountName ? `${data.adAccountId} · ${data.adAccountName}` : (data.adAccountId || 'No live ad account selected');
 
   // Sync Meta Account Profile panel balance
   const panelAdBal = document.getElementById('panel-ad-balance-text');
-  if (panelAdBal) panelAdBal.textContent = `₹${currentBalance.toLocaleString('en-IN')}`;
+  if (panelAdBal) panelAdBal.textContent = money(data.adCreditBalance);
   const profCredited = document.getElementById('profile-credited-amount');
-  if (profCredited) profCredited.textContent = `₹${currentBalance.toLocaleString('en-IN')}`;
+  if (profCredited) profCredited.textContent = money(data.adCreditBalance);
   const kpiCredited = document.getElementById('kpi-credited-ad-amount');
-  if (kpiCredited) kpiCredited.textContent = `₹${currentBalance.toLocaleString('en-IN')}`;
+  if (kpiCredited) kpiCredited.textContent = money(data.adCreditBalance);
 };
 
 async function fetchMetaAccountBilling(tenantId) {
@@ -785,23 +757,27 @@ async function fetchMetaAccountBilling(tenantId) {
       const resp = await fetch(`/api/meta/billing/sync-meta?tenant=${encodeURIComponent(tid)}`).catch(() => null);
       if (resp && resp.ok) res = await resp.json().catch(() => null);
     }
-    if (res && res.adAccountId) {
-      const liveBal = (res.realMetaStatus && typeof res.realMetaStatus.liveBalanceOnFacebook === 'number' && res.realMetaStatus.liveBalanceOnFacebook > 0)
-        ? res.realMetaStatus.liveBalanceOnFacebook
-        : (typeof res.adCreditBalance === 'number' && res.adCreditBalance > 0 ? res.adCreditBalance : (tid === 'smeram' ? 999.99 : 2500));
-      metaBillingCache[tid] = {
-        adCreditBalance: liveBal,
-        spendingLimit: Number(res.spendingLimit) || 50000,
-        currentSpend: Number(res.currentSpend) || 0,
-        transactions: res.transactions || metaBillingCache[tid]?.transactions || [],
-        paymentMethods: res.paymentMethods || metaBillingCache[tid]?.paymentMethods
-      };
-      if (typeof syncTenantPopoverBilling === 'function') {
-        syncTenantPopoverBilling(tid);
-      }
+    if (res) {
+      metaBillingCache[tid] = { adAccountId: res.adAccountId || null, adAccountName: res.graphApiResponse?.name || null, adCreditBalance: res.adCreditBalance, spendingLimit: res.spendingLimit, currentSpend: res.currentSpend, source: res.source };
+      if (typeof syncTenantPopoverBilling === 'function') syncTenantPopoverBilling(tid);
     }
   } catch (e) { }
 }
+
+window.openMetaOfficialBillingHub = async function() {
+  const tid = String(getCurrentTenantId() || '').toLowerCase();
+  const data = metaBillingCache[tid] || {};
+  const res = await api(`/api/meta/billing/hub-url?tenant=${encodeURIComponent(tid)}`).catch(() => null);
+  const url = typeof res === 'string' ? res : res?.url || res?.metaBillingHubUrl;
+  if (!url && !data.adAccountId) return toast('Connect and select a Meta ad account first.', 'warning');
+  const target = url || `https://adsmanager.facebook.com/billing_hub/payment_settings?act=${encodeURIComponent(String(data.adAccountId).replace(/^act_/, ''))}`;
+  window.open(target, '_blank', 'noopener,noreferrer');
+};
+
+window.syncLiveMetaBilling = async function() {
+  await fetchMetaAccountBilling(getCurrentTenantId());
+  toast('Meta account status refreshed. Values appear only when Meta returns them.', 'success');
+};
 
 // Ads tab: Click-to-WhatsApp ad plan per program, in AiSensy wizard order. Loaded before admin.js and
 // uses its helpers ($, esc, api, toast, badge, showTab) at call time.
@@ -814,7 +790,7 @@ const ADS = {
   bound: false,
   rightView: 'both',
   audSearch: '',
-  subtab: 'wizard', // 'wizard' | 'list' | 'audiences' | 'detailed'
+  subtab: 'list', // 'wizard' | 'list' | 'audiences' | 'detailed'
   wizardStep: 1, // 1 to 4
   adDestination: 'click_to_whatsapp',
   adObjective: 'Engagement',
@@ -1343,7 +1319,7 @@ function adsRenderWizard() {
               <div class="text-[11px] text-slate-500 flex items-center gap-2 font-mono mt-0.5">
                 <span class="text-pink-600 font-bold flex items-center gap-1"><i class="fa-brands fa-instagram"></i> ${igHandle}</span>
                 <span>&bull;</span>
-                <span>Ad Account: act_1637592700812268</span>
+                <span>Ad Account: Not assigned</span>
               </div>
             </div>
           </div>
@@ -2515,7 +2491,7 @@ function adsRender() {
   const subnav = document.getElementById('ads-sub-tabs');
   if (subnav) {
     subnav.querySelectorAll('[data-subtab]').forEach(btn => {
-      const active = btn.dataset.subtab === (ADS.subtab || 'wizard');
+      const active = btn.dataset.subtab === (ADS.subtab || 'list');
       btn.className = active
         ? 'subtab-btn subtab-active'
         : 'subtab-btn';
@@ -2736,6 +2712,7 @@ function adsRender() {
     </div>`;
 
   const wizEl = document.getElementById('ads-wizard-container');
+  const liveWorkspaceEl = document.getElementById('meta-live-workspace');
   const campEl = document.getElementById('ads-campaigns-section');
   const detailedEl = document.getElementById('ads-detailed-section');
   const creativesEl = document.getElementById('ads-creatives-section');
@@ -2743,18 +2720,18 @@ function adsRender() {
   const metaLoginEl = document.getElementById('meta-login-permissions-card');
 
   if (wizEl) wizEl.classList.add('hidden');
+  if (liveWorkspaceEl) liveWorkspaceEl.classList.add('hidden');
   if (campEl) campEl.classList.add('hidden');
   if (detailedEl) detailedEl.classList.add('hidden');
   if (creativesEl) creativesEl.classList.add('hidden');
   if (balancerEl) balancerEl.classList.add('hidden');
   if (metaLoginEl) metaLoginEl.classList.add('hidden');
 
-  const curSubtab = ADS.subtab || 'wizard';
+  const curSubtab = ADS.subtab || 'list';
   if (curSubtab === 'wizard') {
     if (wizEl) wizEl.classList.remove('hidden');
-    if (campEl) campEl.classList.remove('hidden');
   } else if (curSubtab === 'list') {
-    if (campEl) campEl.classList.remove('hidden');
+    if (liveWorkspaceEl) liveWorkspaceEl.classList.remove('hidden');
   } else if (curSubtab === 'audiences' || curSubtab === 'detailed') {
     if (detailedEl) detailedEl.classList.remove('hidden');
   } else if (curSubtab === 'creatives') {
@@ -5615,7 +5592,7 @@ async function loadAds() {
           mrp: 353,
           stock: 380,
           adDestination: 'website',
-          destinationUrl: 'https://smeram-naturals.in/product/hair-oil',
+          destinationUrl: '',
           posterUrl: '/img/smeram/smeram-hair-oil-official.jpg',
           videoUrl: '/img/smeram/AI_Marketing_Video_-_Hair_Oil.mp4',
           creativeType: 'AI_VIDEO',
@@ -5853,7 +5830,7 @@ function adsAudienceRows() {
         <td class="py-2.5 px-3">${badge(a.type || 'CUSTOM', /look/i.test(a.type) ? 'bg-violet-600/20 text-violet-300' : 'bg-blue-600/20 text-blue-300')}</td>
         <td class="text-xs text-slate-300 font-mono py-2.5 px-3">${esc(a.size || '1,000')}</td>
         <td class="text-xs text-slate-400 py-2.5 px-3">${esc(a.updated || 'Oct 18, 2026')}</td>
-        <td class="text-xs text-slate-400 font-mono py-2.5 px-3">${esc(a.account || 'act_1637592700812268')}</td>
+        <td class="text-xs text-slate-400 font-mono py-2.5 px-3">${esc(a.account || 'Not assigned')}</td>
         <td class="py-2.5 px-3 text-right whitespace-nowrap">
           <button type="button" data-aud-edit="${esc(a.id)}" title="Edit audience &amp; contact numbers" class="text-slate-400 hover:text-blue-400 p-1 mr-1 transition">
             <i class="fa-solid fa-pen-to-square text-xs"></i>
@@ -5983,7 +5960,7 @@ async function adsRenderAudiences() {
           <input id="ads-aud-id" placeholder="Audience ID (e.g. 120256...)" class="${ADS_INPUT} font-mono text-xs" />
           <select id="ads-aud-type" class="${ADS_INPUT} text-xs"><option>CUSTOM</option><option>LOOKALIKE</option></select>
           <input id="ads-aud-size" placeholder="Estimated Size (e.g. 1000)" class="${ADS_INPUT} text-xs" />
-          <input id="ads-aud-account" placeholder="Account ID" value="act_1637592700812268" class="${ADS_INPUT} font-mono text-xs" />
+          <input id="ads-aud-account" placeholder="Account ID" value="" class="${ADS_INPUT} font-mono text-xs" />
           <button type="button" data-aud-save class="text-xs bg-emerald-700 hover:bg-emerald-600 text-white font-medium rounded-lg px-3 py-1.5 transition md:col-span-4">Save &amp; Select</button>
         </div>
       </details>
@@ -6008,7 +5985,7 @@ function openEditAudienceModal(audId) {
     contactNumbers: '',
     type: 'CUSTOM',
     size: '1000',
-    account: 'act_1637592700812268',
+    account: '',
   };
 
   body.innerHTML = `
@@ -6072,7 +6049,7 @@ function openEditAudienceModal(audId) {
         </div>
         <div>
           <label class="block text-xs text-slate-300 font-medium mb-1">Meta Ad Account ID</label>
-          <input id="aud-edit-account" value="${esc(a.account || 'act_1637592700812268')}" class="${ADS_INPUT} font-mono text-xs" placeholder="act_1637592700812268" />
+          <input id="aud-edit-account" value="${esc(a.account || 'Not assigned')}" class="${ADS_INPUT} font-mono text-xs" placeholder="Select an authorized ad account" />
         </div>
       </div>
 
@@ -7630,32 +7607,9 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
-  // Meta Login for Business (Meta App Review Flow)
+  // Start the real Meta OAuth flow; simulation is not authorization.
   if (e.target.closest('#btn-meta-business-login')) {
-    const btn = document.getElementById('btn-meta-business-login');
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i> Authorizing...';
-    try {
-      await api('/api/meta/connect', {
-        method: 'POST',
-        body: {
-          userName: 'Priya Sharma (Academy Director)',
-          userEmail: 'director@rta.academy',
-          selectedPageId: '109283746592019'
-        }
-      });
-      toast('Meta Login for Business Authorized! Permissions Granted: pages_manage_posts, pages_manage_engagement, ads_management');
-      const badge = document.getElementById('meta-login-badge');
-      if (badge) {
-        badge.className = 'text-[9px] bg-emerald-950 text-emerald-300 px-2 py-0.5 rounded font-mono border border-emerald-800 font-bold';
-        badge.textContent = 'CONNECTED • REVIEW READY';
-      }
-    } catch (err) {
-      toast('Meta authorization error: ' + err.message, false);
-    } finally {
-      btn.disabled = false;
-      btn.innerHTML = '<i class="fa-brands fa-facebook text-xs"></i> <span>Re-Authorize Facebook</span>';
-    }
+    window.location.assign('/auth/facebook');
     return;
   }
 
@@ -7663,7 +7617,8 @@ document.addEventListener('click', async (e) => {
   if (e.target.closest('#btn-admin-publish-post')) {
     const btn = document.getElementById('btn-admin-publish-post');
     const pageSelect = document.getElementById('admin-page-select');
-    const pageId = pageSelect ? pageSelect.value : '109283746592019';
+    const pageId = pageSelect?.value || '';
+    if (!pageId) { toast('Connect Meta and select an authorized Page first.', false); return; }
     btn.disabled = true;
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-[10px]"></i> Publishing...';
     try {
@@ -7683,7 +7638,8 @@ document.addEventListener('click', async (e) => {
         msg.textContent = `Published on Page (${res.post?.pageName || 'RTA'}): Post ID ${res.post?.id}`;
         link.href = res.post?.permalinkUrl || '#';
       }
-      toast('Post published successfully to Facebook Page! ("Show Data Usage" demonstrated)');
+      if (!res.post?.id) throw new Error('Meta did not confirm the post ID.');
+      toast('Meta confirmed the Page post.');
     } catch (err) {
       toast('Failed to publish post: ' + err.message, false);
     } finally {
@@ -7723,54 +7679,28 @@ window.CREATIVE_MAP = CREATIVE_MAP;
 // =============================================================================
 // Smeram Real Meta Sync, Run Ad Execution & Brand Defaults Modal
 // =============================================================================
-window.runSmeramCampaign = async function(campaignId = 'smeram_camp_01') {
-  const btn = event?.currentTarget;
+window.runSmeramCampaign = async function(campaignId = '') {
+  const btn = typeof event !== 'undefined' ? event?.currentTarget : null;
   let origText = '';
-  if (btn) {
-    origText = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-[10px]"></i> Launching...';
-  }
+  if (btn) { origText = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-[10px]"></i> Requesting activation...'; }
   try {
-    toast('Connecting to Meta Marketing API & Provisioning Dataset "Dataset-HairOil-AIVideo-AD"...');
-    const res = await fetch(`/api/smeram/campaigns/${campaignId}/run`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tenantId: 'smeram' })
-    });
+    if (!campaignId) throw new Error('Select a saved campaign first.');
+    const res = await fetch('/api/smeram/campaigns/' + encodeURIComponent(campaignId) + '/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tenantId: 'smeram' }) });
     const data = await res.json();
-    if (data.success) {
-      if (data.campaign && window.SMERAM_CAMPAIGNS_CACHE) {
-        const idx = window.SMERAM_CAMPAIGNS_CACHE.findIndex(c => c.id === campaignId);
-        if (idx !== -1) {
-          window.SMERAM_CAMPAIGNS_CACHE[idx] = data.campaign;
-        } else {
-          window.SMERAM_CAMPAIGNS_CACHE.unshift(data.campaign);
-        }
-      } else if (window.SMERAM_CAMPAIGNS_CACHE) {
-        const found = window.SMERAM_CAMPAIGNS_CACHE.find(c => c.id === campaignId);
-        if (found) {
-          found.campaignStatus = 'Active';
-          found.campaignName = data.campaign?.campaignName || 'Smeram Hair Oil - AI Video Ad';
-          found.metaCampaignId = data.metaCampaignId || found.metaCampaignId;
-          found.previewUrl = data.previewUrl || found.previewUrl;
-          found.lastSynced = data.campaign?.lastSynced || 'Just now (Synced with Meta Ad Account act_1188979787029754)';
-        }
-      }
-      const metaId = data.metaCampaignId || data.campaign?.metaCampaignId || '';
-      toast(`🚀 Live Meta Ad Campaign Deployed! Meta ID: ${metaId || 'Active'}`);
-      adsRenderCampaigns();
-    } else {
-      toast('Sync notice: ' + (data.message || data.error || 'Check Meta Ads Manager connection'), false);
+    if (!res.ok || !data.success) throw new Error(data.message || data.error || 'Meta did not confirm campaign activation.');
+    if (data.campaign && window.SMERAM_CAMPAIGNS_CACHE) {
+      const idx = window.SMERAM_CAMPAIGNS_CACHE.findIndex(c => c.id === campaignId || c.campaignId === campaignId);
+      if (idx >= 0) window.SMERAM_CAMPAIGNS_CACHE[idx] = data.campaign;
+      else window.SMERAM_CAMPAIGNS_CACHE.unshift(data.campaign);
     }
+    toast('Meta confirmed the activation request. Review delivery status in the campaign view.');
+    adsRenderCampaigns();
+    return true;
   } catch (err) {
-    // Never show an active ad locally when Meta rejected or did not receive activation.
-    toast('Run Ad failed: ' + err.message + '. The campaign remains paused until Meta confirms activation.', false);
+    toast('Activation not confirmed: ' + err.message, false);
+    return false;
   } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = origText;
-    }
+    if (btn) { btn.disabled = false; btn.innerHTML = origText; }
   }
 };
 
@@ -7798,12 +7728,12 @@ window.openSmeramBrandDefaultsModal = async function() {
   let defaults = {
     brandName: 'Smeram Naturals',
     companyName: 'Smeram Industries',
-    metaAdAccountId: 'act_1188979787029754',
+    metaAdAccountId: '',
     datasetName: 'Dataset-HairOil-AIVideo-AD',
-    metaPixelId: '1439741722551615',
-    pageName: 'Smeram Naturals',
-    instagramHandle: '@smeram_naturals',
-    destinationUrl: 'https://smeram-naturals.in/product/hair-oil',
+    metaPixelId: '',
+    pageName: '',
+    instagramHandle: '',
+    destinationUrl: '',
     cta: 'Shop Now',
     defaultBudget: 999.99
   };
@@ -7914,12 +7844,12 @@ window.saveSmeramBrandDefaults = async function() {
   const payload = {
     brandName: document.getElementById('bd-brand-name')?.value || 'Smeram Naturals',
     companyName: document.getElementById('bd-company-name')?.value || 'Smeram Industries',
-    metaAdAccountId: 'act_1188979787029754',
+    metaAdAccountId: '',
     datasetName: document.getElementById('bd-dataset-name')?.value || 'Dataset-HairOil-AIVideo-AD',
-    metaPixelId: document.getElementById('bd-pixel-id')?.value || '1439741722551615',
-    pageName: document.getElementById('bd-page-name')?.value || 'Smeram Naturals',
-    instagramHandle: document.getElementById('bd-ig-handle')?.value || '@smeram_naturals',
-    destinationUrl: document.getElementById('bd-dest-url')?.value || 'https://smeram-naturals.in/product/hair-oil',
+    metaPixelId: document.getElementById('bd-pixel-id')?.value || '',
+    pageName: document.getElementById('bd-page-name')?.value || '',
+    instagramHandle: document.getElementById('bd-ig-handle')?.value || '',
+    destinationUrl: document.getElementById('bd-dest-url')?.value || '',
     cta: document.getElementById('bd-cta')?.value || 'Shop Now'
   };
 
@@ -8115,9 +8045,9 @@ window.openSmeramEditAdModal = async function(campaignId = null) {
               <div>
                 <label class="block text-[11px] font-bold text-slate-400 mb-1">Lifecycle Status</label>
                 <select id="edit-ad-status" class="${ADS_INPUT} text-xs">
-                  <option value="Ready to Run" ${currentStatus === 'Ready to Run' ? 'selected' : ''}>Ready to Run (Approved for Meta)</option>
+                  <option value="Ready to Run" ${currentStatus === 'Ready to Run' ? 'selected' : ''}>Ready for review (not Meta approved)</option>
                   <option value="Draft" ${currentStatus === 'Draft' ? 'selected' : ''}>Draft (Unpublished Draft)</option>
-                  <option value="Active" ${currentStatus === 'Active' ? 'selected' : ''}>Active (Live on Meta)</option>
+                  <option value="Active" ${currentStatus === 'Active' ? 'selected' : ''}>Request activation (approval required)</option>
                   <option value="Paused" ${currentStatus === 'Paused' ? 'selected' : ''}>Paused</option>
                 </select>
               </div>
@@ -8128,11 +8058,11 @@ window.openSmeramEditAdModal = async function(campaignId = null) {
               <div class="flex items-center gap-2">
                 <i class="fa-brands fa-meta text-sky-400 text-sm"></i>
                 <div>
-                  <div class="font-bold text-white text-[11px]">Smeram Industries &bull; act_1188979787029754</div>
-                  <div class="text-[10px] text-slate-400 font-mono">Dataset: Dataset-HairOil-AIVideo-AD (Pixel: 1439741722551615)</div>
+                  <div class="font-bold text-white text-[11px]">${esc(defaults.companyName || 'Client')} &bull; ${esc(defaults.metaAdAccountId || 'No ad account selected')}</div>
+                  <div class="text-[10px] text-slate-400 font-mono">Meta asset selection and verification are required</div>
                 </div>
               </div>
-              <span class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-mono font-bold">VERIFIED</span>
+              <span class="text-[9px] bg-amber-950 text-amber-200 border border-amber-800 px-2 py-0.5 rounded font-mono font-bold">CHECK LIVE READINESS</span>
             </div>
 
             <!-- Step 1 Navigation -->
@@ -8168,7 +8098,7 @@ window.openSmeramEditAdModal = async function(campaignId = null) {
                   <span class="absolute left-3 top-2.5 text-slate-400 font-bold">₹</span>
                   <input type="number" id="edit-ad-budget" min="100" value="${currentBudget}" class="${ADS_INPUT} pl-7 font-mono font-bold text-emerald-400 text-xs" oninput="recalculateModalReach()" />
                 </div>
-                <p class="text-[10px] text-slate-500 mt-0.5">Credited Meta Ad Account Balance: ₹999.99</p>
+                <p class="text-[10px] text-slate-500 mt-0.5">Ad spend is billed by Meta; see Meta billing for available funds.</p>
               </div>
               <div>
                 <label class="block text-[11px] font-bold text-slate-300 mb-1">Campaign Duration <span class="text-rose-400">*</span></label>
@@ -8527,11 +8457,11 @@ window.openSmeramEditAdModal = async function(campaignId = null) {
             <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-2 text-xs">
               <div class="font-bold text-white flex items-center justify-between">
                 <span>Pre-Flight Meta Ads Verification</span>
-                <span class="text-[9px] bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded font-mono">READY</span>
+                <span class="text-[9px] bg-amber-950 text-amber-200 border border-amber-800 px-2 py-0.5 rounded font-mono">CHECK LIVE READINESS</span>
               </div>
               <div class="grid grid-cols-2 gap-2 text-[11px] text-slate-300">
-                <div class="flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-emerald-400 text-[10px]"></i> Ad Account: act_1188979787029754</div>
-                <div class="flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-emerald-400 text-[10px]"></i> Pixel: 1439741722551615</div>
+                <div class="flex items-center gap-1.5"><i class="fa-solid fa-circle-minus text-slate-400 text-[10px]"></i> Ad account: verify in connection center</div>
+                <div class="flex items-center gap-1.5"><i class="fa-solid fa-circle-minus text-slate-400 text-[10px]"></i> Pixel: select if required by objective</div>
                 <div class="flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-emerald-400 text-[10px]"></i> Format: 9:16 Video Reel (AI)</div>
                 <div class="flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-emerald-400 text-[10px]"></i> WhatsApp: WF03 Thank You</div>
               </div>
@@ -9345,10 +9275,10 @@ window.saveComprehensiveSmeramAd = async function(campaignId, targetStatus) {
     workflow: selectedWf,
     template: 'smeram_website_visit_thank_you',
     icebreakers: window.SMERAM_CURRENT_ICEBREAKERS || [],
-    campaignStatus: finalStatus,
-    lastSynced: finalStatus === 'Active'
-      ? ('Just now (Synced with Meta Ad Account act_1188979787029754)')
-      : (finalStatus === 'Draft' ? 'Draft Ad (Unpublished)' : 'Ready to Run (Approved for Meta)')
+    campaignStatus: finalStatus === 'Active' ? 'Draft' : finalStatus,
+    lastSynced: finalStatus === 'Draft' || finalStatus === 'Active'
+      ? 'Draft · live Meta status not verified'
+      : 'Ready for review · approval not verified'
   };
 
   try {
@@ -9358,17 +9288,15 @@ window.saveComprehensiveSmeramAd = async function(campaignId, targetStatus) {
       body: JSON.stringify(payload)
     });
     const d = await res.json();
+    if (!res.ok || d.success === false) throw new Error(d.error || d.message || 'Could not save the campaign draft.');
     let savedCamp = d.campaign || payload;
 
-    // If finalStatus is Active, call server-side runCampaign to sync with Meta and provision dataset
+    // Activation is requested separately and only succeeds after the approval gate and Meta confirm it.
     if (finalStatus === 'Active') {
-      try {
-        const runRes = await fetch('/api/smeram/campaigns/' + encodeURIComponent(campId) + '/run', { method: 'POST' });
-        const runData = await runRes.json();
-        if (runData.campaign) savedCamp = runData.campaign;
-      } catch (runErr) {
-        console.warn('Run ad deployment warning:', runErr);
-      }
+      const runRes = await fetch('/api/smeram/campaigns/' + encodeURIComponent(campId) + '/run', { method: 'POST' });
+      const runData = await runRes.json();
+      if (!runRes.ok || runData.success === false) throw new Error(runData.error || runData.message || 'Activation was not confirmed. The campaign remains paused or in draft.');
+      if (runData.campaign) savedCamp = runData.campaign;
     }
 
     if (!window.SMERAM_CAMPAIGNS_CACHE) window.SMERAM_CAMPAIGNS_CACHE = [];
@@ -9384,13 +9312,13 @@ window.saveComprehensiveSmeramAd = async function(campaignId, targetStatus) {
     }
 
     toast(finalStatus === 'Active'
-      ? '🚀 Campaign saved and deployed to Meta Ad Account act_1188979787029754!'
-      : (finalStatus === 'Ready to Run' ? '✓ Campaign changes saved (Ready to Run)!' : '✓ Campaign ad saved as Draft!'));
+      ? 'Meta confirmed the campaign activation request. Check delivery status in the campaign view.'
+      : (finalStatus === 'Ready to Run' ? 'Campaign saved for review. Meta delivery is not confirmed.' : 'Campaign ad saved as a draft.'));
 
     document.getElementById('smeram-edit-ad-modal')?.classList.add('hidden');
     adsRenderCampaigns();
   } catch (err) {
-    toast('Campaign saved locally in ' + finalStatus + ' state.');
+    toast(err.message || 'Campaign save failed.');
     document.getElementById('smeram-edit-ad-modal')?.classList.add('hidden');
     adsRenderCampaigns();
   }
@@ -9686,8 +9614,8 @@ window.saveWizCampaignAd = async function(targetStatus = 'Draft') {
       assetBaseUrl: window.location.origin,
       workflow: 'WF03',
       template: 'smeram_website_visit_thank_you',
-      campaignStatus: targetStatus,
-      lastSynced: targetStatus === 'Active' ? ('Just now (Synced with Meta Ad Account act_1188979787029754)') : (targetStatus === 'Draft' ? 'Draft Ad (Unpublished)' : 'Ready to Run (Approved for Meta)')
+      campaignStatus: targetStatus === 'Active' ? 'Draft' : targetStatus,
+      lastSynced: targetStatus === 'Draft' || targetStatus === 'Active' ? 'Draft ? live Meta status not verified' : 'Ready for review ? approval not verified'
     };
 
     try {
@@ -9712,17 +9640,18 @@ window.saveWizCampaignAd = async function(targetStatus = 'Draft') {
       }
 
       if (targetStatus === 'Active') {
-        await runSmeramCampaign(campId);
-        toast('🚀 Campaign saved and deployed to Meta Ad Account act_1188979787029754!');
+        const activation = await runSmeramCampaign(campId);
+        if (activation === false) throw new Error('Activation was not confirmed. The campaign remains paused or in draft.');
+        toast('Meta confirmed the campaign activation request. Check delivery status in the campaign view.');
       } else if (targetStatus === 'Ready to Run') {
-        toast('✓ Campaign saved and marked Ready to Run!');
+        toast('Campaign saved for review. Meta delivery is not confirmed.');
       } else {
-        toast('✓ Campaign ad saved as Draft successfully!');
+        toast('Campaign ad saved as a draft.');
       }
 
       adsRenderCampaigns();
     } catch (err) {
-      toast('Campaign saved locally (' + targetStatus + ').');
+      toast(err.message || 'Campaign save failed.');
       adsRenderCampaigns();
     }
   } else {

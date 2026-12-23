@@ -183,3 +183,7 @@ Public product pages document the following patterns; this compares advertised/p
 - Campaign UX: `public/admin.html`, `public/admin.js`, `public/ads.js`, `server.js` (`/api/meta-ads/*`, `/api/google-ads/*`).
 - Client portal/reporting: `public/client-ads.html`, `public/client-ads.js`, `server.js` (`/api/client/ads/*`), `lib/ads-reporting.js`, `lib/ads-report-schedules.js`.
 - Permissions and workspace switching: `public/client-ads.html`, `public/client-ads.js`, `lib/access-control.js`, `server.js` (`/api/team/*`).
+
+## Follow-up design changes (23 December 2026)
+
+The agency client directory and client advertising portal were reorganized for clearer client selection, reporting-first portal hierarchy, and mobile campaign cards. Super Admin received a compact section navigator. Static Super Admin sample client/order fallbacks, inferred Meta account/Page/balance values, and browser-only impersonation shortcuts were removed. These changes improve truthfulness and navigation, but Super Admin remains a long mixed platform-and-agency page, and the separate general admin shell still exposes unrelated vertical and internal tools. Full shell separation, live browser/viewport acceptance, safe audited support access, and provider acceptance remain outstanding. See `docs/zkads-product-design-gap-analysis-2026-12.md` for the current root-cause review and release backlog.

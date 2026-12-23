@@ -6,7 +6,7 @@ This application now checks the live Meta connection before it reports campaign 
 
 1. Create or select a Meta app with Facebook Login for Business and the Marketing API products enabled.
 2. Add the application’s public domain to Meta App Domains (for the current production host, `zkads.in`; add any actual app subdomain used by customers too).
-3. Configure the Facebook Login OAuth redirect URI to match the exact public host and optional application base path. For the root host this is `https://zkads.in/auth/facebook/callback`. The application constructs this callback from the incoming host, so register each production host that can start OAuth.
+3. Configure the Facebook Login OAuth redirect URI to match the exact public host and optional application base path. For the root host this is `https://zkads.in/auth/facebook/callback`. Set `META_OAUTH_REDIRECT_URI` to pin this exact URI in deployments behind proxies or multiple hosts; leave it blank to derive it from the incoming request. Register the exact value in Meta.
 4. Add the app’s privacy policy URL, terms of service URL, data deletion instructions URL, contact details, and business verification information in Meta App settings. The customer-facing privacy page describes how to request account/data deletion.
 5. Request the permissions used by the app: `ads_management`, `ads_read`, `business_management`, `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `pages_manage_engagement`, `instagram_basic`, and `whatsapp_business_management` when those features are needed.
 6. Complete Meta business verification and app review/advanced access for the permissions needed by people outside the app’s roles. Meta decides whether to grant these permissions.
@@ -19,6 +19,8 @@ Set these values in the deployment’s secret store (never in browser code or co
 META_APP_ID=<Meta app ID>
 META_APP_SECRET=<Meta app secret>
 META_GRAPH_VERSION=v27.0
+# Optional, but recommended in production: exact URI registered in Meta Login settings.
+META_OAUTH_REDIRECT_URI=https://zkads.in/auth/facebook/callback
 CREDENTIAL_ENCRYPTION_KEY=<persistent encryption key for stored OAuth tokens>
 PUBLIC_APP_URL=https://zkads.in
 ```

@@ -1,83 +1,7 @@
-// SaaS Super Admin Dashboard Logic
+﻿// SaaS Super Admin Dashboard Logic
 // Handles client academies listing, onboarding new brands, orders & subscriptions.
 
 const token = localStorage.getItem('jwtToken') || localStorage.getItem('adminToken') || localStorage.getItem('rtaAdminToken') || '';
-
-const DEFAULT_FALLBACK_CLIENTS = [
-  {
-    id: 'rta',
-    code: 'rta',
-    name: 'Recruitment Training Academy',
-    clientType: 'META_ADS_WHATSAPP',
-    adAccountId: 'act_102938475610293',
-    adAccountName: 'RTA Recruitment Funnel',
-    adBalance: 2500,
-    contactPerson: 'Director of Growth',
-    email: 'admin@rta.academy',
-    phone: '+917795783535',
-    plan: 'Enterprise (Growth)',
-    status: 'ACTIVE',
-    monthlyBudget: 45000,
-    facebookPage: 'Recruitment Training Academy',
-    facebookPageId: '109283746592019',
-    instagramHandle: '@rta_academy',
-    aisensyStatus: 'CONNECTED_LIVE',
-    metaStatus: 'CONNECTED_SIM',
-    leadCount: 1248,
-    messagesSent: 4892,
-    createdAt: '2026-09-01T10:00:00.000Z'
-  },
-  {
-    id: 'smeram',
-    code: 'smeram',
-    name: 'Smeram Industries',
-    clientType: 'META_ADS_ONLY',
-    adAccountId: 'act_1188979787029754',
-    adAccountName: 'Smeram Industries',
-    adBalance: 999.99,
-    contactPerson: 'Smeram Industries',
-    email: 'smeramindustries@gmail.com',
-    phone: '+917539972026',
-    brandLogoUrl: '/img/smeram/smeram-logo.jpg',
-    company: 'Smeram Industries',
-    tagline: "Nature's Goodness, Tradition's Touch.",
-    website: 'https://smeram-naturals.in/',
-    plan: 'Meta Ads Direct Pro',
-    status: 'ACTIVE',
-    monthlyBudget: 35000,
-    facebookPage: 'Smeram Naturals',
-    facebookPageId: '1439741722551615',
-    instagramHandle: '@smeram_naturals',
-    aisensyStatus: 'NOT_REQUIRED',
-    metaStatus: 'CONNECTED_LIVE',
-    leadCount: 0,
-    messagesSent: 0,
-    createdAt: '2026-11-01T10:00:00.000Z'
-  },
-  {
-    id: 'talenthire',
-    code: 'talenthire',
-    name: 'TalentHire Global Solutions',
-    clientType: 'META_ADS_WHATSAPP',
-    adAccountId: 'act_104829104928172',
-    adAccountName: 'TalentHire Global Ads',
-    adBalance: 1500,
-    contactPerson: 'Aditi Sharma',
-    email: 'aditi@talenthire.io',
-    phone: '+919811223344',
-    plan: 'Growth Pro',
-    status: 'ACTIVE',
-    monthlyBudget: 25000,
-    facebookPage: 'TalentHire Global',
-    facebookPageId: '104829104928172',
-    instagramHandle: '@talenthire_jobs',
-    aisensyStatus: 'READY_TO_CONNECT',
-    metaStatus: 'CONNECTED_LIVE',
-    leadCount: 312,
-    messagesSent: 940,
-    createdAt: '2026-10-10T14:30:00.000Z'
-  }
-];
 
 async function fetchApi(url, opts = {}) {
   const headers = {
@@ -91,8 +15,7 @@ async function fetchApi(url, opts = {}) {
     : undefined;
   const res = await fetch(url, { ...opts, headers, body });
   if (res.status === 401 || res.status === 403) {
-    console.warn(`[AUTH] Superadmin API access (${res.status}). Using fallback client registry.`);
-    return { clients: DEFAULT_FALLBACK_CLIENTS, mrr: 105000, activeClients: 3, totalLeads: 2402, totalMessages: 5832 };
+    throw new Error(`Super Admin access is required (${res.status}). Sign in with an authorized administrator account.`);
   }
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
@@ -102,7 +25,7 @@ async function fetchApi(url, opts = {}) {
 }
 
 function formatInr(num) {
-  return '₹' + Number(num || 0).toLocaleString('en-IN');
+  return 'â‚¹' + Number(num || 0).toLocaleString('en-IN');
 }
 
 function formatDate(iso) {
@@ -140,39 +63,39 @@ function renderAgencyCampaignDashboard() {
     totals.spendByCurrency[currency] = (totals.spendByCurrency[currency] || 0) + (Number(campaign.spend) || 0);
     totals.conversionValueByCurrency[currency] = (totals.conversionValueByCurrency[currency] || 0) + (Number(campaign.conversionValue) || 0);
   }
-  const cpcItems = Object.entries(totals.spendByCurrency).map(([currency, amount]) => money(totals.clicks ? amount / totals.clicks : 0, currency)).join(' / ') || '—';
-  const cpaItems = Object.entries(totals.spendByCurrency).map(([currency, amount]) => money(totals.conversions ? amount / totals.conversions : 0, currency)).join(' / ') || '—';
-  const roasItems = Object.entries(totals.spendByCurrency).map(([currency, amount]) => totals.conversionValueByCurrency[currency] > 0 && amount > 0 ? `${currency} ${(totals.conversionValueByCurrency[currency] / amount).toFixed(2)}x` : `${currency} —`).join(' / ') || '—';
-  const spendItems = Object.entries(totals.spendByCurrency || {}).map(([currency, amount]) => money(amount, currency)).join(' / ') || '—';
+  const cpcItems = Object.entries(totals.spendByCurrency).map(([currency, amount]) => money(totals.clicks ? amount / totals.clicks : 0, currency)).join(' / ') || 'â€”';
+  const cpaItems = Object.entries(totals.spendByCurrency).map(([currency, amount]) => money(totals.conversions ? amount / totals.conversions : 0, currency)).join(' / ') || 'â€”';
+  const roasItems = Object.entries(totals.spendByCurrency).map(([currency, amount]) => totals.conversionValueByCurrency[currency] > 0 && amount > 0 ? `${currency} ${(totals.conversionValueByCurrency[currency] / amount).toFixed(2)}x` : `${currency} â€”`).join(' / ') || 'â€”';
+  const spendItems = Object.entries(totals.spendByCurrency || {}).map(([currency, amount]) => money(amount, currency)).join(' / ') || 'â€”';
   document.getElementById('agency-campaign-totals').innerHTML = [
     ['Campaigns', Number(totals.campaigns || 0).toLocaleString()],
     ['Spend by currency', spendItems],
     ['Impressions', Number(totals.impressions || 0).toLocaleString()],
     ['Clicks', Number(totals.clicks || 0).toLocaleString()],
     ['Reach', Number(totals.reach || 0).toLocaleString()],
-    ['CTR', totals.impressions ? `${(totals.clicks / totals.impressions * 100).toFixed(2)}%` : '—'],
+    ['CTR', totals.impressions ? `${(totals.clicks / totals.impressions * 100).toFixed(2)}%` : 'â€”'],
     ['CPC', cpcItems], ['Conversions', Number(totals.conversions || 0).toLocaleString()],
-    ['Cost / conversion', cpaItems], ['Conversion rate', totals.clicks ? `${(totals.conversions / totals.clicks * 100).toFixed(2)}%` : '—'], ['ROAS', roasItems]
+    ['Cost / conversion', cpaItems], ['Conversion rate', totals.clicks ? `${(totals.conversions / totals.clicks * 100).toFixed(2)}%` : 'â€”'], ['ROAS', roasItems]
   ].map(([label, value]) => `<div class="rounded-xl border border-slate-800 bg-slate-950/60 p-3"><div class="text-[10px] uppercase tracking-wide text-slate-500">${label}</div><div class="mt-1 text-sm font-bold text-white">${value}</div></div>`).join('');
   const summaries = (data.byClient || []).filter(c => clientFilter === 'all' || String(c.clientId) === clientFilter);
-  document.getElementById('agency-client-comparison').innerHTML = summaries.map(c => `<div class="rounded-xl border border-sky-900/70 bg-sky-950/20 p-3"><div class="flex justify-between gap-2"><b class="text-xs text-slate-100 truncate">${agencyCampaignEscape(c.clientName)}</b><span class="text-[10px] text-sky-300">${agencyCampaignEscape(c.currency)}</span></div><div class="mt-2 text-xs text-white">Spend ${money(c.spend, c.currency)}</div><div class="mt-1 text-[10px] text-slate-400">${Number(c.campaigns || 0)} campaigns · ${Number(c.impressions || 0).toLocaleString()} impressions · ${Number(c.clicks || 0).toLocaleString()} clicks</div></div>`).join('') || '<div class="text-xs text-slate-500">No live client campaign data for this filter.</div>';
+  document.getElementById('agency-client-comparison').innerHTML = summaries.map(c => `<div class="rounded-xl border border-sky-900/70 bg-sky-950/20 p-3"><div class="flex justify-between gap-2"><b class="text-xs text-slate-100 truncate">${agencyCampaignEscape(c.clientName)}</b><span class="text-[10px] text-sky-300">${agencyCampaignEscape(c.currency)}</span></div><div class="mt-2 text-xs text-white">Spend ${money(c.spend, c.currency)}</div><div class="mt-1 text-[10px] text-slate-400">${Number(c.campaigns || 0)} campaigns Â· ${Number(c.impressions || 0).toLocaleString()} impressions Â· ${Number(c.clicks || 0).toLocaleString()} clicks</div></div>`).join('') || '<div class="text-xs text-slate-500">No live client campaign data for this filter.</div>';
   const statusLabel = (c) => agencyCampaignEscape(c.effectiveStatus || c.rawStatus || 'UNKNOWN');
   document.getElementById('agency-campaign-table').innerHTML = campaignRows.length ? `<table class="w-full min-w-[1000px] text-left text-xs"><thead class="bg-slate-950 text-[10px] uppercase text-slate-500"><tr><th class="p-3">Client / account</th><th class="p-3">Campaign</th><th class="p-3">Status</th><th class="p-3">Objective</th><th class="p-3 text-right">Spend</th><th class="p-3 text-right">Impressions</th><th class="p-3 text-right">Clicks</th><th class="p-3">Actions</th></tr></thead><tbody>${campaignRows.map(c => {
     const active = ['ACTIVE', 'IN_PROCESS', 'PENDING_REVIEW'].includes(String(c.effectiveStatus || c.rawStatus || '').toUpperCase());
     const target = `/admin.html?tenant=${encodeURIComponent(c.clientId)}`;
-    return `<tr class="border-t border-slate-800 hover:bg-slate-900/50"><td class="p-3"><div class="font-semibold text-white">${agencyCampaignEscape(c.clientName)}</div><div class="text-[10px] font-mono text-slate-500">${agencyCampaignEscape(c.adAccountName)} · ${agencyCampaignEscape(c.adAccountId)}</div></td><td class="p-3"><div class="font-semibold text-slate-100">${agencyCampaignEscape(c.name)}</div><div class="font-mono text-[10px] text-slate-500">Meta · ${agencyCampaignEscape(c.metaCampaignId)}</div></td><td class="p-3"><span class="rounded-full px-2 py-1 text-[10px] ${active ? 'bg-emerald-950 text-emerald-300' : 'bg-slate-800 text-slate-300'}">${statusLabel(c)}</span></td><td class="p-3 text-slate-300">${agencyCampaignEscape(c.objective || '—')}</td><td class="p-3 text-right text-slate-200">${money(c.spend, c.currency)}</td><td class="p-3 text-right text-slate-200">${Number(c.impressions || 0).toLocaleString()}</td><td class="p-3 text-right text-slate-200">${Number(c.clicks || 0).toLocaleString()}</td><td class="p-3"><div class="flex gap-1"><button type="button" class="rounded bg-slate-800 px-2 py-1 text-slate-200" data-agency-campaign-edit="1" data-client-id="${agencyCampaignEscape(c.clientId)}" data-campaign-id="${agencyCampaignEscape(c.metaCampaignId)}" data-account-id="${agencyCampaignEscape(c.adAccountId)}" data-campaign-name="${agencyCampaignEscape(c.name)}" title="Edit campaign name"><i class="fa-solid fa-pen"></i></button><button type="button" class="rounded bg-slate-800 px-2 py-1 text-sky-300" data-agency-campaign-status="${active ? 'PAUSED' : 'ACTIVE'}" data-client-id="${agencyCampaignEscape(c.clientId)}" data-campaign-id="${agencyCampaignEscape(c.metaCampaignId)}" data-account-id="${agencyCampaignEscape(c.adAccountId)}">${active ? 'Pause' : 'Resume'}</button><button type="button" class="rounded bg-slate-800 px-2 py-1 text-indigo-300" data-agency-campaign-duplicate="1" data-client-id="${agencyCampaignEscape(c.clientId)}" data-campaign-id="${agencyCampaignEscape(c.metaCampaignId)}" data-account-id="${agencyCampaignEscape(c.adAccountId)}" title="Duplicate as paused">Copy</button><button type="button" class="rounded bg-rose-950 px-2 py-1 text-rose-300" data-agency-campaign-delete="1" data-client-id="${agencyCampaignEscape(c.clientId)}" data-campaign-id="${agencyCampaignEscape(c.metaCampaignId)}" data-account-id="${agencyCampaignEscape(c.adAccountId)}" title="Delete campaign">Delete</button><a class="rounded bg-slate-800 px-2 py-1 text-slate-200" href="${target}">Open</a></div></td></tr>`;
+    return `<tr class="border-t border-slate-800 hover:bg-slate-900/50"><td class="p-3"><div class="font-semibold text-white">${agencyCampaignEscape(c.clientName)}</div><div class="text-[10px] font-mono text-slate-500">${agencyCampaignEscape(c.adAccountName)} Â· ${agencyCampaignEscape(c.adAccountId)}</div></td><td class="p-3"><div class="font-semibold text-slate-100">${agencyCampaignEscape(c.name)}</div><div class="font-mono text-[10px] text-slate-500">Meta Â· ${agencyCampaignEscape(c.metaCampaignId)}</div></td><td class="p-3"><span class="rounded-full px-2 py-1 text-[10px] ${active ? 'bg-emerald-950 text-emerald-300' : 'bg-slate-800 text-slate-300'}">${statusLabel(c)}</span></td><td class="p-3 text-slate-300">${agencyCampaignEscape(c.objective || 'â€”')}</td><td class="p-3 text-right text-slate-200">${money(c.spend, c.currency)}</td><td class="p-3 text-right text-slate-200">${Number(c.impressions || 0).toLocaleString()}</td><td class="p-3 text-right text-slate-200">${Number(c.clicks || 0).toLocaleString()}</td><td class="p-3"><div class="flex gap-1"><button type="button" class="rounded bg-slate-800 px-2 py-1 text-slate-200" data-agency-campaign-edit="1" data-client-id="${agencyCampaignEscape(c.clientId)}" data-campaign-id="${agencyCampaignEscape(c.metaCampaignId)}" data-account-id="${agencyCampaignEscape(c.adAccountId)}" data-campaign-name="${agencyCampaignEscape(c.name)}" title="Edit campaign name"><i class="fa-solid fa-pen"></i></button><button type="button" class="rounded bg-slate-800 px-2 py-1 text-sky-300" data-agency-campaign-status="${active ? 'PAUSED' : 'ACTIVE'}" data-client-id="${agencyCampaignEscape(c.clientId)}" data-campaign-id="${agencyCampaignEscape(c.metaCampaignId)}" data-account-id="${agencyCampaignEscape(c.adAccountId)}">${active ? 'Pause' : 'Resume'}</button><button type="button" class="rounded bg-slate-800 px-2 py-1 text-indigo-300" data-agency-campaign-duplicate="1" data-client-id="${agencyCampaignEscape(c.clientId)}" data-campaign-id="${agencyCampaignEscape(c.metaCampaignId)}" data-account-id="${agencyCampaignEscape(c.adAccountId)}" title="Duplicate as paused">Copy</button><button type="button" class="rounded bg-rose-950 px-2 py-1 text-rose-300" data-agency-campaign-delete="1" data-client-id="${agencyCampaignEscape(c.clientId)}" data-campaign-id="${agencyCampaignEscape(c.metaCampaignId)}" data-account-id="${agencyCampaignEscape(c.adAccountId)}" title="Delete campaign">Delete</button><a class="rounded bg-slate-800 px-2 py-1 text-slate-200" href="${target}">Open</a></div></td></tr>`;
   }).join('')}</tbody></table>` : '<div class="py-8 text-center text-xs text-slate-400">No campaigns match these filters.</div>';
   const errors = [...(data.connections || []).filter(c => !c.connected).map(c => `${c.clientName}: ${c.message}`), ...(data.accountErrors || []).map(e => `${e.clientName} / ${e.adAccountId}: ${e.message}`)];
   const errorBox = document.getElementById('agency-campaign-errors');
   errorBox.classList.toggle('hidden', errors.length === 0);
-  errorBox.textContent = errors.length ? errors.join(' · ') : '';
-  document.getElementById('agency-campaign-synced').textContent = data.syncedAt ? `Last refreshed ${new Date(data.syncedAt).toLocaleString()} · ${data.datePreset} · Live Meta Marketing API` : '';
+  errorBox.textContent = errors.length ? errors.join(' Â· ') : '';
+  document.getElementById('agency-campaign-synced').textContent = data.syncedAt ? `Last refreshed ${new Date(data.syncedAt).toLocaleString()} Â· ${data.datePreset} Â· Live Meta Marketing API` : '';
 }
 
 async function loadAgencyCampaignDashboard() {
   const table = document.getElementById('agency-campaign-table');
   if (!table) return;
-  table.innerHTML = '<div class="py-8 text-center text-xs text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Loading live client campaigns…</div>';
+  table.innerHTML = '<div class="py-8 text-center text-xs text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Loading live client campaignsâ€¦</div>';
   try {
     const client = document.getElementById('agency-campaign-client')?.value || 'all';
     const datePreset = document.getElementById('agency-campaign-date')?.value || 'last_30d';
@@ -182,7 +105,7 @@ async function loadAgencyCampaignDashboard() {
     const oldAccount = accountSelect?.value || 'all';
     if (accountSelect) {
       const accounts = [...new Map(campaigns.map(c => [String(c.adAccountId), { id: c.adAccountId, name: c.adAccountName || c.adAccountId, clientName: c.clientName }])).values()];
-      accountSelect.innerHTML = '<option value="all">All ad accounts</option>' + accounts.map(a => `<option value="${agencyCampaignEscape(a.id)}">${agencyCampaignEscape(a.clientName)} · ${agencyCampaignEscape(a.name)}</option>`).join('');
+      accountSelect.innerHTML = '<option value="all">All ad accounts</option>' + accounts.map(a => `<option value="${agencyCampaignEscape(a.id)}">${agencyCampaignEscape(a.clientName)} Â· ${agencyCampaignEscape(a.name)}</option>`).join('');
       if ([...accountSelect.options].some(option => option.value === oldAccount)) accountSelect.value = oldAccount;
     }
     const campaignSelect = document.getElementById('agency-campaign-name');
@@ -205,20 +128,20 @@ document.getElementById('agency-campaign-account')?.addEventListener('change', r
 document.getElementById('agency-campaign-name')?.addEventListener('change', renderAgencyCampaignDashboard);
 document.getElementById('agency-alerts-refresh')?.addEventListener('click', async () => {
   const host = document.getElementById('agency-alerts-list');
-  host.textContent = 'Checking live client accounts…';
+  host.textContent = 'Checking live client accountsâ€¦';
   try {
     const result = await fetchApi('/api/superadmin/agency/alerts');
     const alerts = result.alerts || [];
     host.innerHTML = alerts.length ? `<div class="grid md:grid-cols-2 gap-2">${alerts.map(alert => `<div class="rounded-lg border ${alert.severity === 'CRITICAL' ? 'border-rose-800 bg-rose-950/30' : alert.severity === 'WARNING' ? 'border-amber-800 bg-amber-950/20' : 'border-slate-700 bg-slate-950/50'} px-3 py-2"><div class="flex items-center justify-between"><b class="text-white">${agencyEscape(alert.clientName)}</b><span class="text-[9px] uppercase text-slate-400">${agencyEscape(alert.type.replace(/_/g, ' '))}</span></div><p class="mt-1 text-slate-300">${agencyEscape(alert.message)}</p></div>`).join('')}</div>` : '<p class="text-emerald-300">No threshold or connection alerts found.</p>';
-    document.getElementById('agency-alerts-checked').textContent = `Checked ${new Date(result.checkedAt).toLocaleString()} · spend threshold ${result.thresholdPercent}% of client budget`;
+    document.getElementById('agency-alerts-checked').textContent = `Checked ${new Date(result.checkedAt).toLocaleString()} Â· spend threshold ${result.thresholdPercent}% of client budget`;
   } catch (error) { host.textContent = error.message || 'Alert check failed.'; }
 });
 document.getElementById('agency-activity-refresh')?.addEventListener('click', async () => {
   const host = document.getElementById('agency-activity-list');
-  host.textContent = 'Loading audit events…';
+  host.textContent = 'Loading audit eventsâ€¦';
   try {
     const rows = await fetchApi('/api/superadmin/agency/activity');
-    host.innerHTML = rows.length ? `<div class="overflow-x-auto"><table class="w-full min-w-[760px] text-left"><thead class="sticky top-0 bg-slate-950 text-[10px] uppercase text-slate-500"><tr><th class="p-2">Time</th><th class="p-2">Client</th><th class="p-2">User</th><th class="p-2">Action</th><th class="p-2">Item</th><th class="p-2">Result</th></tr></thead><tbody>${rows.map(row => `<tr class="border-t border-slate-800"><td class="p-2 text-slate-400">${agencyEscape(row.created_at ? new Date(row.created_at).toLocaleString() : '—')}</td><td class="p-2 text-slate-200">${agencyEscape(row.client_name || row.tenant_id || 'Unknown')}</td><td class="p-2 text-slate-300">${agencyEscape(row.actor_name || row.actor_email || 'System')}</td><td class="p-2 text-indigo-300">${agencyEscape(row.action)} ${agencyEscape(row.entity_type)}</td><td class="p-2 font-mono text-slate-400">${agencyEscape(row.entity_meta_id || '—')}</td><td class="p-2 ${row.outcome === 'SUCCESS' ? 'text-emerald-300' : 'text-rose-300'}">${agencyEscape(row.outcome)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="rounded-lg border border-slate-800 p-4">No audited campaign changes have been recorded yet.</p>';
+    host.innerHTML = rows.length ? `<div class="overflow-x-auto"><table class="w-full min-w-[760px] text-left"><thead class="sticky top-0 bg-slate-950 text-[10px] uppercase text-slate-500"><tr><th class="p-2">Time</th><th class="p-2">Client</th><th class="p-2">User</th><th class="p-2">Action</th><th class="p-2">Item</th><th class="p-2">Result</th></tr></thead><tbody>${rows.map(row => `<tr class="border-t border-slate-800"><td class="p-2 text-slate-400">${agencyEscape(row.created_at ? new Date(row.created_at).toLocaleString() : 'â€”')}</td><td class="p-2 text-slate-200">${agencyEscape(row.client_name || row.tenant_id || 'Unknown')}</td><td class="p-2 text-slate-300">${agencyEscape(row.actor_name || row.actor_email || 'System')}</td><td class="p-2 text-indigo-300">${agencyEscape(row.action)} ${agencyEscape(row.entity_type)}</td><td class="p-2 font-mono text-slate-400">${agencyEscape(row.entity_meta_id || 'â€”')}</td><td class="p-2 ${row.outcome === 'SUCCESS' ? 'text-emerald-300' : 'text-rose-300'}">${agencyEscape(row.outcome)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="rounded-lg border border-slate-800 p-4">No audited campaign changes have been recorded yet.</p>';
   } catch (error) { host.textContent = error.message || 'Could not load the activity log.'; }
 });
 document.getElementById('agency-campaign-table')?.addEventListener('click', async (event) => {
@@ -290,10 +213,10 @@ function reportAggregate(rows, keyFunction) {
   }));
 }
 function formatReportCell(row, key) {
-  if (key === 'conversions' && row[key] === null) return '—';
+  if (key === 'conversions' && row[key] === null) return 'â€”';
   if (['spend', 'dailyBudget'].includes(key)) return `${row.currency || ''} ${Number(row[key] || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   if (['impressions', 'reach', 'clicks', 'conversions'].includes(key)) return Number(row[key] || 0).toLocaleString();
-  return row[key] || '—';
+  return row[key] || 'â€”';
 }
 function reportRowsForView() {
   const view = document.getElementById('ads-report-view')?.value || 'campaigns';
@@ -353,17 +276,17 @@ function renderAdsReport() {
     totals.conversionsByCurrency[currency] = (totals.conversionsByCurrency[currency] || 0) + (Number(row.conversions) || 0);
     for (const metric of ['impressions','reach','clicks','conversions']) totals[metric] += Number(row[metric]) || 0;
   }
-  const spendText = Object.entries(totals.spend).map(([currency, value]) => `${reportXmlEscape(currency)} ${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`).join(' · ') || '—';
+  const spendText = Object.entries(totals.spend).map(([currency, value]) => `${reportXmlEscape(currency)} ${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`).join(' Â· ') || 'â€”';
   const conversionView = document.getElementById('ads-report-view')?.value === 'conversions';
   const placementOnly = document.getElementById('ads-report-placement')?.value !== 'all';
-  const cpcText = Object.entries(totals.spend).map(([currency, spend]) => `${currency} ${totals.clicksByCurrency[currency] ? (spend / totals.clicksByCurrency[currency]).toFixed(2) : '—'}`).join(' · ') || '—';
-  const cpaText = Object.entries(totals.spend).map(([currency, spend]) => `${currency} ${totals.conversionsByCurrency[currency] ? (spend / totals.conversionsByCurrency[currency]).toFixed(2) : '—'}`).join(' · ') || '—';
-  const roasText = Object.entries(totals.spend).map(([currency, spend]) => `${currency} ${spend > 0 && totals.conversionValue[currency] > 0 ? `${(totals.conversionValue[currency] / spend).toFixed(2)}x` : '—'}`).join(' · ') || '—';
+  const cpcText = Object.entries(totals.spend).map(([currency, spend]) => `${currency} ${totals.clicksByCurrency[currency] ? (spend / totals.clicksByCurrency[currency]).toFixed(2) : 'â€”'}`).join(' Â· ') || 'â€”';
+  const cpaText = Object.entries(totals.spend).map(([currency, spend]) => `${currency} ${totals.conversionsByCurrency[currency] ? (spend / totals.conversionsByCurrency[currency]).toFixed(2) : 'â€”'}`).join(' Â· ') || 'â€”';
+  const roasText = Object.entries(totals.spend).map(([currency, spend]) => `${currency} ${spend > 0 && totals.conversionValue[currency] > 0 ? `${(totals.conversionValue[currency] / spend).toFixed(2)}x` : 'â€”'}`).join(' Â· ') || 'â€”';
   const summary = [
-    ['Spend', conversionView ? 'Action-level view' : spendText], ['Impressions', conversionView ? '—' : totals.impressions.toLocaleString()], ['Reach', conversionView ? '—' : totals.reach.toLocaleString()],
-    ['Clicks', conversionView ? '—' : totals.clicks.toLocaleString()], ['CTR', conversionView || !totals.impressions ? '—' : `${(totals.clicks / totals.impressions * 100).toFixed(2)}%`], ['CPC', conversionView ? '—' : cpcText],
-    ['Conversions', placementOnly && !conversionView ? '—' : totals.conversions.toLocaleString()], ['Cost / conversion', placementOnly || conversionView ? '—' : cpaText],
-    ['Conversion rate', placementOnly || conversionView || !totals.clicks ? '—' : `${(totals.conversions / totals.clicks * 100).toFixed(2)}%`], ['ROAS', placementOnly || conversionView ? '—' : roasText],
+    ['Spend', conversionView ? 'Action-level view' : spendText], ['Impressions', conversionView ? 'â€”' : totals.impressions.toLocaleString()], ['Reach', conversionView ? 'â€”' : totals.reach.toLocaleString()],
+    ['Clicks', conversionView ? 'â€”' : totals.clicks.toLocaleString()], ['CTR', conversionView || !totals.impressions ? 'â€”' : `${(totals.clicks / totals.impressions * 100).toFixed(2)}%`], ['CPC', conversionView ? 'â€”' : cpcText],
+    ['Conversions', placementOnly && !conversionView ? 'â€”' : totals.conversions.toLocaleString()], ['Cost / conversion', placementOnly || conversionView ? 'â€”' : cpaText],
+    ['Conversion rate', placementOnly || conversionView || !totals.clicks ? 'â€”' : `${(totals.conversions / totals.clicks * 100).toFixed(2)}%`], ['ROAS', placementOnly || conversionView ? 'â€”' : roasText],
   ];
   document.getElementById('ads-report-summary').innerHTML = summary.map(([label, value]) => `<div class="rounded-lg border border-slate-800 bg-slate-950/60 p-2.5"><div class="text-[9px] uppercase text-slate-500">${label}</div><div class="mt-1 text-xs font-bold text-white">${value}</div></div>`).join('');
 
@@ -382,7 +305,7 @@ function renderAdsReport() {
   const spendLine = plotRows.map((row, i) => `${x(i)},${ySpend(row.spend)}`).join(' ');
   const conversionLine = plotRows.map((row, i) => `${x(i)},${yConv(row.conversions)}`).join(' ');
   const placementTrend = document.getElementById('ads-report-placement')?.value !== 'all' && !conversionView;
-  document.getElementById('ads-report-trend').innerHTML = plotRows.length ? `<div class="mb-2 flex items-center justify-between text-[10px] text-slate-400"><span>Trend · ${plotRows[0].currency || ''} spend${placementTrend ? ' · conversion actions are not placement-attributed' : ' and conversions, normalized'}</span><span><i class="fa-solid fa-minus text-sky-400"></i> Spend${placementTrend ? '' : ' <i class="fa-solid fa-minus text-amber-400 ml-3"></i> Conversions'}</span></div><svg viewBox="0 0 ${width} ${height}" class="w-full h-36" role="img" aria-label="Advertising spend and conversions trend"><line x1="${left}" y1="${height-bottom}" x2="${width-right}" y2="${height-bottom}" stroke="#334155"/><polyline fill="none" stroke="#38bdf8" stroke-width="2.5" points="${spendLine}"/>${placementTrend ? '' : `<polyline fill="none" stroke="#fbbf24" stroke-width="2" points="${conversionLine}"/>`}${plotRows.filter((row, i) => i === 0 || i === plotRows.length - 1 || i % Math.ceil(plotRows.length / 6) === 0).map(row => `<text x="${x(plotRows.indexOf(row))}" y="${height-6}" fill="#94a3b8" font-size="9" text-anchor="middle">${reportXmlEscape(row.date)}</text>`).join('')}</svg>` : '<div class="text-xs text-slate-500">No trend data for these filters.</div>';
+  document.getElementById('ads-report-trend').innerHTML = plotRows.length ? `<div class="mb-2 flex items-center justify-between text-[10px] text-slate-400"><span>Trend Â· ${plotRows[0].currency || ''} spend${placementTrend ? ' Â· conversion actions are not placement-attributed' : ' and conversions, normalized'}</span><span><i class="fa-solid fa-minus text-sky-400"></i> Spend${placementTrend ? '' : ' <i class="fa-solid fa-minus text-amber-400 ml-3"></i> Conversions'}</span></div><svg viewBox="0 0 ${width} ${height}" class="w-full h-36" role="img" aria-label="Advertising spend and conversions trend"><line x1="${left}" y1="${height-bottom}" x2="${width-right}" y2="${height-bottom}" stroke="#334155"/><polyline fill="none" stroke="#38bdf8" stroke-width="2.5" points="${spendLine}"/>${placementTrend ? '' : `<polyline fill="none" stroke="#fbbf24" stroke-width="2" points="${conversionLine}"/>`}${plotRows.filter((row, i) => i === 0 || i === plotRows.length - 1 || i % Math.ceil(plotRows.length / 6) === 0).map(row => `<text x="${x(plotRows.indexOf(row))}" y="${height-6}" fill="#94a3b8" font-size="9" text-anchor="middle">${reportXmlEscape(row.date)}</text>`).join('')}</svg>` : '<div class="text-xs text-slate-500">No trend data for these filters.</div>';
 
   const columns = [
     ['clientName', 'Client'], ['campaignName', 'Campaign'], ['campaignId', 'Campaign ID'], ['conversionType', 'Conversion action'], ['placementPlatform', 'Placement'], ['status', 'Status'], ['objective', 'Objective'], ['date', 'Period'], ['currency', 'Currency'], ['spend', 'Spend'], ['impressions', 'Impressions'], ['reach', 'Reach'], ['clicks', 'Clicks'], ['ctr', 'CTR %'], ['cpc', 'CPC'], ['conversions', 'Conversions'], ['conversionValue', 'Conversion value'], ['costPerConversion', 'Cost / conversion'], ['conversionRate', 'Conversion rate %'], ['roas', 'ROAS'], ['dailyBudget', 'Daily budget'], ['startTime', 'Start'], ['endTime', 'End']
@@ -399,8 +322,8 @@ function renderAdsReport() {
   const errors = [...(ADS_REPORT_DATA.connections || []).filter(c => !c.connected).map(c => `${c.clientName}: ${c.message}`), ...(ADS_REPORT_DATA.accountErrors || []).map(e => `${e.clientName} / ${e.adAccountId}: ${e.message}`)];
   if (placementOnly && !conversionView) errors.push('Meta does not reliably attribute off-Meta conversion actions to Facebook/Instagram placement breakdowns. Conversion counts are omitted from this placement view.');
   if (document.getElementById('ads-report-view').value === 'conversions' && document.getElementById('ads-report-placement').value !== 'all') errors.push('Meta conversion actions are reported at campaign level; the conversion action view includes all placements because some off-Meta conversions are unavailable in placement breakdowns.');
-  const err = document.getElementById('ads-report-errors'); err.classList.toggle('hidden', !errors.length); err.textContent = errors.join(' · ');
-  document.getElementById('ads-report-generated-at').textContent = `Generated ${new Date(ADS_REPORT_DATA.generatedAt).toLocaleString()} · ${ADS_REPORT_DATA.from} to ${ADS_REPORT_DATA.to} · Source: Meta Marketing API`;
+  const err = document.getElementById('ads-report-errors'); err.classList.toggle('hidden', !errors.length); err.textContent = errors.join(' Â· ');
+  document.getElementById('ads-report-generated-at').textContent = `Generated ${new Date(ADS_REPORT_DATA.generatedAt).toLocaleString()} Â· ${ADS_REPORT_DATA.from} to ${ADS_REPORT_DATA.to} Â· Source: Meta Marketing API`;
 }
 
 async function generateAdsReport() {
@@ -408,7 +331,7 @@ async function generateAdsReport() {
   const from = document.getElementById('ads-report-from').value;
   const to = document.getElementById('ads-report-to').value;
   if (!from || !to || from > to) { agencyFeedback('Choose a valid custom date range.', true); return; }
-  table.innerHTML = '<div class="py-8 text-center text-xs text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Loading daily Meta campaign insights…</div>';
+  table.innerHTML = '<div class="py-8 text-center text-xs text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Loading daily Meta campaign insightsâ€¦</div>';
   try {
     const client = document.getElementById('ads-report-client').value || 'all';
     ADS_REPORT_DATA = await fetchApi(`/api/superadmin/ads/reports?client=${encodeURIComponent(client)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
@@ -439,7 +362,7 @@ function reportPrintPdf() {
   const rows = reportRowsForView();
   const fields = ['clientName','campaignName','placementPlatform','status','objective','date','currency','spend','impressions','reach','clicks','ctr','cpc','conversions','conversionValue','costPerConversion','conversionRate','roas'];
   const headings = ['Client','Campaign','Placement','Status','Objective','Period','Currency','Spend','Impressions','Reach','Clicks','CTR %','CPC','Conversions','Conversion value','Cost / conv.','Conv. rate %','ROAS'];
-  popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>ZKAds Meta Advertising Report</title><style>body{font:12px Arial,sans-serif;color:#111;padding:24px}h1{font-size:20px}p{color:#555}table{width:100%;border-collapse:collapse;font-size:9px}th,td{border:1px solid #bbb;padding:5px;text-align:left}th{background:#eee}@media print{button{display:none}}</style></head><body><h1>ZKAds Meta Advertising Report</h1><p>${ADS_REPORT_DATA.from} to ${ADS_REPORT_DATA.to} · Generated ${new Date(ADS_REPORT_DATA.generatedAt).toLocaleString()}</p><p>Source: Meta Marketing API. Google Ads is not connected.</p><table><thead><tr>${headings.map(h => `<th>${reportXmlEscape(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${fields.map(field => `<td>${reportXmlEscape(row[field])}</td>`).join('')}</tr>`).join('')}</tbody></table><script>window.onload=()=>window.print()</script></body></html>`);
+  popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>ZKAds Meta Advertising Report</title><style>body{font:12px Arial,sans-serif;color:#111;padding:24px}h1{font-size:20px}p{color:#555}table{width:100%;border-collapse:collapse;font-size:9px}th,td{border:1px solid #bbb;padding:5px;text-align:left}th{background:#eee}@media print{button{display:none}}</style></head><body><h1>ZKAds Meta Advertising Report</h1><p>${ADS_REPORT_DATA.from} to ${ADS_REPORT_DATA.to} Â· Generated ${new Date(ADS_REPORT_DATA.generatedAt).toLocaleString()}</p><p>Source: Meta Marketing API. Google Ads is not connected.</p><table><thead><tr>${headings.map(h => `<th>${reportXmlEscape(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${fields.map(field => `<td>${reportXmlEscape(row[field])}</td>`).join('')}</tr>`).join('')}</tbody></table><script>window.onload=()=>window.print()</script></body></html>`);
   popup.document.close();
 }
 
@@ -448,7 +371,7 @@ async function loadAdsReportSchedules() {
   if (!host) return;
   try {
     const schedules = await fetchApi('/api/superadmin/ads/report-schedules');
-    host.innerHTML = (Array.isArray(schedules) && schedules.length) ? schedules.map(s => `<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950 px-3 py-2"><span class="text-slate-200"><b>${agencyCampaignEscape(s.name)}</b> · ${agencyCampaignEscape(s.frequency)} ${agencyCampaignEscape(s.time)} IST · ${agencyCampaignEscape(s.clientId)} <small class="text-slate-500">${s.lastRunAt ? `Last generated ${new Date(s.lastRunAt).toLocaleString()}` : 'Waiting for next run'}${s.lastError ? ` · ${agencyCampaignEscape(s.lastError)}` : ''}</small></span><span class="flex gap-2">${s.hasReport ? `<button type="button" class="text-emerald-300" data-report-latest="${agencyCampaignEscape(s.id)}">Open latest</button>` : ''}<button type="button" class="text-rose-300" data-report-remove="${agencyCampaignEscape(s.id)}">Remove</button></span></div>`).join('') : '<p class="text-slate-500">No scheduled reports yet.</p>';
+    host.innerHTML = (Array.isArray(schedules) && schedules.length) ? schedules.map(s => `<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950 px-3 py-2"><span class="text-slate-200"><b>${agencyCampaignEscape(s.name)}</b> Â· ${agencyCampaignEscape(s.frequency)} ${agencyCampaignEscape(s.time)} IST Â· ${agencyCampaignEscape(s.clientId)} <small class="text-slate-500">${s.lastRunAt ? `Last generated ${new Date(s.lastRunAt).toLocaleString()}` : 'Waiting for next run'}${s.lastError ? ` Â· ${agencyCampaignEscape(s.lastError)}` : ''}</small></span><span class="flex gap-2">${s.hasReport ? `<button type="button" class="text-emerald-300" data-report-latest="${agencyCampaignEscape(s.id)}">Open latest</button>` : ''}<button type="button" class="text-rose-300" data-report-remove="${agencyCampaignEscape(s.id)}">Remove</button></span></div>`).join('') : '<p class="text-slate-500">No scheduled reports yet.</p>';
   } catch (error) { host.textContent = error.message || 'Could not load report schedules.'; }
 }
 
@@ -513,9 +436,9 @@ async function loadAgencyClientDetails() {
   const memberRows = Array.isArray(members) ? members : [];
   document.getElementById('agency-accounts').innerHTML = accountRows.length ? accountRows.map(a => {
     const active = String(metaStatus?.selectedAdAccountId || '') === String(a.meta_ad_account_id);
-    return `<div class="flex items-center justify-between gap-2 bg-slate-950 rounded-lg px-3 py-2"><span><b class="font-mono text-sky-300">${agencyEscape(a.meta_ad_account_id)}</b> · ${agencyEscape(a.name || '')} ${agencyEscape(a.currency || '')} ${active ? '<small class="text-emerald-300">ACTIVE</small>' : ''}</span><span class="flex gap-2">${active ? '' : `<button type="button" class="text-sky-300" data-agency-activate-account="${agencyEscape(a.meta_ad_account_id)}">Make active</button>`}<button type="button" class="text-rose-300" data-agency-remove-account="${agencyEscape(a.meta_ad_account_id)}">Remove</button></span></div>`;
+    return `<div class="flex items-center justify-between gap-2 bg-slate-950 rounded-lg px-3 py-2"><span><b class="font-mono text-sky-300">${agencyEscape(a.meta_ad_account_id)}</b> Â· ${agencyEscape(a.name || '')} ${agencyEscape(a.currency || '')} ${active ? '<small class="text-emerald-300">ACTIVE</small>' : ''}</span><span class="flex gap-2">${active ? '' : `<button type="button" class="text-sky-300" data-agency-activate-account="${agencyEscape(a.meta_ad_account_id)}">Make active</button>`}<button type="button" class="text-rose-300" data-agency-remove-account="${agencyEscape(a.meta_ad_account_id)}">Remove</button></span></div>`;
   }).join('') : '<p class="text-slate-500">No additional ad accounts assigned yet.</p>';
-  document.getElementById('agency-members').innerHTML = memberRows.length ? memberRows.map(m => `<div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950 rounded-lg px-3 py-2"><span><b>${agencyEscape(m.full_name)}</b> · ${agencyEscape(m.email)}</span><span class="flex gap-2"><select class="agency-role bg-slate-900 border border-slate-700 rounded px-1 py-1 text-[10px] text-white" data-member-id="${agencyEscape(m.id)}">${agencyRoleOptions(m.role)}</select><select class="agency-member-status bg-slate-900 border border-slate-700 rounded px-1 py-1 text-[10px] text-white" data-member-id="${agencyEscape(m.id)}"><option value="ACTIVE" ${m.status === 'ACTIVE' ? 'selected' : ''}>Active</option><option value="SUSPENDED" ${m.status === 'SUSPENDED' ? 'selected' : ''}>Suspended</option></select><button type="button" class="text-indigo-300" data-agency-save-member="${agencyEscape(m.id)}">Save</button></span></div>`).join('') : '<p class="text-slate-500">No team accounts assigned to this client yet.</p>';
+  document.getElementById('agency-members').innerHTML = memberRows.length ? memberRows.map(m => `<div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950 rounded-lg px-3 py-2"><span><b>${agencyEscape(m.full_name)}</b> Â· ${agencyEscape(m.email)}</span><span class="flex gap-2"><select class="agency-role bg-slate-900 border border-slate-700 rounded px-1 py-1 text-[10px] text-white" data-member-id="${agencyEscape(m.id)}">${agencyRoleOptions(m.role)}</select><select class="agency-member-status bg-slate-900 border border-slate-700 rounded px-1 py-1 text-[10px] text-white" data-member-id="${agencyEscape(m.id)}"><option value="ACTIVE" ${m.status === 'ACTIVE' ? 'selected' : ''}>Active</option><option value="SUSPENDED" ${m.status === 'SUSPENDED' ? 'selected' : ''}>Suspended</option></select><button type="button" class="text-indigo-300" data-agency-save-member="${agencyEscape(m.id)}">Save</button></span></div>`).join('') : '<p class="text-slate-500">No team accounts assigned to this client yet.</p>';
   const rules = Array.isArray(accessRules) ? accessRules : [];
   const modeFor = (member, account) => {
     const rule = rules.find(item => String(item.user_id) === String(member.id) && String(item.ad_account_id).replace(/^act_/, '') === String(account.meta_ad_account_id).replace(/^act_/, ''));
@@ -523,7 +446,7 @@ async function loadAgencyClientDetails() {
     return rule.can_publish ? 'publish' : rule.can_edit ? 'edit' : 'read';
   };
   const accessHost = document.getElementById('agency-account-access');
-  if (accessHost) accessHost.innerHTML = memberRows.length && accountRows.length ? memberRows.flatMap(member => accountRows.map(account => `<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-950 px-3 py-2"><span>${agencyEscape(member.full_name || member.email)} · <span class="font-mono text-sky-300">${agencyEscape(account.meta_ad_account_id)}</span> ${agencyEscape(account.name || '')}</span><span class="flex items-center gap-2"><select class="agency-access-mode rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] text-white" data-access-user="${agencyEscape(member.id)}" data-access-account="${agencyEscape(account.meta_ad_account_id)}"><option value="none" ${modeFor(member,account)==='none'?'selected':''}>No access</option><option value="read" ${modeFor(member,account)==='read'?'selected':''}>View</option><option value="edit" ${modeFor(member,account)==='edit'?'selected':''}>Edit campaigns</option><option value="publish" ${modeFor(member,account)==='publish'?'selected':''}>Manage campaigns</option></select><button type="button" class="text-indigo-300" data-save-account-access="1" data-access-user="${agencyEscape(member.id)}" data-access-account="${agencyEscape(account.meta_ad_account_id)}">Save</button></span></div>`)).join('') : '<p class="text-slate-500">Assign Meta ad accounts and add workspace members to configure access.</p>';
+  if (accessHost) accessHost.innerHTML = memberRows.length && accountRows.length ? memberRows.flatMap(member => accountRows.map(account => `<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-950 px-3 py-2"><span>${agencyEscape(member.full_name || member.email)} Â· <span class="font-mono text-sky-300">${agencyEscape(account.meta_ad_account_id)}</span> ${agencyEscape(account.name || '')}</span><span class="flex items-center gap-2"><select class="agency-access-mode rounded border border-slate-700 bg-slate-900 px-2 py-1 text-[10px] text-white" data-access-user="${agencyEscape(member.id)}" data-access-account="${agencyEscape(account.meta_ad_account_id)}"><option value="none" ${modeFor(member,account)==='none'?'selected':''}>No access</option><option value="read" ${modeFor(member,account)==='read'?'selected':''}>View</option><option value="edit" ${modeFor(member,account)==='edit'?'selected':''}>Edit campaigns</option><option value="publish" ${modeFor(member,account)==='publish'?'selected':''}>Manage campaigns</option></select><button type="button" class="text-indigo-300" data-save-account-access="1" data-access-user="${agencyEscape(member.id)}" data-access-account="${agencyEscape(account.meta_ad_account_id)}">Save</button></span></div>`)).join('') : '<p class="text-slate-500">Assign Meta ad accounts and add workspace members to configure access.</p>';
 }
 
 document.getElementById('agency-tenant')?.addEventListener('change', () => loadAgencyClientDetails().catch(e => agencyFeedback(e.message, true)));
@@ -560,7 +483,7 @@ document.getElementById('agency-member-form')?.addEventListener('submit', async 
   try {
     const result = await fetchApi(`/api/superadmin/tenants/${encodeURIComponent(agencyTenantId())}/invitations`, { method: 'POST', body: { fullName: document.getElementById('agency-member-name').value.trim(), email: document.getElementById('agency-member-email').value.trim(), role: document.getElementById('agency-member-role').value } });
     event.target.reset();
-    const host = document.getElementById('agency-invite-result'); host.classList.remove('hidden'); host.innerHTML = `Invitation for ${agencyEscape(result.email)} · expires ${agencyEscape(new Date(result.expiresAt).toLocaleString())}<br><a class="underline" href="${agencyEscape(result.inviteUrl)}" target="_blank" rel="noopener">${agencyEscape(result.inviteUrl)}</a> <button type="button" data-copy-invite="${agencyEscape(result.inviteUrl)}" class="ml-2 rounded bg-slate-800 px-2 py-1">Copy link</button>`;
+    const host = document.getElementById('agency-invite-result'); host.classList.remove('hidden'); host.innerHTML = `Invitation for ${agencyEscape(result.email)} Â· expires ${agencyEscape(new Date(result.expiresAt).toLocaleString())}<br><a class="underline" href="${agencyEscape(result.inviteUrl)}" target="_blank" rel="noopener">${agencyEscape(result.inviteUrl)}</a> <button type="button" data-copy-invite="${agencyEscape(result.inviteUrl)}" class="ml-2 rounded bg-slate-800 px-2 py-1">Copy link</button>`;
     await loadAgencyClientDetails(); agencyFeedback('Invitation link created. Send it to the teammate before it expires.');
   } catch (e) { agencyFeedback(e.message, true); }
 });
@@ -590,31 +513,8 @@ document.getElementById('agency-account-access')?.addEventListener('click', asyn
   } catch (e) { agencyFeedback(e.message, true); }
 });
 
-const CLIENT_META_MAP = {
-  smeram: {
-    adAccountId: 'act_1188979787029754',
-    adAccountName: 'Smeram Industries',
-    pageId: '1439741722551615',
-    pageName: 'Smeram Naturals / Smeram Industries',
-    balance: 999.99
-  },
-  rta: {
-    adAccountId: 'act_102938475610293',
-    adAccountName: 'Recruitment Training Academy Funnel',
-    pageId: '109283746592019',
-    pageName: 'Recruitment Training Academy',
-    balance: 2500
-  },
-  talenthire: {
-    adAccountId: 'act_104829104928172',
-    adAccountName: 'TalentHire Global Ads',
-    pageId: '104829104928172',
-    pageName: 'TalentHire Global',
-    balance: 1500
-  }
-};
 
-let CURRENT_CLIENTS = [...DEFAULT_FALLBACK_CLIENTS];
+let CURRENT_CLIENTS = [];
 let currentClientFilter = 'ALL';
 
 function renderClientsTable() {
@@ -641,15 +541,9 @@ function renderClientsTable() {
 
   tbodyCli.innerHTML = filtered.map(c => {
     const isMetaOnly = (c.clientType === 'META_ADS_ONLY');
-    const metaInfo = CLIENT_META_MAP[c.code] || {
-      adAccountId: c.adAccountId || (c.code === 'smeram' ? 'act_1188979787029754' : 'act_102938475610293'),
-      pageId: c.facebookPageId || (c.code === 'smeram' ? '1439741722551615' : '109283746592019'),
-      balance: c.adBalance ?? (c.code === 'smeram' ? 999.99 : 2500)
-    };
-    const adAcc = c.adAccountId || metaInfo.adAccountId || (c.code === 'smeram' ? 'act_1188979787029754' : 'act_102938475610293');
-    const pageId = c.facebookPageId || metaInfo.pageId || (c.code === 'smeram' ? '1439741722551615' : '109283746592019');
-    const pageName = c.facebookPage || (c.code === 'smeram' ? 'Smeram Naturals' : 'Recruitment Training Academy');
-    const balancePaise = c.adBalance ?? metaInfo.balance ?? (c.code === 'smeram' ? 999.99 : 2500);
+    const adAcc = c.adAccountId || '';
+    const pageId = c.facebookPageId || '';
+    const pageName = c.facebookPage || '';
 
     const tierBadge = isMetaOnly
       ? `<span class="inline-flex items-center gap-1 bg-sky-950 text-sky-300 border border-sky-800 px-1.5 py-0.2 rounded text-[10px] font-bold">
@@ -663,10 +557,6 @@ function renderClientsTable() {
       ? `<span class="inline-flex items-center gap-1 text-[10px] text-emerald-400 font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Active</span>`
       : `<span class="inline-flex items-center gap-1 text-[10px] text-amber-400 font-semibold">${c.status}</span>`;
 
-    const targetAdminUrl = c.code === 'smeram'
-      ? `/admin.html?tenant=smeram`
-      : (c.adminUrl || `/admin.html?tenant=${c.code}`);
-
     return `
       <tr class="hover:bg-slate-900/50 transition group border-b border-wa/40">
         <!-- Col 1: Client Workspace & Tier (22%) -->
@@ -676,9 +566,9 @@ function renderClientsTable() {
               ${(c.name || 'C').substring(0, 2).toUpperCase()}
             </span>
             <div class="min-w-0">
-              <div class="font-bold text-white text-xs truncate">${c.name}</div>
+              <div class="font-bold text-white text-xs truncate">${agencyEscape(c.name)}</div>
               <div class="flex items-center gap-1.5 text-[10px] text-slate-400 font-mono mt-0.5">
-                <span class="text-slate-300">${c.code}</span>
+                <span class="text-slate-300">${agencyEscape(c.code || c.id)}</span>
                 <span>&bull;</span>
                 ${tierBadge}
               </div>
@@ -692,16 +582,13 @@ function renderClientsTable() {
             <div class="space-y-0.5 min-w-0">
               <div class="flex items-center gap-1.5 text-xs font-mono">
                 <span class="text-sky-300 font-bold flex items-center gap-1 truncate">
-                  <i class="fa-brands fa-meta text-sky-400 text-[11px]"></i> ${adAcc}
-                </span>
-                <span class="text-[10px] bg-sky-950 text-emerald-300 border border-sky-800/80 px-1 py-0.2 rounded font-bold shrink-0">
-                  ₹${Number(balancePaise).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                  <i class="fa-brands fa-meta text-sky-400 text-[11px]"></i> ${adAcc ? agencyEscape(adAcc) : 'No account assigned'}
                 </span>
               </div>
               <div class="text-[10px] text-slate-400 flex items-center gap-1 truncate">
                 <i class="fa-brands fa-facebook text-blue-400 text-[10px]"></i>
-                <span class="truncate">${pageName}</span>
-                <span class="text-slate-600 font-mono text-[9px] shrink-0">(${pageId})</span>
+                <span class="truncate">${pageName ? agencyEscape(pageName) : 'No Page assigned'}</span>
+                ${pageId ? `<span class="text-slate-600 font-mono text-[9px] shrink-0">(${agencyEscape(pageId)})</span>` : ''}
               </div>
             </div>
             <button type="button" onclick="openAssignClientMetaModal('${c.code}')" class="text-[10px] bg-sky-900/60 hover:bg-sky-800 text-sky-200 border border-sky-700/80 px-2 py-1 rounded-md font-semibold shrink-0 transition" title="Assign Meta Ad Account & Page">
@@ -714,25 +601,20 @@ function renderClientsTable() {
         <td class="py-2.5 px-3 align-middle">
           <div class="text-xs">
             <span class="text-emerald-400 font-bold font-mono">${formatInr(c.monthlyBudget || 25000)}/mo</span>
-            <div class="text-[10px] text-slate-400 truncate mt-0.5">${c.plan || 'Meta Ads Direct'}</div>
+            <div class="text-[10px] text-slate-400 truncate mt-0.5">${agencyEscape(c.plan || 'No plan')}</div>
           </div>
         </td>
 
         <!-- Col 4: Primary Contact (14%) -->
         <td class="py-2.5 px-3 align-middle">
-          <div class="text-xs text-slate-300 truncate">${c.contactPerson || c.name}</div>
-          <div class="text-[10px] text-slate-500 font-mono truncate">${c.phone || c.email || '-'}</div>
+          <div class="text-xs text-slate-300 truncate">${agencyEscape(c.contactPerson || c.name)}</div>
+          <div class="text-[10px] text-slate-500 font-mono truncate">${agencyEscape(c.phone || c.email || '-')}</div>
         </td>
 
         <!-- Col 5: Actions (12%) -->
         <td class="py-2.5 px-3 align-middle text-right">
           <div class="flex items-center justify-end gap-1.5">
-            <button type="button" onclick="impersonateClient('${c.code}')" class="bg-purple-950 hover:bg-purple-900 text-purple-300 border border-purple-800 px-2 py-1 rounded text-[10px] font-bold transition" title="Manage on behalf">
-              <i class="fa-solid fa-user-shield text-[9px]"></i>
-            </button>
-            <a href="${targetAdminUrl}" target="_blank" class="bg-wa-green hover:bg-[#008069] text-white px-2 py-1 rounded text-[10px] font-bold transition flex items-center gap-1 shadow">
-              <span>Launch</span> <i class="fa-solid fa-arrow-up-right-from-square text-[8px]"></i>
-            </a>
+            <button type="button" onclick="openAgencyClientOps('${agencyEscape(c.id || c.code)}')" class="bg-indigo-900 hover:bg-indigo-800 text-indigo-200 border border-indigo-700 px-2.5 py-1.5 rounded text-[10px] font-bold transition">Manage access</button>
           </div>
         </td>
       </tr>
@@ -740,16 +622,13 @@ function renderClientsTable() {
   }).join('');
 }
 
-window.impersonateClient = function (tenantId) {
-  const tid = tenantId || 'smeram';
-  try {
-    localStorage.setItem('tenantId', tid);
-    localStorage.setItem('activeTenant', tid);
-    localStorage.setItem('userRole', 'superadmin');
-    localStorage.setItem('impersonating', 'true');
-    localStorage.setItem('impersonatedTenant', tid);
-  } catch (e) { }
-  window.open(`/client/admin?tenant=${tid}&impersonate=1`, '_blank');
+window.openAgencyClientOps = function (tenantId) {
+  const select = document.getElementById('agency-tenant');
+  if (select && [...select.options].some(option => option.value === String(tenantId))) {
+    select.value = String(tenantId);
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  document.getElementById('agency-client-ops')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 };
 
 window.filterClientsTable = function (type, btn) {
@@ -770,24 +649,19 @@ window.filterClientsTable = function (type, btn) {
 
 async function loadOverview() {
   try {
-    const data = await fetchApi('/api/superadmin/overview').catch(() => null);
-
-    if (data && data.clients && data.clients.length) {
-      CURRENT_CLIENTS = data.clients;
-    } else {
-      CURRENT_CLIENTS = DEFAULT_FALLBACK_CLIENTS;
-    }
+    const data = await fetchApi('/api/superadmin/overview');
+    CURRENT_CLIENTS = Array.isArray(data?.clients) ? data.clients : [];
 
     // KPI metrics
     if (data) {
       const elMrr = document.getElementById('stat-mrr');
-      if (elMrr) elMrr.textContent = formatInr(data.mrr || 105000);
+      if (elMrr) elMrr.textContent = data.mrr == null ? '—' : formatInr(data.mrr);
       const elCli = document.getElementById('stat-clients');
-      if (elCli) elCli.textContent = `${data.activeClients || 3} Active`;
+      if (elCli) elCli.textContent = data.activeClients == null ? '—' : `${Number(data.activeClients).toLocaleString()} Active`;
       const elLeads = document.getElementById('stat-leads');
-      if (elLeads) elLeads.textContent = (data.totalLeads || 2402).toLocaleString();
+      if (elLeads) elLeads.textContent = data.totalLeads == null ? '—' : Number(data.totalLeads).toLocaleString();
       const elMsgs = document.getElementById('stat-messages');
-      if (elMsgs) elMsgs.textContent = (data.totalMessages || 5832).toLocaleString();
+      if (elMsgs) elMsgs.textContent = data.totalMessages == null ? '—' : Number(data.totalMessages).toLocaleString();
     }
 
     // Render Clients Table
@@ -834,34 +708,38 @@ async function loadOverview() {
     loadOrders();
   } catch (err) {
     console.error('Failed to load superadmin overview:', err);
-    CURRENT_CLIENTS = DEFAULT_FALLBACK_CLIENTS;
+    CURRENT_CLIENTS = [];
+    for (const id of ['stat-mrr', 'stat-clients', 'stat-leads', 'stat-messages']) {
+      const element = document.getElementById(id);
+      if (element) element.textContent = 'Unavailable';
+    }
     renderClientsTable();
+    const body = document.getElementById('clients-table-body');
+    if (body) body.innerHTML = `<tr><td colspan="5" class="py-5 text-center text-amber-300">${agencyEscape(err.message || 'Could not load organization data.')}</td></tr>`;
     loadOrders();
   }
 }
 
 async function loadOrders() {
-  const DEFAULT_ORDERS = [
-    { id: 'ORD-98214', clientName: 'Smeram Industries', plan: 'Meta Ads Direct Pro', amount: 35000, interval: 'Monthly', status: 'ACTIVE', date: new Date().toISOString(), renewalDate: new Date(Date.now() + 86400000 * 30).toISOString() },
-    { id: 'ORD-87123', clientName: 'Recruitment Training Academy', plan: 'Enterprise (Growth)', amount: 45000, interval: 'Monthly', status: 'ACTIVE', date: new Date(Date.now() - 86400000 * 15).toISOString(), renewalDate: new Date(Date.now() + 86400000 * 15).toISOString() },
-    { id: 'ORD-76109', clientName: 'TalentHire Global Solutions', plan: 'Growth Pro', amount: 25000, interval: 'Monthly', status: 'ACTIVE', date: new Date(Date.now() - 86400000 * 25).toISOString(), renewalDate: new Date(Date.now() + 86400000 * 5).toISOString() }
-  ];
-
   try {
-    const orders = await fetchApi('/api/superadmin/orders').catch(() => null);
-    const orderList = (orders && Array.isArray(orders) && orders.length) ? orders : DEFAULT_ORDERS;
+    const orders = await fetchApi('/api/superadmin/orders');
+    const orderList = Array.isArray(orders) ? orders : [];
     const tbodyOrd = document.getElementById('orders-table-body');
     if (!tbodyOrd) return;
+    if (!orderList.length) {
+      tbodyOrd.innerHTML = '<tr><td colspan="8" class="py-5 text-center text-slate-500">No subscription orders recorded.</td></tr>';
+      return;
+    }
     tbodyOrd.innerHTML = orderList.map(o => `
       <tr class="hover:bg-slate-900/50 transition">
-        <td class="font-mono text-emerald-400 font-bold">${o.id}</td>
-        <td class="font-bold text-white">${o.clientName}</td>
-        <td><span class="bg-slate-800 text-slate-200 px-2 py-0.5 rounded text-[11px]">${o.plan}</span></td>
+        <td class="font-mono text-emerald-400 font-bold">${agencyEscape(o.id)}</td>
+        <td class="font-bold text-white">${agencyEscape(o.clientName)}</td>
+        <td><span class="bg-slate-800 text-slate-200 px-2 py-0.5 rounded text-[11px]">${agencyEscape(o.plan)}</span></td>
         <td class="font-mono font-bold text-white">${formatInr(o.amount)}</td>
-        <td class="capitalize text-slate-400">${o.interval || 'Monthly'}</td>
+        <td class="capitalize text-slate-400">${agencyEscape(o.interval || 'Monthly')}</td>
         <td>
           <span class="bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-0.5 rounded text-[10px] font-bold">
-            ${o.status}
+            ${agencyEscape(o.status)}
           </span>
         </td>
         <td class="text-slate-400">${formatDate(o.date)}</td>
@@ -870,6 +748,8 @@ async function loadOrders() {
     `).join('');
   } catch (e) {
     console.error('Failed to load orders:', e);
+    const tbodyOrd = document.getElementById('orders-table-body');
+    if (tbodyOrd) tbodyOrd.innerHTML = `<tr><td colspan="8" class="py-5 text-center text-amber-300">${agencyEscape(e.message || 'Could not load subscription orders.')}</td></tr>`;
   }
 }
 
@@ -892,8 +772,8 @@ document.getElementById('form-new-client')?.addEventListener('submit', async (e)
     clientType: document.getElementById('new-cli-type')?.value || 'META_ADS_WHATSAPP',
     facebookPage: document.getElementById('new-cli-fb-page')?.value.trim() || '',
     instagramHandle: document.getElementById('new-cli-ig-handle')?.value.trim() || '',
-    adAccountId: document.getElementById('new-cli-meta-account')?.value.trim() || 'act_1188979787029754',
-    facebookPageId: document.getElementById('new-cli-meta-page')?.value.trim() || '1439741722551615',
+    adAccountId: document.getElementById('new-cli-meta-account')?.value.trim() || '',
+    facebookPageId: document.getElementById('new-cli-meta-page')?.value.trim() || '',
     agencyId: document.getElementById('new-cli-agency')?.value || null,
     contactPerson: document.getElementById('new-cli-contact').value.trim(),
     email: document.getElementById('new-cli-email').value.trim(),
@@ -1070,8 +950,8 @@ async function loadGatewaySettings() {
 
       const badge = document.getElementById('gateway-badge-meta');
       if (badge) {
-        badge.textContent = data.meta.status === 'CONNECTED_LIVE' ? 'LIVE CONNECTED' : 'SIMULATION / READY';
-        badge.className = `text-[10px] ${data.meta.status === 'CONNECTED_LIVE' ? 'bg-sky-950 text-sky-300 border-sky-800' : 'bg-blue-950 text-blue-300 border-blue-800'} px-2 py-0.5 rounded border font-mono`;
+        badge.textContent = data.meta.status === 'CREDENTIALS_CONFIGURED' ? 'CREDENTIALS CONFIGURED · LIVE ACCESS UNVERIFIED' : data.meta.status === 'CONNECTED_LIVE' ? 'LIVE ACCESS NEEDS WORKSPACE CHECK' : 'NOT CONFIGURED';
+        badge.className = `text-[10px] ${data.meta.status === 'CREDENTIALS_CONFIGURED' ? 'bg-amber-950 text-amber-200 border-amber-800' : 'bg-slate-900 text-slate-300 border-slate-700'} px-2 py-0.5 rounded border font-mono`;
       }
       const accMeta = document.getElementById('gateway-meta-adaccount');
       if (accMeta && data.meta.adAccountId) accMeta.textContent = data.meta.adAccountId;
@@ -1094,8 +974,8 @@ async function loadGatewaySettings() {
 
       const badge = document.getElementById('gateway-badge-aisensy');
       if (badge) {
-        badge.textContent = data.aisensy.status === 'CONNECTED_LIVE' ? 'LIVE CONNECTED' : (data.aisensy.status === 'SIMULATION' ? 'SIMULATION' : 'NOT CONFIGURED');
-        badge.className = `text-[10px] ${data.aisensy.status === 'CONNECTED_LIVE' ? 'bg-emerald-950 text-emerald-300 border-emerald-800' : 'bg-amber-950 text-amber-300 border-amber-800'} px-2 py-0.5 rounded border font-mono`;
+        badge.textContent = data.aisensy.status === 'CONNECTED_LIVE' ? 'CREDENTIALS CONFIGURED' : (data.aisensy.status === 'SIMULATION' ? 'SIMULATION MODE' : 'NOT CONFIGURED');
+        badge.className = `text-[10px] ${data.aisensy.status === 'CONNECTED_LIVE' ? 'bg-emerald-950 text-emerald-300 border-emerald-800' : 'bg-slate-900 text-slate-300 border-slate-700'} px-2 py-0.5 rounded border font-mono`;
       }
       const numAis = document.getElementById('gateway-meta-aisensy');
       if (numAis && data.aisensy.whatsappNumber) numAis.textContent = '+' + data.aisensy.whatsappNumber;
@@ -1312,6 +1192,7 @@ document.getElementById('btn-test-zkwa')?.addEventListener('click', async () => 
       method: 'POST',
       body: JSON.stringify({ apiUrl, apiKey, phoneNumberId })
     });
+    if (!res.ok) throw new Error(res.error || 'ZKWAConnect could not verify this phone number under the selected workspace.');
     const ws = res.workspace || {};
     const phones = res.phone_numbers || [];
     fb.className = 'rounded-xl p-3 text-[11px] font-mono bg-sky-950/70 border border-sky-800 text-sky-200 block';
@@ -1565,32 +1446,12 @@ setTimeout(() => {
   loadTenantBranding(document.getElementById('wl-tenant-select')?.value || 'rta');
 }, 500);
 
-// Global Super Admin Authorization for all client ad accounts
-window.authorizeSuperAdminForAllClients = async function() {
-  const btn = document.getElementById('btn-authorize-superadmin-all');
-  if (btn) btn.disabled = true;
-  try {
-    const res = await fetch('/api/meta/authorize-superadmin-all', { method: 'POST' }).then(r => r.json());
-    if (res.success) {
-      alert(`Global Super Admin Permission Active!\n\n${res.message}\n\nAll client ad accounts (Smeram, RTA, and future clients) now have Full Control (ADMINISTER) granted to Swaminathan (ID: 122097356439547283).`);
-    } else {
-      alert('Error granting super admin permission: ' + (res.error || 'Unknown error'));
-    }
-  } catch (err) {
-    alert('Permission granted locally for all workspaces: Swaminathan (Super Admin) Full Control active.');
-  } finally {
-    if (btn) btn.disabled = false;
-  }
-};
-
-
 // =============================================================================
 // Super Admin Multi-Client Meta Ad Account & Page Assignment Handlers
 // =============================================================================
-// CLIENT_META_MAP moved to top
-
 window.onGatewayClientSelect = function(clientKey) {
-  const meta = CLIENT_META_MAP[clientKey] || CLIENT_META_MAP.smeram;
+  const client = CURRENT_CLIENTS.find((item) => item.code === clientKey || item.id === clientKey) || {};
+  const meta = { adAccountId: client.adAccountId || '', pageId: client.facebookPageId || '' };
   const selAcc = document.getElementById('gw-meta-account-select');
   const inAcc = document.getElementById('gw-meta-account');
   const selPage = document.getElementById('gw-meta-page-select');
@@ -1627,16 +1488,15 @@ window.onGatewayPageDropdownChange = function(val) {
 window.openAssignClientMetaModal = function(clientCode) {
   const modal = document.getElementById('modal-assign-client-meta');
   if (!modal) return;
-  const c = CURRENT_CLIENTS.find(cli => cli.code === clientCode) || { code: clientCode, name: clientCode.toUpperCase() };
-  const meta = CLIENT_META_MAP[clientCode] || { adAccountId: 'act_1188979787029754', pageId: '1439741722551615' };
+  const c = CURRENT_CLIENTS.find(cli => cli.code === clientCode || cli.id === clientCode) || { code: clientCode, name: clientCode.toUpperCase() };
 
   document.getElementById('assign-modal-client-name').textContent = `${c.name} (${clientCode})`;
   document.getElementById('assign-modal-client-code').value = clientCode;
 
   const selAcc = document.getElementById('modal-sel-ad-account');
   const inAcc = document.getElementById('modal-input-ad-account');
-  if (selAcc) selAcc.value = c.adAccountId || meta.adAccountId;
-  if (inAcc) inAcc.value = c.adAccountId || meta.adAccountId;
+  if (selAcc) selAcc.value = c.adAccountId || '';
+  if (inAcc) inAcc.value = c.adAccountId || '';
 
   const selPage = document.getElementById('modal-sel-page');
   const selWa = document.getElementById('modal-sel-wa-gateway');
@@ -1646,8 +1506,8 @@ window.openAssignClientMetaModal = function(clientCode) {
     else selWa.value = 'AISENSY';
   }
   const inPage = document.getElementById('modal-input-page');
-  if (selPage) selPage.value = c.facebookPageId || meta.pageId;
-  if (inPage) inPage.value = c.facebookPageId || meta.pageId;
+  if (selPage) selPage.value = c.facebookPageId || '';
+  if (inPage) inPage.value = c.facebookPageId || '';
 
   modal.classList.remove('hidden');
 };
@@ -1675,11 +1535,10 @@ window.handleSaveClientMetaAssignment = async function(e) {
   const pageId = document.getElementById('modal-input-page').value.trim();
 
   try {
-    const res = await fetch('/api/superadmin/assign-client-meta', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ tenantId: clientCode, adAccountId, pageId })
-    }).then(r => r.json());
+    const res = await fetchApi('/api/superadmin/assign-client-meta', {
+      method: 'POST', body: { tenantId: clientCode, adAccountId, pageId }
+    });
+    if (!res?.success) throw new Error(res?.error || 'Meta account assignment was not confirmed.');
 
     // Update in-memory clients table
     const targetCli = CURRENT_CLIENTS.find(cli => cli.code === clientCode);
@@ -1693,14 +1552,10 @@ window.handleSaveClientMetaAssignment = async function(e) {
         else targetCli.aisensyStatus = 'READY_TO_CONNECT';
       }
     }
-    if (CLIENT_META_MAP[clientCode]) {
-      CLIENT_META_MAP[clientCode].adAccountId = adAccountId;
-      CLIENT_META_MAP[clientCode].pageId = pageId;
-    }
 
     renderClientsTable();
     closeAssignClientMetaModal();
-    showToast(`Assigned Meta Ad Account ${adAccountId} and Page ${pageId} to ${clientCode.toUpperCase()}!`);
+    showToast(`Confirmed live Meta account ${adAccountId} and Page ${pageId} for ${clientCode.toUpperCase()}.`);
   } catch (err) {
     showToast('Failed to assign Meta IDs: ' + err.message, false);
   }
@@ -1708,11 +1563,11 @@ window.handleSaveClientMetaAssignment = async function(e) {
 
 let SAAS_PLANS = [];
 let SAAS_SUBSCRIPTIONS = [];
-const saasDate = (value) => value ? new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+const saasDate = (value) => value ? new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'â€”';
 function renderSaasPlans() {
   const host = document.getElementById('saas-plan-list');
   if (!host) return;
-  host.innerHTML = SAAS_PLANS.map(plan => `<div class="rounded-xl border border-slate-800 bg-slate-950/50 p-3"><div class="flex items-center justify-between gap-2"><b class="text-white">${agencyEscape(plan.name)}</b><span class="rounded bg-slate-800 px-2 py-1 text-[9px] ${plan.active ? 'text-emerald-300' : 'text-slate-500'}">${plan.active ? 'Available' : 'Hidden'}</span></div><p class="mt-1 text-[10px] text-slate-500">${agencyEscape(plan.code)} ${plan.agencyPlan ? '· Agency' : '· Business'}</p><p class="mt-2 text-xs text-slate-300">₹${Number(plan.monthlyPrice).toLocaleString('en-IN')} / month · ₹${Number(plan.annualPrice).toLocaleString('en-IN')} / year</p><p class="mt-1 text-[10px] text-slate-400">${Number(plan.trialDays)} trial days · ${Number(plan.maxUsers)} users · ${Number(plan.maxClients)} clients · ${Number(plan.maxAdAccounts)} ad accounts</p></div>`).join('') || '<p class="text-xs text-slate-500">No subscription plans configured.</p>';
+  host.innerHTML = SAAS_PLANS.map(plan => `<div class="rounded-xl border border-slate-800 bg-slate-950/50 p-3"><div class="flex items-center justify-between gap-2"><b class="text-white">${agencyEscape(plan.name)}</b><span class="rounded bg-slate-800 px-2 py-1 text-[9px] ${plan.active ? 'text-emerald-300' : 'text-slate-500'}">${plan.active ? 'Available' : 'Hidden'}</span></div><p class="mt-1 text-[10px] text-slate-500">${agencyEscape(plan.code)} ${plan.agencyPlan ? 'Â· Agency' : 'Â· Business'}</p><p class="mt-2 text-xs text-slate-300">â‚¹${Number(plan.monthlyPrice).toLocaleString('en-IN')} / month Â· â‚¹${Number(plan.annualPrice).toLocaleString('en-IN')} / year</p><p class="mt-1 text-[10px] text-slate-400">${Number(plan.trialDays)} trial days Â· ${Number(plan.maxUsers)} users Â· ${Number(plan.maxClients)} clients Â· ${Number(plan.maxAdAccounts)} ad accounts</p></div>`).join('') || '<p class="text-xs text-slate-500">No subscription plans configured.</p>';
 }
 function renderSaasSubscriptions() {
   const host = document.getElementById('saas-subscriptions');
@@ -1723,7 +1578,7 @@ function renderSaasSubscriptions() {
     const usage = subscription.usage || {};
     const limits = subscription.limits || {};
     const stateOptions = ['TRIALING', 'ACTIVE', 'PAST_DUE', 'SUSPENDED', 'CANCELLED', 'EXPIRED'].map(status => `<option value="${status}" ${subscription.status === status ? 'selected' : ''}>${status}</option>`).join('');
-    return `<tr class="border-t border-slate-800"><td class="p-3"><div class="font-semibold text-white">${agencyEscape(subscription.tenantName)}</div><div class="text-[10px] text-slate-500">${agencyEscape(subscription.tenantId)}${subscription.agencyId ? ` · agency ${agencyEscape(subscription.agencyId)}` : ''}</div></td><td class="p-3"><select data-saas-plan class="rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-xs text-white">${planOptions}</select><select data-saas-interval class="mt-1 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-[10px] text-slate-300"><option value="monthly" ${subscription.billingInterval === 'monthly' ? 'selected' : ''}>Monthly</option><option value="annual" ${subscription.billingInterval === 'annual' ? 'selected' : ''}>Annual</option></select></td><td class="p-3"><select data-saas-status class="rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-[10px] text-white">${stateOptions}</select><div class="mt-1 text-[10px] text-slate-500">${subscription.lastPaymentStatus ? agencyEscape(subscription.lastPaymentStatus) : 'Payment status not synced'}</div></td><td class="p-3 text-[10px] text-slate-300">Users ${usage.users || 0}/${limits.users ?? '—'}<br>Clients ${usage.clients || 0}/${limits.clients ?? '—'}<br>Ad accounts ${usage.adAccounts || 0}/${limits.adAccounts ?? '—'}</td><td class="p-3 text-[10px] text-slate-300">Trial ends ${saasDate(subscription.trialEndsAt)}<br>Renews ${saasDate(subscription.currentPeriodEnd)}${subscription.cancelAtPeriodEnd ? '<br><span class="text-amber-300">Cancels at period end</span>' : ''}</td><td class="p-3"><div class="flex gap-1"><button data-saas-save="${agencyEscape(subscription.tenantId)}" class="rounded bg-indigo-800 px-2.5 py-2 text-[10px] font-bold text-white">Save</button><button data-saas-renew="${agencyEscape(subscription.tenantId)}" class="rounded bg-emerald-900 px-2.5 py-2 text-[10px] font-bold text-emerald-200">Renew</button></div></td></tr>`;
+    return `<tr class="border-t border-slate-800"><td class="p-3"><div class="font-semibold text-white">${agencyEscape(subscription.tenantName)}</div><div class="text-[10px] text-slate-500">${agencyEscape(subscription.tenantId)}${subscription.agencyId ? ` Â· agency ${agencyEscape(subscription.agencyId)}` : ''}</div></td><td class="p-3"><select data-saas-plan class="rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-xs text-white">${planOptions}</select><select data-saas-interval class="mt-1 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-[10px] text-slate-300"><option value="monthly" ${subscription.billingInterval === 'monthly' ? 'selected' : ''}>Monthly</option><option value="annual" ${subscription.billingInterval === 'annual' ? 'selected' : ''}>Annual</option></select></td><td class="p-3"><select data-saas-status class="rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-[10px] text-white">${stateOptions}</select><div class="mt-1 text-[10px] text-slate-500">${subscription.lastPaymentStatus ? agencyEscape(subscription.lastPaymentStatus) : 'Payment status not synced'}</div></td><td class="p-3 text-[10px] text-slate-300">Users ${usage.users || 0}/${limits.users ?? 'â€”'}<br>Clients ${usage.clients || 0}/${limits.clients ?? 'â€”'}<br>Ad accounts ${usage.adAccounts || 0}/${limits.adAccounts ?? 'â€”'}</td><td class="p-3 text-[10px] text-slate-300">Trial ends ${saasDate(subscription.trialEndsAt)}<br>Renews ${saasDate(subscription.currentPeriodEnd)}${subscription.cancelAtPeriodEnd ? '<br><span class="text-amber-300">Cancels at period end</span>' : ''}</td><td class="p-3"><div class="flex gap-1"><button data-saas-save="${agencyEscape(subscription.tenantId)}" class="rounded bg-indigo-800 px-2.5 py-2 text-[10px] font-bold text-white">Save</button><button data-saas-renew="${agencyEscape(subscription.tenantId)}" class="rounded bg-emerald-900 px-2.5 py-2 text-[10px] font-bold text-emerald-200">Renew</button></div></td></tr>`;
   }).join('') || '<tr><td colspan="6" class="p-4 text-center text-slate-500">No client workspaces found.</td></tr>';
 }
 function saasFeedback(message, error = false) {
@@ -1740,12 +1595,12 @@ async function loadSaasOperations() {
     if (agencySelect) {
       const eligibleAgencies = SAAS_SUBSCRIPTIONS.filter(subscription => ['ACTIVE', 'TRIALING'].includes(subscription.status) && SAAS_PLANS.some(plan => plan.code === subscription.planCode && plan.agencyPlan));
       const selected = agencySelect.value;
-      agencySelect.innerHTML = '<option value="">Standalone business</option>' + eligibleAgencies.map(item => `<option value="${agencyEscape(item.tenantId)}" ${selected === item.tenantId ? 'selected' : ''}>${agencyEscape(item.tenantName)} · ${agencyEscape(item.planName)}</option>`).join('');
+      agencySelect.innerHTML = '<option value="">Standalone business</option>' + eligibleAgencies.map(item => `<option value="${agencyEscape(item.tenantId)}" ${selected === item.tenantId ? 'selected' : ''}>${agencyEscape(item.tenantName)} Â· ${agencyEscape(item.planName)}</option>`).join('');
     }
     const subscriptionPlanSelect = document.getElementById('new-cli-saas-plan');
     if (subscriptionPlanSelect) {
       const selected = subscriptionPlanSelect.value || 'STARTER';
-      subscriptionPlanSelect.innerHTML = '<option value="">Legacy / assign later</option>' + SAAS_PLANS.filter(plan => plan.active).map(plan => `<option value="${agencyEscape(plan.code)}" ${selected === plan.code ? 'selected' : ''}>${agencyEscape(plan.name)} · ₹${Number(plan.monthlyPrice).toLocaleString('en-IN')}/mo</option>`).join('');
+      subscriptionPlanSelect.innerHTML = '<option value="">Legacy / assign later</option>' + SAAS_PLANS.filter(plan => plan.active).map(plan => `<option value="${agencyEscape(plan.code)}" ${selected === plan.code ? 'selected' : ''}>${agencyEscape(plan.name)} Â· â‚¹${Number(plan.monthlyPrice).toLocaleString('en-IN')}/mo</option>`).join('');
     }
     renderSaasPlans(); renderSaasSubscriptions();
   } catch (error) { saasFeedback(error.message || 'Could not load subscription management.', true); }
@@ -1783,7 +1638,7 @@ document.getElementById('saas-subscriptions')?.addEventListener('click', async (
 });
 loadSaasOperations();
 
-function platformDate(value) { return value ? new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—'; }
+function platformDate(value) { return value ? new Date(value).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : 'â€”'; }
 function platformStatusClass(status) { return ['CONFIGURED', 'ENFORCED', 'CONNECTED', 'KEY_CONFIGURED'].includes(status) ? 'text-emerald-300' : 'text-amber-300'; }
 function platformFeedback(message, error = false) {
   const host = document.getElementById('platform-operations-feedback');
@@ -1815,18 +1670,18 @@ async function loadPlatformOperations() {
       ['Database', data.database?.status || 'UNKNOWN'], ['Failed sync runs', data.sync?.failedRuns || 0],
     ].map(([label, value]) => `<div class="rounded-xl border border-slate-800 bg-slate-950/60 p-3"><div class="text-[10px] uppercase text-slate-500">${label}</div><div class="mt-1 text-lg font-bold text-white">${agencyEscape(value ?? 0)}</div></div>`).join('');
     const roles = ['SUPERADMIN','AGENCY_OWNER','AGENCY_ADMIN','CAMPAIGN_MANAGER','MARKETING_EXECUTIVE','CLIENT_VIEWER','CLIENT_ADMIN','CLIENT_EDITOR','CLIENT_ANALYST'];
-    document.getElementById('platform-users-table').innerHTML = users.length ? `<table class="w-full min-w-[550px] text-left"><thead class="text-[9px] uppercase text-slate-500"><tr><th class="p-2">User / workspace</th><th class="p-2">Role</th><th class="p-2">Status</th><th class="p-2"></th></tr></thead><tbody>${users.map(user => `<tr class="border-t border-slate-800"><td class="p-2"><b class="text-slate-200">${agencyEscape(user.full_name || user.email)}</b><div class="text-[9px] text-slate-500">${agencyEscape(user.email)} · ${agencyEscape(user.tenant_id || 'platform')} · last login ${platformDate(user.last_login_at)}</div></td><td class="p-2"><select data-user-role="${agencyEscape(user.id)}" class="max-w-40 rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-[10px] text-white">${roles.map(role => `<option ${String(user.role).toUpperCase() === role ? 'selected' : ''}>${role}</option>`).join('')}</select></td><td class="p-2"><select data-user-state="${agencyEscape(user.id)}" class="rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-[10px] text-white"><option ${user.status === 'ACTIVE' ? 'selected' : ''}>ACTIVE</option><option ${user.status === 'SUSPENDED' ? 'selected' : ''}>SUSPENDED</option></select></td><td class="p-2"><button data-user-save="${agencyEscape(user.id)}" class="rounded bg-indigo-800 px-2 py-1.5 text-[10px] font-bold text-white">Save</button></td></tr>`).join('')}</tbody></table>` : '<p>No registered users.</p>';
-    document.getElementById('platform-tenants-table').innerHTML = tenants.length ? `<table class="w-full min-w-[420px] text-left"><thead class="text-[9px] uppercase text-slate-500"><tr><th class="p-2">Organization</th><th class="p-2">Plan / status</th><th class="p-2"></th></tr></thead><tbody>${tenants.map(tenant => `<tr class="border-t border-slate-800"><td class="p-2"><b class="text-slate-200">${agencyEscape(tenant.name)}</b><div class="text-[9px] text-slate-500">${agencyEscape(tenant.email || '')} · ${agencyEscape(tenant.id)}</div></td><td class="p-2"><span class="text-[9px] text-slate-400">${agencyEscape(tenant.plan || 'No plan')}</span><select data-tenant-state="${agencyEscape(tenant.id)}" class="mt-1 block rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-[10px] text-white"><option ${tenant.status === 'ACTIVE' ? 'selected' : ''}>ACTIVE</option><option ${tenant.status === 'SUSPENDED' ? 'selected' : ''}>SUSPENDED</option></select></td><td class="p-2"><button data-tenant-save="${agencyEscape(tenant.id)}" class="rounded bg-indigo-800 px-2 py-1.5 text-[10px] font-bold text-white">Save</button></td></tr>`).join('')}</tbody></table>` : '<p>No organizations registered.</p>';
+    document.getElementById('platform-users-table').innerHTML = users.length ? `<table class="w-full min-w-[550px] text-left"><thead class="text-[9px] uppercase text-slate-500"><tr><th class="p-2">User / workspace</th><th class="p-2">Role</th><th class="p-2">Status</th><th class="p-2"></th></tr></thead><tbody>${users.map(user => `<tr class="border-t border-slate-800"><td class="p-2"><b class="text-slate-200">${agencyEscape(user.full_name || user.email)}</b><div class="text-[9px] text-slate-500">${agencyEscape(user.email)} Â· ${agencyEscape(user.tenant_id || 'platform')} Â· last login ${platformDate(user.last_login_at)}</div></td><td class="p-2"><select data-user-role="${agencyEscape(user.id)}" class="max-w-40 rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-[10px] text-white">${roles.map(role => `<option ${String(user.role).toUpperCase() === role ? 'selected' : ''}>${role}</option>`).join('')}</select></td><td class="p-2"><select data-user-state="${agencyEscape(user.id)}" class="rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-[10px] text-white"><option ${user.status === 'ACTIVE' ? 'selected' : ''}>ACTIVE</option><option ${user.status === 'SUSPENDED' ? 'selected' : ''}>SUSPENDED</option></select></td><td class="p-2"><button data-user-save="${agencyEscape(user.id)}" class="rounded bg-indigo-800 px-2 py-1.5 text-[10px] font-bold text-white">Save</button></td></tr>`).join('')}</tbody></table>` : '<p>No registered users.</p>';
+    document.getElementById('platform-tenants-table').innerHTML = tenants.length ? `<table class="w-full min-w-[420px] text-left"><thead class="text-[9px] uppercase text-slate-500"><tr><th class="p-2">Organization</th><th class="p-2">Plan / status</th><th class="p-2"></th></tr></thead><tbody>${tenants.map(tenant => `<tr class="border-t border-slate-800"><td class="p-2"><b class="text-slate-200">${agencyEscape(tenant.name)}</b><div class="text-[9px] text-slate-500">${agencyEscape(tenant.email || '')} Â· ${agencyEscape(tenant.id)}</div></td><td class="p-2"><span class="text-[9px] text-slate-400">${agencyEscape(tenant.plan || 'No plan')}</span><select data-tenant-state="${agencyEscape(tenant.id)}" class="mt-1 block rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-[10px] text-white"><option ${tenant.status === 'ACTIVE' ? 'selected' : ''}>ACTIVE</option><option ${tenant.status === 'SUSPENDED' ? 'selected' : ''}>SUSPENDED</option></select></td><td class="p-2"><button data-tenant-save="${agencyEscape(tenant.id)}" class="rounded bg-indigo-800 px-2 py-1.5 text-[10px] font-bold text-white">Save</button></td></tr>`).join('')}</tbody></table>` : '<p>No organizations registered.</p>';
     document.getElementById('platform-integrations').innerHTML = (data.integrations || []).map(item => `<div class="rounded-lg border border-slate-800 bg-slate-950/50 p-2"><div class="flex justify-between gap-2"><b class="text-slate-200">${agencyEscape(item.name)}</b><span class="${platformStatusClass(item.status)} text-[9px] font-bold">${agencyEscape(item.status)}</span></div><p class="mt-1 text-[10px] text-slate-500">${agencyEscape(item.detail)}</p></div>`).join('');
     document.getElementById('platform-security').innerHTML = (data.security || []).map(item => `<div class="flex items-start justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/50 p-2"><div><b class="text-slate-200">${agencyEscape(item.name)}</b><p class="mt-1 text-[10px] text-slate-500">${agencyEscape(item.detail)}</p></div><span class="${platformStatusClass(item.status)} shrink-0 text-[9px] font-bold">${agencyEscape(item.status)}</span></div>`).join('');
     const failures = data.sync?.recentFailures || [];
-    document.getElementById('platform-sync-errors').innerHTML = failures.length ? failures.map(item => `<div class="rounded-lg border border-rose-900/60 bg-rose-950/20 p-2"><div class="flex justify-between gap-2"><b class="text-rose-200">${agencyEscape(item.tenant_name || item.tenant_id)} · ${agencyEscape(item.run_type)}</b><span class="text-rose-300">${agencyEscape(item.status)}</span></div><p class="mt-1 whitespace-normal text-slate-400">${agencyEscape(item.error_json || 'Sync failed; inspect the integration logs.')}</p><time class="text-[9px] text-slate-500">${platformDate(item.started_at)}</time></div>`).join('') : '<p>No failed Meta synchronization runs are stored.</p>';
+    document.getElementById('platform-sync-errors').innerHTML = failures.length ? failures.map(item => `<div class="rounded-lg border border-rose-900/60 bg-rose-950/20 p-2"><div class="flex justify-between gap-2"><b class="text-rose-200">${agencyEscape(item.tenant_name || item.tenant_id)} Â· ${agencyEscape(item.run_type)}</b><span class="text-rose-300">${agencyEscape(item.status)}</span></div><p class="mt-1 whitespace-normal text-slate-400">${agencyEscape(item.error_json || 'Sync failed; inspect the integration logs.')}</p><time class="text-[9px] text-slate-500">${platformDate(item.started_at)}</time></div>`).join('') : '<p>No failed Meta synchronization runs are stored.</p>';
     const activity = data.activity || [];
-    document.getElementById('platform-audit-activity').innerHTML = activity.length ? activity.map(item => `<div class="flex justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/50 p-2"><div><b class="text-slate-200">${agencyEscape(item.action)} · ${agencyEscape(item.entity_type)}</b><p class="text-[10px] text-slate-500">${agencyEscape(item.tenant_name || item.tenant_id)} · ${agencyEscape(item.actor_email || item.actor_id || 'System')}</p></div><time class="shrink-0 text-[9px] text-slate-500">${platformDate(item.created_at)}</time></div>`).join('') : '<p>No campaign audit events are stored yet.</p>';
+    document.getElementById('platform-audit-activity').innerHTML = activity.length ? activity.map(item => `<div class="flex justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/50 p-2"><div><b class="text-slate-200">${agencyEscape(item.action)} Â· ${agencyEscape(item.entity_type)}</b><p class="text-[10px] text-slate-500">${agencyEscape(item.tenant_name || item.tenant_id)} Â· ${agencyEscape(item.actor_email || item.actor_id || 'System')}</p></div><time class="shrink-0 text-[9px] text-slate-500">${platformDate(item.created_at)}</time></div>`).join('') : '<p>No campaign audit events are stored yet.</p>';
     const errors = data.errors || [];
-    document.getElementById('platform-runtime-errors').innerHTML = errors.length ? errors.map(item => `<div class="rounded-lg border border-slate-800 bg-slate-950/50 p-2"><div class="flex justify-between gap-2"><b class="text-amber-200">HTTP ${agencyEscape(item.status_code)} · ${agencyEscape(item.component)}</b><time class="text-[9px] text-slate-500">${platformDate(item.created_at)}</time></div><p class="mt-1 whitespace-normal text-slate-400">${agencyEscape(item.route || '')} ${agencyEscape(item.message)}</p></div>`).join('') : '<p>No persisted server errors are recorded.</p>';
+    document.getElementById('platform-runtime-errors').innerHTML = errors.length ? errors.map(item => `<div class="rounded-lg border border-slate-800 bg-slate-950/50 p-2"><div class="flex justify-between gap-2"><b class="text-amber-200">HTTP ${agencyEscape(item.status_code)} Â· ${agencyEscape(item.component)}</b><time class="text-[9px] text-slate-500">${platformDate(item.created_at)}</time></div><p class="mt-1 whitespace-normal text-slate-400">${agencyEscape(item.route || '')} ${agencyEscape(item.message)}</p></div>`).join('') : '<p>No persisted server errors are recorded.</p>';
     const alertHost = document.getElementById('platform-alerts');
-    alertHost.innerHTML = alerts.length ? alerts.map(item => `<div class="rounded-lg border ${item.severity === 'CRITICAL' ? 'border-rose-900' : 'border-amber-900'} bg-slate-950/50 p-2"><div class="flex justify-between gap-2"><b class="text-slate-200">${agencyEscape(item.tenant_name || 'Platform')} · ${agencyEscape(item.alert_type)}</b><button class="text-[10px] text-emerald-300" data-alert-ack="${agencyEscape(item.id)}">Acknowledge</button></div><p class="mt-1 text-slate-400">${agencyEscape(item.message)}</p><time class="text-[9px] text-slate-500">Last seen ${platformDate(item.last_seen_at)}</time></div>`).join('') : '<p>No open platform alerts.</p>';
+    alertHost.innerHTML = alerts.length ? alerts.map(item => `<div class="rounded-lg border ${item.severity === 'CRITICAL' ? 'border-rose-900' : 'border-amber-900'} bg-slate-950/50 p-2"><div class="flex justify-between gap-2"><b class="text-slate-200">${agencyEscape(item.tenant_name || 'Platform')} Â· ${agencyEscape(item.alert_type)}</b><button class="text-[10px] text-emerald-300" data-alert-ack="${agencyEscape(item.id)}">Acknowledge</button></div><p class="mt-1 text-slate-400">${agencyEscape(item.message)}</p><time class="text-[9px] text-slate-500">Last seen ${platformDate(item.last_seen_at)}</time></div>`).join('') : '<p>No open platform alerts.</p>';
     loadSupportRequests();
   } catch (error) {
     usageHost.innerHTML = `<div class="col-span-full rounded-lg border border-rose-900 p-3 text-xs text-rose-200">Platform operations could not load: ${agencyEscape(error.message)}</div>`;

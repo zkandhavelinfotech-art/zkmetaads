@@ -128,6 +128,22 @@ async function recordAgencyMetaActivity(req, { tenantId, action, entityType, ent
   }
 }
 
+function getMetaOAuthRedirectUri(req) {
+  const configured = String(process.env.META_OAUTH_REDIRECT_URI || '').trim();
+  if (configured) {
+    let parsed;
+    try { parsed = new URL(configured); } catch (error) {
+      throw Object.assign(new Error('META_OAUTH_REDIRECT_URI must be a valid absolute URL.'), { status: 503 });
+    }
+    const isLocalHttp = parsed.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname);
+    if (!['https:', 'http:'].includes(parsed.protocol) || (parsed.protocol !== 'https:' && !isLocalHttp) || !parsed.pathname.endsWith('/auth/facebook/callback') || parsed.search || parsed.hash) {
+      throw Object.assign(new Error('META_OAUTH_REDIRECT_URI must use HTTPS (HTTP is allowed for localhost) and end with /auth/facebook/callback without a query or fragment.'), { status: 503 });
+    }
+    return configured;
+  }
+  return `${getRequestProto(req)}://${req.get('host')}${prefixAppPath(req.appBasePath, '/auth/facebook/callback')}`;
+}
+
 function signMetaOAuthState(payload) {
   const secret = String(process.env.META_APP_SECRET || '');
   if (!secret) throw Object.assign(new Error('Meta OAuth is not configured. Set META_APP_ID and META_APP_SECRET.'), { status: 503 });
@@ -381,9 +397,9 @@ app.post('/api/meta/bind-ad-account', auth.requireAuth, handle(async (req) => {
   app.get('/api/meta/status', auth.requireAuth, handle((req) => metalogin.getPublicStatus(auth.getTenantId(req))));
 app.get('/api/meta/ad-account-auth', auth.requireAuth, handle((req) => metalogin.getAdAccountAuth(auth.getTenantId(req))));
 app.post('/api/meta/connect', auth.requireAuth, handle((req) => metalogin.connectSimulated({ ...(req.body || {}), tenantId: auth.getTenantId(req) })));
-app.post('/api/meta/google-connect', handle((req) => metalogin.connectGoogle({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId })));
-app.post('/api/meta/google-disconnect', handle((req) => metalogin.disconnectGoogle(req.body?.tenantId || req.query.tenant || req.tenantId)));
-app.get('/api/meta/google-verify', handle((req) => metalogin.verifyGoogleConnection(req.query.tenant || req.tenantId)));
+app.post('/api/meta/google-connect', auth.requireAuth, handle((req) => metalogin.connectGoogle({ ...(req.body || {}), tenantId: auth.getTenantId(req) })));
+app.post('/api/meta/google-disconnect', auth.requireAuth, handle((req) => metalogin.disconnectGoogle(auth.getTenantId(req))));
+app.get('/api/meta/google-verify', auth.requireAuth, handle((req) => metalogin.verifyGoogleConnection(auth.getTenantId(req))));
 app.post('/api/meta/update-ad-account', auth.requireAuth, handle((req) => metalogin.updateAdAccount({ ...(req.body || {}), tenantId: auth.getTenantId(req) })));
 app.post('/api/meta/disconnect', auth.requireAuth, handle((req) => metalogin.disconnect(auth.getTenantId(req))));
 app.get('/api/meta/pages', auth.requireAuth, handle((req) => metalogin.listPages(auth.getTenantId(req))));
@@ -400,7 +416,7 @@ app.post('/api/meta/refresh-token', auth.requireAuth, handle((req) => metalogin.
 app.get('/auth/facebook', auth.requireAuth, (req, res) => {
   const appId = process.env.META_APP_ID;
   if (!appId || !process.env.META_APP_SECRET) return res.status(503).send('Meta OAuth is not configured.');
-  const redirectUri = `${getRequestProto(req)}://${req.get('host')}${prefixAppPath(req.appBasePath, '/auth/facebook/callback')}`;
+  const redirectUri = getMetaOAuthRedirectUri(req);
   const scopes = [
     'ads_management',
     'ads_read',
@@ -414,7 +430,7 @@ app.get('/auth/facebook', auth.requireAuth, (req, res) => {
   ].join(',');
   const tenant = auth.getTenantId(req);
   const state = signMetaOAuthState({ tenantId: tenant, issuedAt: Date.now(), nonce: crypto.randomBytes(16).toString('hex') });
-  const url = `https://www.facebook.com/${process.env.META_GRAPH_VERSION || 'v23.0'}/dialog/oauth?client_id=${encodeURIComponent(appId)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scopes)}&response_type=code&state=${encodeURIComponent(state)}`;
+  const url = `https://www.facebook.com/${process.env.META_GRAPH_VERSION || 'v27.0'}/dialog/oauth?client_id=${encodeURIComponent(appId)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scopes)}&response_type=code&state=${encodeURIComponent(state)}`;
   res.redirect(url);
 });
 
@@ -431,8 +447,8 @@ app.get('/auth/facebook/callback', async (req, res) => {
   if (!req.query.code || !process.env.META_APP_ID || !process.env.META_APP_SECRET) return sendOAuthResult(false, tid, 'Meta did not return an authorization code or the app is not configured.');
   try {
     const axios = require('axios');
-    const graphVersion = process.env.META_GRAPH_VERSION || 'v23.0';
-    const redirectUri = `${getRequestProto(req)}://${req.get('host')}${prefixAppPath(req.appBasePath, '/auth/facebook/callback')}`;
+    const graphVersion = process.env.META_GRAPH_VERSION || 'v27.0';
+    const redirectUri = getMetaOAuthRedirectUri(req);
     const tokenRes = await axios.get(`https://graph.facebook.com/${graphVersion}/oauth/access_token`, {
       params: { client_id: process.env.META_APP_ID, client_secret: process.env.META_APP_SECRET, redirect_uri: redirectUri, code: req.query.code }, timeout: 15000
     });
@@ -842,40 +858,37 @@ app.get('/auth/google/callback', async (req, res) => {
     }
   </script></body></html>`);
 });
-app.post('/api/meta/auth-callback', handle((req) => metalogin.refreshLongLivedToken(req.body?.tenantId || req.tenantId)));
-app.post('/api/meta/switch-portfolio', handle((req) => metalogin.switchBusinessPortfolio({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId })));
+app.post('/api/meta/auth-callback', auth.requireAuth, handle((req) => metalogin.refreshLongLivedToken(auth.getTenantId(req))));
+app.post('/api/meta/switch-portfolio', auth.requireAuth, handle((req) => metalogin.switchBusinessPortfolio({ ...(req.body || {}), tenantId: auth.getTenantId(req) })));
 app.get('/api/meta/permissions-check', auth.requireAuth, handle((req) => metalogin.validatePermissions(auth.getTenantId(req))));
-app.post('/api/meta/create-ad-account', handle((req) => metalogin.createAdAccount({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId })));
-app.post('/api/meta/create-page', handle((req) => metalogin.createFacebookPage({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId })));
-app.post('/api/meta/verify-instagram', handle((req) => metalogin.verifyInstagramLink({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId })));
-app.post('/api/meta/unpair-instagram', handle((req) => metalogin.unpairInstagram({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId })));
-app.get('/api/meta/detect-instagram', handle((req) => metalogin.detectInstagram({ tenantId: req.query.tenant || req.tenantId, pageId: req.query.pageId })));
+app.post('/api/meta/create-ad-account', auth.requireAuth, handle((req) => metalogin.createAdAccount({ ...(req.body || {}), tenantId: auth.getTenantId(req) })));
+app.post('/api/meta/create-page', auth.requireAuth, handle((req) => metalogin.createFacebookPage({ ...(req.body || {}), tenantId: auth.getTenantId(req) })));
+app.post('/api/meta/verify-instagram', auth.requireAuth, handle((req) => metalogin.verifyInstagramLink({ ...(req.body || {}), tenantId: auth.getTenantId(req) })));
+app.post('/api/meta/unpair-instagram', auth.requireAuth, handle((req) => metalogin.unpairInstagram({ ...(req.body || {}), tenantId: auth.getTenantId(req) })));
+app.get('/api/meta/detect-instagram', auth.requireAuth, handle((req) => metalogin.detectInstagram({ tenantId: auth.getTenantId(req), pageId: req.query.pageId })));
 
 // Super Admin Multi-Client Meta Assets Discovery & Dynamic Assignment
-app.get('/api/superadmin/meta-client-assets', handle(() => metalogin.listPartnerMetaAssets()));
-app.post('/api/superadmin/assign-client-meta', handle(async (req) => {
-  const { tenantId = 'smeram', adAccountId = '', pageId = '', businessManagerId = '' } = req.body || {};
+app.get('/api/superadmin/meta-client-assets', auth.requireSuperAdmin, handle(() => metalogin.listPartnerMetaAssets()));
+app.post('/api/superadmin/assign-client-meta', auth.requireSuperAdmin, handle(async (req) => {
+  const { tenantId = '', adAccountId = '', pageId = '', businessManagerId = '' } = req.body || {};
+  if (!String(tenantId).trim() || !String(adAccountId).trim()) throw Object.assign(new Error('Choose an organization and Meta ad account before assigning assets.'), { status: 400 });
+  if (!await tenants.getTenant(String(tenantId).trim())) throw Object.assign(new Error('Organization was not found.'), { status: 404 });
+  const assets = await metalogin.discoverLiveMetaAssets(String(tenantId).trim());
+  const cleanAccountId = String(adAccountId).startsWith('act_') ? String(adAccountId) : `act_${adAccountId}`;
+  if (!assets.isLiveApiConnected || !(assets.liveAdAccounts || []).some((asset) => asset.id === cleanAccountId)) throw Object.assign(new Error('The ad account must be discovered from this organization’s authorized Meta connection before it can be assigned.'), { status: 403 });
+  if (pageId && !(assets.livePages || []).some((asset) => String(asset.id) === String(pageId))) throw Object.assign(new Error('The Page must be discovered from this organization’s authorized Meta connection before it can be assigned.'), { status: 403 });
+  if (businessManagerId && !(assets.availableBusinesses || []).some((asset) => String(asset.id) === String(businessManagerId).match(/^\d+/)?.[0])) throw Object.assign(new Error('The Business portfolio must be discovered from this organization’s authorized Meta connection before it can be assigned.'), { status: 403 });
   const bindRes = await metalogin.bindAdAccount({ tenantId, adAccountId, pageId, businessManagerId });
-  // Also update billing adAccountId for this tenant
-  if (adAccountId) {
-    let bStore = await billing.getMetaAdAccountBilling(tenantId);
-    bStore.adAccountId = adAccountId.startsWith('act_') ? adAccountId : `act_${adAccountId}`;
-    if (adAccountId.includes('1188979787029754')) {
-      bStore.adAccountName = 'Smeram Industries';
-      bStore.adCreditBalance = 999.99;
-    }
-  }
   return { success: true, tenantId, adAccountId: bindRes.adAccountId, pageId, message: `Assigned Ad Account ${adAccountId} and Page ${pageId} to ${tenantId.toUpperCase()}` };
 }));
 
-app.post('/api/meta/authorize-superadmin-all', handle(() => metalogin.authorizeSuperAdminForAllClients()));
-app.post('/api/meta/assign-asset', handle((req) => metalogin.assignMetaAssetRole({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId })));
-app.get('/api/meta/asset-assignments', handle((req) => metalogin.listAssetAssignments(req.query.tenant || req.tenantId)));
-app.get('/api/meta/app-review-package', handle((req) => metalogin.getAppReviewPackage(req.query.tenant || req.tenantId)));
+app.post('/api/meta/assign-asset', auth.requireAuth, handle((req) => metalogin.assignMetaAssetRole({ ...(req.body || {}), tenantId: auth.getTenantId(req) })));
+app.get('/api/meta/asset-assignments', auth.requireAuth, handle((req) => metalogin.listAssetAssignments(auth.getTenantId(req))));
+app.get('/api/meta/app-review-package', auth.requireSuperAdmin, handle((req) => metalogin.getAppReviewPackage(req.tenantId)));
 
 // Meta Ads Payment Health & GST Invoicing APIs
-app.get('/api/billing/meta-payment-status', handle((req) => billing.inspectAdAccountPaymentStatus(req.query.tenant || req.tenantId)));
-app.post('/api/billing/meta-gst-invoice', handle((req) => billing.generateGSTInvoice({ ...(req.body || {}), tenantId: req.body?.tenantId || req.query.tenant || req.tenantId })));
+app.get('/api/billing/meta-payment-status', auth.requireAuth, handle((req) => billing.inspectAdAccountPaymentStatus(auth.getTenantId(req))));
+app.post('/api/billing/meta-gst-invoice', auth.requireAuth, handle((req) => billing.generateGSTInvoice({ ...(req.body || {}), tenantId: auth.getTenantId(req) })));
 
 // Pillar 1: Meta Leadgen Webhook Listener (/webhook/facebook & /api/meta/webhook/leadgen)
 // 1. Meta Webhook Verification Handshake (hub.mode, hub.verify_token, hub.challenge)
@@ -939,12 +952,16 @@ app.post('/api/smeram/opt-in', (req, res) => smeramTracking.handleWebsiteOptIn(r
 app.post('/api/smeram/conversion', (req, res) => smeramTracking.handlePurchaseConversion(req, res));
 
 // 4. Smeram 5 Products & Campaigns Management
-app.get('/api/smeram/campaigns', handle(async () => {
+const requireSmeramWorkspace = (req, res, next) => auth.requireAuth(req, res, () => {
+  if (auth.getTenantId(req) !== 'smeram') return res.status(403).json({ error: 'This campaign workspace is not available for the signed-in client.' });
+  next();
+});
+app.get('/api/smeram/campaigns', requireSmeramWorkspace, handle(async () => {
   const result = await smeramCampaigns.listCampaigns();
   return result;
 }));
 
-app.get('/api/smeram/campaigns/:id', handle(async (req) => {
+app.get('/api/smeram/campaigns/:id', requireSmeramWorkspace, handle(async (req) => {
   const campaign = await smeramCampaigns.getCampaign(req.params.id);
   if (!campaign) return { success: false, error: 'Campaign not found' };
   return { success: true, campaign };
@@ -952,71 +969,71 @@ app.get('/api/smeram/campaigns/:id', handle(async (req) => {
 
 
 
-app.post('/api/smeram/campaigns/draft', handle(async (req) => {
+app.post('/api/smeram/campaigns/draft', requireSmeramWorkspace, handle(async (req) => {
   const result = await smeramCampaigns.createOrUpdateCampaign({ ...(req.body || {}), campaignStatus: req.body?.campaignStatus || 'Draft' });
   return result;
 }));
 
-app.put('/api/smeram/campaigns/:id', handle(async (req) => {
+app.put('/api/smeram/campaigns/:id', requireSmeramWorkspace, handle(async (req) => {
   const result = await smeramCampaigns.createOrUpdateCampaign({ ...(req.body || {}), id: req.params.id });
   return result;
 }));
 
-app.delete('/api/smeram/campaigns/:id', handle(async (req) => {
+app.delete('/api/smeram/campaigns/:id', requireSmeramWorkspace, handle(async (req) => {
   const result = await smeramCampaigns.deleteCampaign(req.params.id);
   return result;
 }));
 
-app.post('/api/smeram/campaigns/:id/run', handle(async (req) => {
+app.post('/api/smeram/campaigns/:id/run', requireSmeramWorkspace, handle(async (req) => {
   const result = await smeramCampaigns.runCampaign(req.params.id, req.body || {});
   return result;
 }));
 
-app.post('/api/smeram/campaigns/:id/pause', handle(async (req) => {
+app.post('/api/smeram/campaigns/:id/pause', requireSmeramWorkspace, handle(async (req) => {
   const result = await smeramCampaigns.pauseCampaign(req.params.id, req.body || {});
   return result;
 }));
 
-app.post('/api/smeram/dataset/create', handle(async (req) => {
+app.post('/api/smeram/dataset/create', requireSmeramWorkspace, handle(async (req) => {
   const result = await smeramCampaigns.ensureSmeramDataset(req.body || {});
   return result;
 }));
 
-app.get('/api/smeram/brand-defaults', handle(async () => {
+app.get('/api/smeram/brand-defaults', requireSmeramWorkspace, handle(async () => {
   const defaults = await smeramCampaigns.getBrandDefaults();
   return { success: true, brandDefaults: defaults };
 }));
 
-app.post('/api/smeram/brand-defaults', handle(async (req) => {
+app.post('/api/smeram/brand-defaults', requireSmeramWorkspace, handle(async (req) => {
   const updated = await smeramCampaigns.setBrandDefaults(req.body || {});
   return { success: true, brandDefaults: updated };
 }));
 
-app.post('/api/smeram/campaigns/:id/sync', handle(async (req) => {
+app.post('/api/smeram/campaigns/:id/sync', requireSmeramWorkspace, handle(async (req) => {
   const result = await smeramCampaigns.syncWithMeta(req.params.id, { ...(req.body || {}), tenantId: 'smeram' });
   return result;
 }));
 
-app.post('/api/smeram/campaigns/sync', handle(async (req) => {
+app.post('/api/smeram/campaigns/sync', requireSmeramWorkspace, handle(async (req) => {
   const campId = req.body?.campaignId || req.query?.campaignId || 'all';
   const result = await smeramCampaigns.syncWithMeta(campId, req.body || {});
   return result;
 }));
 
 // Sync Smeram Campaign with WhatsApp API (ZKWAConnect Developer API)
-app.post('/api/smeram/campaigns/:id/sync-whatsapp', handle(async (req) => {
+app.post('/api/smeram/campaigns/:id/sync-whatsapp', requireSmeramWorkspace, handle(async (req) => {
   return await smeramCampaigns.syncWithWhatsApp(req.params.id, req.body || {});
 }));
 
-app.post('/api/smeram/campaigns/sync-whatsapp', handle(async (req) => {
+app.post('/api/smeram/campaigns/sync-whatsapp', requireSmeramWorkspace, handle(async (req) => {
   return await smeramCampaigns.syncWithWhatsApp(req.body?.campaignId || 'all', req.body || {});
 }));
 
-app.get('/api/smeram/whatsapp-status', handle(async (req) => {
+app.get('/api/smeram/whatsapp-status', requireSmeramWorkspace, handle(async (req) => {
   return await smeramCampaigns.getWhatsAppSyncStatus(req.query || {});
 }));
 
-app.post('/api/smeram/campaigns', handle(async (req) => {
+app.post('/api/smeram/campaigns', requireSmeramWorkspace, handle(async (req) => {
   const newCamp = await smeramCampaigns.createCampaign(req.body || {});
   return { success: true, campaign: newCamp };
 }));
@@ -1364,8 +1381,8 @@ app.post('/api/zoom/create-meeting', handle((req) => zoom.createMeeting(req.body
 app.post('/api/zoom/personalized-link', handle((req) => zoom.generatePersonalizedJoinLink(req.body || {})));
 
 // 3. Meta Ad Sets & Page Auto-Detection API
-app.get('/api/meta/adsets', handle((req) => meta.fetchAdAccountAdSets(req.query || {})));
-app.get('/api/meta/pages-list', handle((req) => meta.fetchPages(req.query || {})));
+app.get('/api/meta/adsets', auth.requireAuth, handle((req) => meta.fetchAdAccountAdSets({ ...(req.query || {}), tenantId: auth.getTenantId(req) })));
+app.get('/api/meta/pages-list', auth.requireAuth, handle((req) => meta.fetchPages({ tenantId: auth.getTenantId(req) })));
 app.post('/api/meta/auto-configure-adsets', handle(() => meta.autoDetectAndMapAdSets()));
 
 // 4. ZKWAConnect Live WhatsApp Test & Verification API
@@ -1771,7 +1788,7 @@ app.get('/api/meta-ads/readiness', auth.requireAuth, handle(async (req) => {
     pixelAvailable: Boolean((assets.livePixels || []).some((pixel) => pixel.accountId === liveAccount?.id)),
     liveMeta: Boolean(permissions.liveVerified && assets.isLiveApiConnected && !assets.isDemoData),
     nextAction: checks.find((item) => !item.ready)?.id || 'create_campaign',
-    appSetup: { appIdConfigured: Boolean(process.env.META_APP_ID), appSecretConfigured: Boolean(process.env.META_APP_SECRET), callbackPath: '/auth/facebook/callback' },
+    appSetup: { appIdConfigured: Boolean(process.env.META_APP_ID), appSecretConfigured: Boolean(process.env.META_APP_SECRET), callbackPath: '/auth/facebook/callback', callbackUri: process.env.META_OAUTH_REDIRECT_URI || null },
   };
 }));
 app.get('/api/meta-ads/campaigns/live', auth.requireAuth, handle(async (req) => {
@@ -1965,7 +1982,7 @@ app.post('/api/targeting/estimate-reach', handle((req) => targetingEngine.estima
 app.get('/api/targeting/custom-audiences', handle((req) => targetingEngine.listCustomAudiences(req.query.tenantId || req.tenantId || 'smeram')));
 app.post('/api/targeting/custom-audiences', handle((req) => targetingEngine.createCustomAudience(req.body || {})));
 app.get('/api/targeting/lookalikes', handle((req) => targetingEngine.listLookalikes(req.query.tenantId || req.tenantId || 'smeram')));
-app.post('/api/targeting/lookalikes', handle((req) => targetingEngine.createLookalikeAudience(req.body || {})));
+app.post('/api/targeting/lookalikes', auth.requireAuth, handle((req) => targetingEngine.createLookalikeAudience({ ...(req.body || {}), tenantId: auth.getTenantId(req) })));
 app.post('/api/bidding/configure-strategy', handle((req) => targetingEngine.configureBidStrategy(req.body || {})));
 app.get('/api/bidding/strategies', handle(() => Object.values(targetingEngine.BID_STRATEGIES)));
 
@@ -3059,22 +3076,22 @@ admin.post('/ads/rebalance-budgets', handle((req) => ads.rebalanceBudgets({ ...r
 admin.get('/ads/rebalance-status', handle((req) => ads.getLastRebalance(req.query.tenant || req.tenantId || 'rta')));
 
 // Meta Ad Account Ad Credit, Spend Limits & Payment Methods (Google Pay / Debit Card)
-admin.get('/ads/account-billing', handle((req) => billing.getMetaAdAccountBilling(req.query.tenant || req.tenantId || (req.headers['x-tenant-id'] || 'smeram'))));
-admin.post('/ads/add-credit', handle((req) => billing.addMetaAdCredit({ ...req.body, tenantId: req.query.tenant || req.body?.tenantId || req.body?.tenant || req.tenantId || (req.headers['x-tenant-id'] || 'smeram') })));
-admin.post('/ads/update-spending-limit', handle((req) => billing.updateMetaSpendingLimit({ ...req.body, tenantId: req.query.tenant || req.body?.tenantId || req.body?.tenant || req.tenantId || (req.headers['x-tenant-id'] || 'smeram') })));
-admin.post('/ads/reset-credit', handle((req) => billing.resetMetaAdCredit({ tenantId: req.query.tenant || req.body?.tenantId || req.body?.tenant || req.tenantId || (req.headers['x-tenant-id'] || 'smeram') })));
-admin.get('/ads/payment-methods', handle((req) => billing.listPaymentMethods(req.query.tenant || req.tenantId || (req.headers['x-tenant-id'] || 'smeram'))));
-admin.post('/ads/payment-methods/add', handle((req) => billing.addPaymentMethod({ ...req.body, tenantId: req.query.tenant || req.body?.tenantId || req.tenantId || (req.headers['x-tenant-id'] || 'smeram') })));
-admin.post('/ads/payment-methods/delete', handle((req) => billing.deletePaymentMethod({ ...req.body, tenantId: req.query.tenant || req.body?.tenantId || req.tenantId || (req.headers['x-tenant-id'] || 'smeram') })));
-admin.get('/ads/billing/sync-meta', handle((req) => billing.syncMetaGraphBilling(req.query.tenant || req.tenantId || (req.headers['x-tenant-id'] || 'smeram'))));
-admin.get('/ads/billing/hub-url', handle((req) => billing.getMetaBillingHubUrl(req.query.tenant || req.tenantId || (req.headers['x-tenant-id'] || 'smeram'))));
+admin.get('/ads/account-billing', handle((req) => billing.getMetaAdAccountBilling(req.tenantId)));
+admin.post('/ads/add-credit', handle((req) => billing.addMetaAdCredit({ ...req.body, tenantId: req.tenantId })));
+admin.post('/ads/update-spending-limit', handle((req) => billing.updateMetaSpendingLimit({ ...req.body, tenantId: req.tenantId })));
+admin.post('/ads/reset-credit', handle((req) => billing.resetMetaAdCredit({ tenantId: req.tenantId })));
+admin.get('/ads/payment-methods', handle((req) => billing.listPaymentMethods(req.tenantId)));
+admin.post('/ads/payment-methods/add', handle((req) => billing.addPaymentMethod({ ...req.body, tenantId: req.tenantId })));
+admin.post('/ads/payment-methods/delete', handle((req) => billing.deletePaymentMethod({ ...req.body, tenantId: req.tenantId })));
+admin.get('/ads/billing/sync-meta', handle((req) => billing.syncMetaGraphBilling(req.tenantId)));
+admin.get('/ads/billing/hub-url', handle((req) => billing.getMetaBillingHubUrl(req.tenantId)));
 
 // Public / direct API aliases for Meta Billing
-app.get('/api/meta/billing/sync-meta', handle((req) => billing.syncMetaGraphBilling(req.query.tenant || req.tenantId || 'smeram')));
-app.get('/api/meta/billing/hub-url', handle((req) => billing.getMetaBillingHubUrl(req.query.tenant || req.tenantId || 'smeram')));
-app.get('/api/meta/billing/payment-methods', handle((req) => billing.listPaymentMethods(req.query.tenant || req.tenantId || 'smeram')));
-app.post('/api/meta/billing/payment-methods/add', handle((req) => billing.addPaymentMethod({ ...req.body, tenantId: req.body?.tenantId || req.query.tenant || req.tenantId || 'smeram' })));
-app.post('/api/meta/billing/payment-methods/delete', handle((req) => billing.deletePaymentMethod({ ...req.body, tenantId: req.body?.tenantId || req.query.tenant || req.tenantId || 'smeram' })));
+app.get('/api/meta/billing/sync-meta', auth.requireAuth, handle((req) => billing.syncMetaGraphBilling(auth.getTenantId(req))));
+app.get('/api/meta/billing/hub-url', auth.requireAuth, handle((req) => billing.getMetaBillingHubUrl(auth.getTenantId(req))));
+app.get('/api/meta/billing/payment-methods', auth.requireAuth, handle((req) => billing.listPaymentMethods(auth.getTenantId(req))));
+app.post('/api/meta/billing/payment-methods/add', auth.requireAuth, handle((req) => billing.addPaymentMethod({ ...req.body, tenantId: auth.getTenantId(req) })));
+app.post('/api/meta/billing/payment-methods/delete', auth.requireAuth, handle((req) => billing.deletePaymentMethod({ ...req.body, tenantId: auth.getTenantId(req) })));
 
 // Priority 5: Reels & Stories Creative Optimizer (Roadmap v0.7.0)
 admin.get('/creatives/catalog', handle((req) => creatives.getCatalog(req.query.tenant || req.tenantId || 'rta')));
@@ -4460,8 +4477,8 @@ admin.post('/gateways/sync-custom-audience', handle(async (req) => {
     tenantId,
   });
 }));
-admin.post('/gateways/generate-lookalike', handle((req) => meta.generateLookalikeBatch(req.body || {})));
-admin.post('/gateways/create-lookalike', handle((req) => meta.createLookalike(req.body || {})));
+admin.post('/gateways/generate-lookalike', handle((req) => meta.generateLookalikeBatch({ ...(req.body || {}), tenantId: req.tenantId })));
+admin.post('/gateways/create-lookalike', handle((req) => meta.createLookalike({ ...(req.body || {}), tenantId: req.tenantId })));
 admin.get('/gateways/meta/wabas', handle((req) => meta.fetchConnectedWabas(req.query || {})));
 admin.get('/gateways/meta/verification', handle((req) => gateways.checkMetaVerification(req.query || {})));
 admin.post('/gateways/meta/check-domain', handle((req) => gateways.checkDomainDns(req.body || {})));
@@ -4490,7 +4507,7 @@ admin.post('/billing/checkout-session', handle((req) => billing.createBillingChe
 admin.get('/zoom/status', handle(() => zoom.getZoomStatus()));
 admin.post('/zoom/test-oauth', handle(() => zoom.testZoomOAuth()));
 admin.post('/zoom/create-meeting', handle((req) => zoom.createMeeting({ ...req.body, tenantId: req.tenantId || 'rta' })));
-admin.get('/meta/adsets', handle((req) => meta.fetchAdAccountAdSets(req.query || {})));
+admin.get('/meta/adsets', handle((req) => meta.fetchAdAccountAdSets({ ...(req.query || {}), tenantId: req.tenantId })));
 admin.post('/meta/auto-configure-adsets', handle(() => meta.autoDetectAndMapAdSets()));
 admin.get('/gateways/number-conflict-diagnostics', handle(() => gateways.getPartnerConflictDiagnostics()));
 admin.post('/gateways/decommission-service-partner', handle((req) => gateways.decommissionServicePartner(req.body || {})));
@@ -4941,8 +4958,8 @@ superadmin.post('/gateways/sync-custom-audience', handle(async (req) => {
     tenantId,
   });
 }));
-superadmin.post('/gateways/generate-lookalike', handle((req) => meta.generateLookalikeBatch(req.body || {})));
-superadmin.post('/gateways/create-lookalike', handle((req) => meta.createLookalike(req.body || {})));
+superadmin.post('/gateways/generate-lookalike', handle((req) => meta.generateLookalikeBatch({ ...(req.body || {}), tenantId: req.body?.tenantId || req.tenantId })));
+superadmin.post('/gateways/create-lookalike', handle((req) => meta.createLookalike({ ...(req.body || {}), tenantId: req.body?.tenantId || req.tenantId })));
 superadmin.get('/gateways/meta/wabas', handle((req) => meta.fetchConnectedWabas(req.query || {})));
 superadmin.get('/gateways/meta/verification', handle((req) => gateways.checkMetaVerification(req.query || {})));
 superadmin.post('/gateways/meta/check-domain', handle((req) => gateways.checkDomainDns(req.body || {})));
@@ -4981,7 +4998,7 @@ superadmin.post('/tenants/:id/subscription/renew', handle(async (req) => {
 superadmin.get('/zoom/status', handle(() => zoom.getZoomStatus()));
 superadmin.post('/zoom/test-oauth', handle(() => zoom.testZoomOAuth()));
 superadmin.post('/zoom/create-meeting', handle((req) => zoom.createMeeting(req.body || {})));
-superadmin.get('/meta/adsets', handle((req) => meta.fetchAdAccountAdSets(req.query || {})));
+superadmin.get('/meta/adsets', handle((req) => meta.fetchAdAccountAdSets({ ...(req.query || {}), tenantId: req.query?.tenantId || req.tenantId })));
 superadmin.post('/meta/auto-configure-adsets', handle(() => meta.autoDetectAndMapAdSets()));
 admin.get('/gateways/number-conflict-diagnostics', handle(() => gateways.getPartnerConflictDiagnostics()));
 admin.post('/gateways/decommission-service-partner', handle((req) => gateways.decommissionServicePartner(req.body || {})));
