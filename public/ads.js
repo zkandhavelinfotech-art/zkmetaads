@@ -727,7 +727,7 @@ window.syncTenantPopoverBilling = function(tid) {
   if (popBal) popBal.textContent = money(data.adCreditBalance);
   if (popLim) popLim.textContent = money(data.spendingLimit);
   if (popPm) popPm.textContent = 'Manage in Meta Ads Manager';
-  if (popAcc) popAcc.textContent = data.adAccountId || 'No live ad account selected';
+  if (popAcc) popAcc.textContent = data.adAccountId || 'Connect an ad account to publish';
   if (popPix) popPix.textContent = 'View in connected assets';
 
   // Sync Header Telemetry
@@ -736,7 +736,7 @@ window.syncTenantPopoverBilling = function(tid) {
   const headAcc = document.getElementById('header-meta-account-pill');
   if (headBal) headBal.textContent = money(data.adCreditBalance);
   if (headLim) headLim.textContent = money(data.spendingLimit);
-  if (headAcc) headAcc.textContent = data.adAccountName ? `${data.adAccountId} · ${data.adAccountName}` : (data.adAccountId || 'No live ad account selected');
+  if (headAcc) headAcc.textContent = data.adAccountName ? `${data.adAccountId} · ${data.adAccountName}` : (data.adAccountId || 'Connect an ad account to publish');
 
   // Sync Meta Account Profile panel balance
   const panelAdBal = document.getElementById('panel-ad-balance-text');
@@ -1128,6 +1128,13 @@ const adsMarkDirty = () => {
   if (el && el.classList && typeof el.classList.toggle === 'function') {
     el.classList.toggle('hidden', !adsDirty());
   }
+};
+const adsCaptureCleanBaseline = () => {
+  if (!ADS.data || !ADS.plans) return;
+  // adsRender applies display defaults to the editable plan; treat those defaults as the loaded baseline.
+  // This keeps a fresh page from appearing edited before the customer changes anything.
+  ADS.data.plans = adsClone(ADS.plans);
+  adsMarkDirty();
 };
 
 const adsSection = (n, title, body, hint = '') => `
@@ -5670,6 +5677,7 @@ async function loadAds() {
   }
   adsBind();
   adsRender();
+  adsCaptureCleanBaseline();
   await adsLoadBudgetBalancer();
 }
 
@@ -5743,6 +5751,7 @@ if (btnRebalanceBudgets) {
       ADS.data = adsData;
       ADS.plans = adsClone(ADS.data.plans);
       adsRender();
+      adsCaptureCleanBaseline();
     } catch (err) {
       toast(`Rebalance failed: ${err.message}`, false);
     } finally {

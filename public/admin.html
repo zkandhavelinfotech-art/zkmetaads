@@ -517,9 +517,9 @@
   <div class="flex-1 flex flex-col lg:pl-64 min-w-0 min-h-screen">
     <!-- Sticky Enterprise Topbar -->
     <header id="app-topbar"
-      class="sticky top-0 z-30 bg-[#05080b]/90 backdrop-blur border-b border-[#141d24] px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 shadow-md">
+      class="sticky top-0 z-30 bg-[#05080b]/95 backdrop-blur border-b border-[#141d24] px-4 sm:px-6 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 shadow-md">
       <!-- Left: Mobile Toggle + Breadcrumb -->
-      <div class="flex items-center gap-3 min-w-0">
+      <div class="flex min-w-0 flex-1 items-center gap-3 lg:w-[230px] lg:flex-none">
         <button id="btn-sidebar-toggle"
           class="lg:hidden text-slate-300 hover:text-white p-1.5 rounded-lg hover:bg-slate-800/60 transition"
           title="Toggle Navigation Sidebar">
@@ -534,13 +534,13 @@
       </div>
 
       <!-- Center: Tenant Workspace Switcher & Solution Type Badge -->
-      <div class="flex items-center gap-2">
-        <div id="workspace-switcher-wrap" class="flex items-center gap-1.5 bg-[#090e13] border border-[#182530] rounded-xl px-2.5 py-1">
+      <div class="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1.5">
+        <div id="workspace-switcher-wrap" class="flex min-w-0 max-w-full items-center gap-1.5 bg-[#090e13] border border-[#182530] rounded-xl px-2.5 py-1">
           <i class="fa-solid fa-building-circle-check text-slate-400 text-xs"></i>
           <label for="tenant-switcher"
             class="text-[10px] uppercase text-slate-400 font-semibold tracking-wider hidden xl:inline">Workspace:</label>
           <select id="tenant-switcher" onchange="switchWorkspaceTenant(this.value)"
-            class="bg-transparent text-white text-xs font-semibold focus:outline-none cursor-pointer pr-1">
+            class="max-w-[min(48vw,260px)] truncate bg-transparent text-white text-xs font-semibold focus:outline-none cursor-pointer pr-1">
             <option value="rta">RTA Academy (Meta + WhatsApp)</option>
             <option value="smeram">Smeram Naturals (Meta Ads Only)</option>
             <option value="muruga-homecare">Muruga Homecare Service</option>
@@ -549,25 +549,25 @@
           </select>
         </div>
         <button id="btn-workspace-hub" type="button" onclick="openWorkspaceHubModal()"
-          class="inline-flex items-center gap-1.5 bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-700/70 text-indigo-200 hover:text-white px-2.5 py-1 rounded-xl text-[11px] font-semibold transition"
+          class="hidden xl:inline-flex items-center gap-1.5 bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-700/70 text-indigo-200 hover:text-white px-2.5 py-1 rounded-xl text-[11px] font-semibold transition"
           title="Browse and test any client workspace on their behalf">
           <i class="fa-solid fa-layer-group text-indigo-400 text-[11px]"></i>
           <span class="hidden sm:inline">All Clients</span>
         </button>
-        <a href="/client/ads" class="inline-flex items-center gap-1.5 rounded-xl border border-sky-800 bg-sky-950/60 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-900" title="Open client Meta Ads and subscription portal"><i class="fa-solid fa-chart-line"></i><span class="hidden sm:inline">Client Portal</span></a>
+        <a href="/client/ads" class="hidden 2xl:inline-flex items-center gap-1.5 rounded-xl border border-sky-800 bg-sky-950/60 px-2.5 py-1 text-[11px] font-semibold text-sky-200 hover:bg-sky-900" title="Open client Meta Ads and subscription portal"><i class="fa-solid fa-chart-line"></i><span>Client Portal</span></a>
         <div id="locked-customer-pill"
-          class="hidden items-center gap-1.5 bg-[#090e13] border border-emerald-800/70 rounded-xl px-3 py-1 text-xs font-semibold text-emerald-300">
+          class="hidden max-w-[220px] items-center gap-1.5 bg-[#090e13] border border-emerald-800/70 rounded-xl px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
           <i class="fa-solid fa-lock text-emerald-400 text-[10px]"></i>
-          <span id="locked-customer-name">Customer Account</span>
+          <span id="locked-customer-name" class="truncate">Customer Account</span>
         </div>
         <span id="tenant-type-badge"
-          class="hidden md:inline-flex items-center gap-1 bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded-full text-[10px] font-bold font-mono">
+          class="hidden 2xl:inline-flex items-center gap-1 bg-emerald-950 text-emerald-300 border border-emerald-800 px-2 py-0.5 rounded-full text-[10px] font-bold font-mono">
           <i class="fa-brands fa-whatsapp text-emerald-400"></i> Omnichannel
         </span>
       </div>
 
       <!-- Right: Global Actions, Health, Links & Token -->
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex w-full shrink-0 flex-wrap items-center justify-end gap-1.5 xl:w-auto xl:basis-full 2xl:basis-auto">
         <!-- Live Health Badge -->
         <div id="health"
           class="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-slate-400 bg-[#090e12] px-2.5 py-1 rounded-full border border-[#162129] font-mono">
@@ -587,7 +587,7 @@
           class="text-xs bg-[#0b1217] hover:bg-[#131d24] border border-[#162129] text-sky-300 hover:text-sky-200 px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-medium transition shadow-sm"
           title="View Public Student / Storefront Portal">
           <i id="top-portal-icon" class="fa-solid fa-graduation-cap text-sky-400 text-xs"></i>
-          <span id="top-portal-text" class="hidden md:inline">Student Portal</span>
+          <span id="top-portal-text" class="hidden 2xl:inline">Student Portal</span>
         </a>
 
         <!-- Super Admin Link -->
@@ -595,7 +595,7 @@
           class="text-xs bg-[#0b1217] hover:bg-[#131d24] border border-[#162129] text-amber-300 hover:text-amber-200 px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-medium transition shadow-sm"
           title="Go to SaaS Super Admin Portal">
           <i class="fa-solid fa-crown text-amber-400 text-xs"></i>
-          <span class="hidden md:inline">Super Admin</span>
+          <span class="hidden 2xl:inline">Super Admin</span>
         </a>
 
         <!-- Roadmap Link -->
@@ -603,7 +603,7 @@
           class="text-xs bg-blue-950/80 hover:bg-blue-900 border border-blue-800/80 text-sky-300 hover:text-white px-3 py-1.5 rounded-lg flex items-center gap-1.5 font-semibold transition shadow-sm"
           title="Open Full Interactive Gap Analysis & Roadmap Matrix">
           <i class="fa-solid fa-list-check text-sky-400 text-xs"></i>
-          <span class="hidden xl:inline">Gap Analysis &amp; Roadmap</span>
+          <span class="hidden 2xl:inline">Gap Analysis &amp; Roadmap</span>
         </a>
 
         <!-- Admin Token Popover -->
@@ -1286,7 +1286,7 @@
       <section data-panel="meta-login" class="space-y-5 hidden">
         <!-- Executive Meta Account Profile Header -->
         <div class="bg-gradient-to-r from-blue-950/60 via-[#0c1622] to-slate-900 border border-blue-800/60 rounded-2xl p-5 shadow-2xl flex flex-wrap items-center justify-between gap-4">
-          <div class="flex items-center gap-3.5">
+          <div class="flex flex-wrap items-center gap-3.5">
             <div class="w-12 h-12 rounded-2xl bg-[#1877F2] text-white flex items-center justify-center text-2xl shadow-lg shadow-blue-900/50 shrink-0">
               <i class="fa-brands fa-facebook"></i>
             </div>
@@ -1793,20 +1793,21 @@
       <section data-panel="ads" class="space-y-4 hidden">
         <!-- Compact workspace heading: one clear primary action, with less-used controls tucked away. -->
         <header class="rounded-2xl border border-slate-800 bg-slate-900/80 px-4 py-4 sm:px-5">
-          <div class="flex items-center gap-3.5">
-            <div class="hidden sm:flex w-10 h-10 rounded-xl bg-blue-600 text-white items-center justify-center text-xl shrink-0"><i class="fa-brands fa-meta"></i></div>
-            <div class="min-w-0 flex-1">
-              <div class="font-bold text-white text-lg tracking-tight flex items-center gap-2 flex-wrap">
-                <span id="ads-workspace-title">RTA Meta Ads Manager</span><span class="text-[10px] bg-slate-800 text-slate-300 border border-slate-700 px-2 py-1 rounded-full font-semibold">Meta only</span>
-                <span id="tenant-mode-indicator" class="text-[10px] bg-slate-800 text-slate-300 border border-slate-700 px-2 py-1 rounded-full hidden sm:inline-block">D2C Meta Traffic</span>
+          <div class="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3.5 gap-y-3 lg:grid-cols-[auto_minmax(0,1fr)_auto]">
+            <div class="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-xl text-white lg:flex"><i class="fa-brands fa-meta"></i></div>
+            <div class="col-span-2 min-w-0 lg:col-span-1">
+              <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <h1 id="ads-workspace-title" class="min-w-0 break-words text-lg font-bold tracking-tight text-white">RTA Meta Ads Manager</h1>
+                <span class="shrink-0 rounded-full border border-slate-700 bg-slate-800 px-2 py-1 text-[10px] font-semibold text-slate-300">Meta only</span>
+                <span id="tenant-mode-indicator" class="hidden shrink-0 rounded-full border border-slate-700 bg-slate-800 px-2 py-1 text-[10px] text-slate-300 sm:inline-block">D2C Meta Traffic</span>
               </div>
-              <p class="mt-1 text-xs text-slate-400">Campaigns, delivery, and results for your connected Meta account.</p>
-              <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400"><span id="header-meta-account-pill" class="text-sky-300">No live ad account selected</span><span id="ads-dirty" class="hidden text-amber-300 font-semibold">Unsaved changes</span></div>
+              <p class="mt-1 text-sm text-slate-400">Campaigns, delivery, and results for your connected Meta account.</p>
+              <div class="mt-2 flex min-w-0 flex-wrap items-center gap-2 text-xs text-slate-400"><span id="header-meta-account-pill" class="inline-flex max-w-full truncate items-center rounded-full border border-sky-900/70 bg-sky-950/40 px-2.5 py-1 text-sky-200">Connect an ad account to publish</span><span id="ads-dirty" class="hidden rounded-full border border-amber-800/70 bg-amber-950/40 px-2.5 py-1 font-semibold text-amber-200">Unsaved changes</span></div>
             </div>
-            <div class="flex shrink-0 items-center gap-2">
-              <button type="button" onclick="if(typeof showTab==='function') showTab('meta-login')" class="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs font-semibold text-slate-200 hover:bg-slate-800"><i class="fa-solid fa-link mr-1 text-sky-300"></i><span class="hidden sm:inline">Ad accounts</span><span class="sm:hidden">Accounts</span></button>
-              <button type="button" id="ads-save-campaign" class="rounded-lg bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 sm:px-4"><i class="fa-solid fa-plus mr-1"></i><span>Campaign wizard</span></button>
-              <details class="relative">
+            <div class="col-start-2 flex min-w-0 flex-wrap items-center gap-2 lg:col-start-3 lg:row-start-1 lg:flex-nowrap">
+              <button type="button" onclick="if(typeof showTab==='function') showTab('meta-login')" class="whitespace-nowrap rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs font-semibold text-slate-200 hover:bg-slate-800"><i class="fa-solid fa-link mr-1 text-sky-300"></i>Ad accounts</button>
+              <button type="button" id="ads-save-campaign" class="whitespace-nowrap rounded-lg bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-emerald-500 lg:px-4"><i class="fa-solid fa-plus mr-1"></i><span>Campaign wizard</span></button>
+              <details class="relative shrink-0">
                 <summary class="list-none cursor-pointer rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs font-semibold text-slate-300 hover:bg-slate-800" aria-label="More campaign tools"><i class="fa-solid fa-ellipsis"></i><span class="sr-only">More campaign tools</span></summary>
                 <div class="absolute right-0 z-40 mt-2 grid min-w-52 gap-1 rounded-xl border border-slate-700 bg-slate-950 p-2 shadow-2xl">
                   <button type="button" onclick="openMetaOfficialBillingHub()" class="rounded-lg px-3 py-2 text-left text-xs text-slate-200 hover:bg-slate-800">Ad credit: <strong id="header-ad-credit-bal">&mdash;</strong></button>

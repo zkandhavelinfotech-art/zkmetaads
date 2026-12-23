@@ -589,7 +589,7 @@ window.refreshMetaAdsWorkspace = async function(options = {}) {
     }
     window.metaAdsReadiness = readiness;
     const accountPill = document.getElementById('header-meta-account-pill');
-    if (accountPill) accountPill.textContent = readiness.selectedAdAccountId ? `${readiness.selectedAdAccountId} Â· Live authorized account` : 'No live ad account selected';
+    if (accountPill) accountPill.textContent = readiness.selectedAdAccountId ? `${readiness.selectedAdAccountId} Â· Live authorized account` : 'Connect an ad account to publish';
     await window.loadCampaignApprovals();
     await window.refreshGoogleAdsWorkspace();
   } catch (error) {
@@ -1735,7 +1735,7 @@ const TENANT_PROFILES = {
     name: 'Smeram Naturals',
     subtitle: 'Meta Ads Direct (FB+IG)',
     type: 'META_ADS_ONLY',
-    typeLabel: 'Meta Ads Direct (FB+IG)',
+    typeLabel: 'Meta Ads',
     typeClass: 'bg-sky-950 text-sky-300 border-sky-800',
     typeIcon: 'fa-brands fa-meta text-sky-400',
     logo: '/img/smeram/smeram-logo.jpg',
@@ -1798,7 +1798,7 @@ async function loadWorkspacesCatalog() {
           igHandle: t.instagram_handle || `@${code.replace(/[^a-z0-9]/g, '_')}`,
           subtitle: t.brand_tagline || t.plan || 'Isolated Client Workspace',
           type: t.client_type || 'META_ADS_WHATSAPP',
-          typeLabel: isMetaOnly ? 'Meta Ads Direct (FB+IG)' : 'Client Workspace (Meta + WA)',
+          typeLabel: isMetaOnly ? 'Meta Ads' : 'Client Workspace (Meta + WA)',
           typeClass: isMetaOnly ? 'bg-sky-950 text-sky-300 border-sky-800' : 'bg-indigo-950 text-indigo-300 border-indigo-800',
           typeIcon: isMetaOnly ? 'fa-brands fa-meta text-sky-400' : 'fa-solid fa-building text-indigo-400',
           logo: t.brand_logo_url || '/img/favicon.png',
@@ -1925,7 +1925,7 @@ function applyTenantProfileToUI(tenantId) {
 
   const badgeEl = $('#tenant-type-badge');
   if (badgeEl) {
-    badgeEl.className = `hidden md:inline-flex items-center gap-1 ${profile.typeClass} border px-2 py-0.5 rounded-full text-[10px] font-bold font-mono`;
+    badgeEl.className = `hidden 2xl:inline-flex items-center gap-1 ${profile.typeClass} border px-2 py-0.5 rounded-full text-[10px] font-bold font-mono`;
     badgeEl.innerHTML = `<i class="${profile.typeIcon}"></i> ${profile.typeLabel}`;
   }
 

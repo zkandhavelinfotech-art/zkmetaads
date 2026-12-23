@@ -17,8 +17,12 @@ You can deploy this Node.js app under a subfolder like **`https://zkads.in/zkemt
    APP_ENV=production
    NODE_ENV=production
    PORT=3000
-   DB_CLIENT=mysql
-   MYSQL_URL=mysql://DB_USER:DB_PASS@127.0.0.1:3306/DB_NAME
+    DB_CLIENT=mysql
+    MYSQL_HOST=localhost
+    MYSQL_PORT=3306
+    MYSQL_USER=CPANEL_PREFIX_DBUSER
+    MYSQL_PASSWORD=your_database_password
+    MYSQL_DATABASE=CPANEL_PREFIX_DBNAME
    APP_BASE_PATH=/zkemtads
    MAIN_APP_DOMAIN=zkads.in
    ENGINE_APP_DOMAIN=zkads.in
@@ -58,19 +62,24 @@ npm run db:setup:postgres
 
 ### Live GoDaddy Hosting — MySQL / MariaDB
 1. Create a MySQL database & user in **cPanel -> MySQL Databases** and grant **All Privileges**.
-2. Configure `.env` (or cPanel Node.js App Environment Variables):
+2. Configure `.env` (or cPanel Node.js App Environment Variables). Use the MySQL host shown by your hosting provider. `localhost` is typical when the Node.js app and MySQL run on the same cPanel account; it is wrong when the app runs in a separate container or hosting service. In that case, use the provider's remote database hostname and allow that app host in the database remote-access settings:
    ```env
    APP_ENV=production
    NODE_ENV=production
    PORT=3000
-   DB_CLIENT=mysql
-   MYSQL_URL=mysql://DB_USER:DB_PASS@127.0.0.1:3306/DB_NAME
+    DB_CLIENT=mysql
+    MYSQL_HOST=localhost
+    MYSQL_PORT=3306
+    MYSQL_USER=CPANEL_PREFIX_DBUSER
+    MYSQL_PASSWORD=your_database_password
+    MYSQL_DATABASE=CPANEL_PREFIX_DBNAME
    MAIN_APP_DOMAIN=zkads.in
    ENGINE_APP_DOMAIN=adsapp.zkads.in
    API_DOMAIN=adsapi.zkwaconnect.in
    COOKIE_DOMAIN=.zkads.in
    ENABLE_SUBDOMAIN_REDIRECTS=true
    ```
+   `MYSQL_URL=mysql://USER:PASSWORD@HOST:3306/DATABASE` is also supported. URL-encode special characters in the username or password when using this form. Do not add placeholder credentials to production.
 3. Import `schema.mysql.sql` via **phpMyAdmin** or run:
    ```bash
    npm run db:setup:mysql

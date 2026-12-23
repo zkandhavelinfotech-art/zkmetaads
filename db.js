@@ -33,6 +33,11 @@ if (client === 'postgres' || client === 'pg') {
   const mysqlSsl = String(process.env.MYSQL_SSL || process.env.DB_SSL || '').toLowerCase() === 'true'
     ? { rejectUnauthorized: false }
     : undefined;
+  const mysqlUrl = process.env.MYSQL_URL || (String(process.env.DATABASE_URL || '').startsWith('mysql') ? process.env.DATABASE_URL : '') || 'mysql://root:root@localhost:3306/rta_funnel';
+  const parsedMysqlUrl = new URL(mysqlUrl);
+  if (!['mysql:', 'mysql2:'].includes(parsedMysqlUrl.protocol)) {
+    throw new Error('MYSQL_URL must use the mysql:// protocol.');
+  }
 
   const poolConfig = mysqlHost && mysqlUser && mysqlDatabase
     ? {
@@ -46,7 +51,11 @@ if (client === 'postgres' || client === 'pg') {
         ...(mysqlSsl ? { ssl: mysqlSsl } : {}),
       }
     : {
-        uri: process.env.MYSQL_URL || (String(process.env.DATABASE_URL || '').startsWith('mysql') ? process.env.DATABASE_URL : '') || 'mysql://root:root@localhost:3306/rta_funnel',
+        host: parsedMysqlUrl.hostname,
+        port: Number(parsedMysqlUrl.port || 3306),
+        user: decodeURIComponent(parsedMysqlUrl.username),
+        password: decodeURIComponent(parsedMysqlUrl.password),
+        database: decodeURIComponent(parsedMysqlUrl.pathname.replace(/^\//, '')),
         timezone: 'Z',
         connectionLimit: 10,
         ...(mysqlSsl ? { ssl: mysqlSsl } : {}),
